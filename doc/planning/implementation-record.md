@@ -8,6 +8,23 @@ retains that implementation's checks and limits.
 The dated records below retain earlier implementation and validation evidence; they are
 not the current execution specification.
 
+## Reviewed baseline, 32 GB runs and export from a run — 19–24 November 2026
+
+Both runs below are revision `0c8c1e2`, with Docker Desktop at 32 GB (31.3 GB reported),
+DuckDB at 23 GB, and GEOS 3.12.1, GDAL 3.8.4 and PROJ 9.4.0. `verify.R` builds a fresh
+image each time, so their image identifiers differ.
+
+| Run | Result |
+|---|---|
+| `data/verification/20261119T020500` | Rebuild 1 h 54 min, peak 30.4 GB; release tests and export passed. Source of the baseline, prepared on 20 November and reviewed on 24 November (`data/verification/baseline/baseline-review.json`, 341 products hashed, rendering reviewed) |
+| `data/verification/20261124T173721` | Rebuild 2 h 4 min, peak 30.4 GB; tests and export passed. All 341 registered comparisons passed: 282 without any difference, the largest at half its bound (an SO₂ value of Bogotá's observed panel). Its only finding, "Rendering review is incomplete", predates the review: the run finished at 17:02 and the review was recorded at 17:39 |
+
+`required_docker_memory_gb` in `verify.R` is now 31, the memory Docker reports when Docker
+Desktop is set to 32 GB; 16 GB failed on 17 November and 24 GB is untested.
+`export_paper.R` gained `--source`, which exports the paper's artifacts from a verified run
+folder instead of the local `results/` (`export_paper_artifacts(code_root =)` checks the
+producer scripts in the repository).
+
 ## Every product registered, and the data each figure draws — 18 November 2026
 
 The verifier scans every Parquet, CSV, GeoPackage and table that a run writes, but the

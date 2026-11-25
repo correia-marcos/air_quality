@@ -13,9 +13,9 @@ or fully reproduced.
 Absence from targets is not evidence for deletion.
 
 Since November 2026 the targets graph is the only manuscript runner; the Makefile is gone.
-Complete isolated runs from the declared sources finished on 15–17 November 2026, the last
-of the final revision; see [the implementation record](implementation-record.md). No
-reviewed baseline is registered.
+Complete isolated runs from the declared sources finished between 15 and 24 November 2026;
+see [the implementation record](implementation-record.md). A reviewed baseline from the
+run of 19 November 2026 is registered, and the run of 24 November matched it.
 
 Run commands from the project root, or execute the script sections in RStudio without
 a targets cache. Preserve scientific settings and protected source inputs. See

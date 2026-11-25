@@ -341,12 +341,15 @@ stations for every hour of a month in DuckDB. Two settings decide whether it fit
   40 GB`). Set a number to override it; the same setting applies to runs outside Docker.
 
 `verify.R --full` prints Docker's memory before building the image and records it as
-`docker_memory_gb` in `report.json`; when `required_docker_memory_gb` in
-`tools/reproduction/verify.R` is set, it stops before the build if Docker has less. The
-value is `NA` for now: a run's recorded peak is not the minimum, because DuckDB fills
-whatever "auto" limit it is given. Only a run with less memory can establish the minimum.
+`docker_memory_gb` in `report.json`. It stops before the build if Docker has less than
+`required_docker_memory_gb` in `tools/reproduction/verify.R`, which is 31: Docker reports
+memory as the virtual machine's total, so Docker Desktop set to 32 GB reports 31.3 GB.
+A run's recorded peak is not the minimum, because DuckDB fills whatever "auto" limit it is
+given; only a run with less memory can lower the requirement.
 
-The smallest computer that can run the manuscript graph is not yet established. On 14
+Docker Desktop at 32 GB is the smallest setting tested that works. Runs with it on 19 and
+24 November 2026 (DuckDB at 23 GB) finished in 1 h 54 min and 2 h 4 min and peaked at
+30.4 GB. 24 GB has not been tried. On 14
 November 2026, a run with 16.5 GB for Docker and the former fixed 40 GB DuckDB limit was
 killed during Bogotá's 20 km IDW. On 15 November 2026 the first complete run, with 47 GB
 for Docker and DuckDB at 40 GB, took 3 h 26 min and peaked at 45.9 GB: R and the rest used
@@ -372,14 +375,19 @@ comparisons, and rendering review.
 ## Results and manuscript export
 
 `config/paper_artifacts.csv` maps each selected product to its unchanged manuscript path and
-producer script. Export only to an authorized local manuscript copy:
+producer script. Export only to an authorized local manuscript copy. The paper's figures
+and tables come from a verified isolated run, whose folder holds the `results/` tree built
+in the image; `--source` names that folder. Without it, the exporter copies the local
+`results/`, which is for development:
 
 ```sh
-Rscript tools/reproduction/export_paper.R --destination /your/local/paper --dry-run
-Rscript tools/reproduction/export_paper.R --destination /your/local/paper
-Rscript tools/reproduction/export_paper.R --destination /your/local/paper --overwrite
+RUN=data/verification/20261124T173721   # a run that matched the reviewed baseline
+Rscript tools/reproduction/export_paper.R --source "$RUN" --destination /your/local/paper --dry-run
+Rscript tools/reproduction/export_paper.R --source "$RUN" --destination /your/local/paper --overwrite
 Rscript tools/reproduction/check_manuscript.R doc/paper/paper_draft_part1.tex
 ```
+
+Producer scripts are checked in the repository, since a run folder holds outputs only.
 
 The exporter validates the manifest, checks copied-file hashes, and never edits TeX or deletes
 unrelated manuscript files. The scanner reports absent includes and dynamic constructs; it is
