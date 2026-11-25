@@ -23,6 +23,19 @@ test_that("export preflights all sources and preserves unrelated destinations", 
   expect_identical(plan$sha256, digest::digest(source, file = TRUE, algo = "sha256"))
 })
 
+test_that("export from a run folder checks producer scripts in the repository", {
+  repo <- tempfile(); dir.create(file.path(repo, "scripts"), recursive = TRUE)
+  writeLines("producer", file.path(repo, "scripts/plot.R"))
+  run <- tempfile(); dir.create(file.path(run, "results/figures"), recursive = TRUE)
+  writeLines("image bytes", file.path(run, "results/figures/toy.pdf"))
+  m <- data.frame(artifact_id = "toy", source_path = "results/figures/toy.pdf",
+                  paper_path = "figures/toy.pdf", producer_script = "scripts/plot.R")
+  dest <- tempfile()
+  expect_error(export_paper_artifacts(m, run, dest), "Missing producer script")
+  export_paper_artifacts(m, run, dest, code_root = repo)
+  expect_identical(readLines(file.path(dest, "figures/toy.pdf")), "image bytes")
+})
+
 test_that("manifest rejects path traversal and colliding destinations", {
   m <- data.frame(artifact_id = "a", source_path = "results/figures/maps/a.pdf",
                   paper_path = "figures/a.pdf", producer_script = "scripts/plot.R")

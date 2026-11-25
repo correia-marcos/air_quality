@@ -54,16 +54,19 @@ contained_path <- function(root, relative) {
 # --------------------------------------------------------------------------------------------
 # Function: export_paper_artifacts
 #' @param manifest Validated manifest data frame.
-#' @param root Project root.
+#' @param root Root of the artifacts: the project, or a verified run folder holding the
+#   same results/ tree.
 #' @param destination Existing export root (created only after successful preflight).
 #' @param dry_run Validate and return the plan without writing.
 #' @param overwrite Allow replacement of mapped files; unrelated files remain untouched.
+#' @param code_root Repository holding the producer scripts; defaults to root. A run
+#   folder holds outputs only, so exporting from one checks the scripts in the repository.
 #' @return Copy plan with source SHA-256 checksums, invisibly.
 #' @details All sources and destinations are checked before copying. Files are staged and
 #   checksummed before delivery. This function never edits a manuscript or deletes files.
 # --------------------------------------------------------------------------------------------
 export_paper_artifacts <- function(manifest, root, destination,
-                                   dry_run = FALSE, overwrite = FALSE) {
+                                   dry_run = FALSE, overwrite = FALSE, code_root = root) {
   manifest <- validate_artifact_manifest(manifest)
   root <- normalizePath(root, mustWork = TRUE)
   destination <- path.expand(destination)
@@ -75,7 +78,7 @@ export_paper_artifacts <- function(manifest, root, destination,
   missing <- !file.exists(manifest$source) | dir.exists(manifest$source)
   if (any(missing)) stop("Missing artifact(s): ",
                          paste(manifest$source_path[missing], collapse = ", "))
-  if (any(!file.exists(file.path(root, manifest$producer_script)))) {
+  if (any(!file.exists(file.path(code_root, manifest$producer_script)))) {
     stop("Missing producer script.")
   }
   # Validate against the nearest existing destination ancestor without creating it.

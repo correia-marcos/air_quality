@@ -28,9 +28,10 @@ run <- normalizePath(run)
 Sys.setenv(AIR_VERIFY_STRICT = "1", OMP_NUM_THREADS = "1", OPENBLAS_NUM_THREADS = "1")
 Sys.setenv(AIR_RUN_ID = basename(run))
 set.seed(20230901)
-# Docker memory (GB) the manuscript graph needs. NA only reports Docker's memory. A run's
-# peak is not the minimum (DuckDB fills its "auto" limit); set this from a run with less.
-required_docker_memory_gb <- NA_real_
+# Docker memory (GB) the manuscript graph needs, as Docker reports it. Docker Desktop set
+# to 32 GB reports 31.3 GB, and runs with it completed on 19 and 24 November 2026; 16 GB
+# failed. 24 GB is untested. NA would only report Docker's memory.
+required_docker_memory_gb <- 31
 source(here::here("src", "general_utilities", "verification_cli.R"))
 source(here::here("src", "general_utilities", "reproducibility.R"))
 
