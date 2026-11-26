@@ -111,6 +111,8 @@ The exposure gaps with one choice changed
 | 30 | [estimate_exposure_5km.R](../../scripts/process_data/robustness/buffer_5km/estimate_exposure_5km.R) | Exposure gaps at 5 km |
 | 31 | [figure_exposure_5km.R](../../scripts/tables_images/robustness/buffer_5km/figure_exposure_5km.R) | Exposure gap and level figures at 5 km |
 | 32 | [estimate_exposure_individual.R](../../scripts/process_data/robustness/individual_regression/estimate_exposure_individual.R) | Education gaps estimated person by person at 3 km; reads step 17 |
+| 33 | [estimate_exposure_group3.R](../../scripts/process_data/robustness/education_group3/estimate_exposure_group3.R) | Exposure gaps between three education groups at 3 km; reads step 17 |
+| 34 | [figure_exposure_group3.R](../../scripts/tables_images/robustness/education_group3/figure_exposure_group3.R) | Exposure gap and level figures of the three education groups |
 
 <!-- run-order:end -->
 

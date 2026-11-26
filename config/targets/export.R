@@ -85,7 +85,8 @@ list(
         sao_paulo_station_temporal_plots = sao_paulo_station_temporal_plots,
         station_temporal_episode_plots = station_temporal_episode_plots,
         kernel_distribution_plots = kernel_distribution_plots,
-        exposure_5km_plots = exposure_5km_plots)
+        exposure_5km_plots = exposure_5km_plots,
+        exposure_group3_plots = exposure_group3_plots)
       out_dir <- here::here("data", "processed", "plot_layers")
       files <- character()
       for (name in names(plots)) {

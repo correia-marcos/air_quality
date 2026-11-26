@@ -214,8 +214,8 @@ Rscript scripts/run_pipeline.R
 In RStudio, `source(here::here("scripts", "run_pipeline.R"))` does the same. It builds the
 targets graph declared in `_targets.R`, whose modules are in `config/targets/`: city
 processing, the core station/census analysis, station-only hourly preparation, manuscript
-figures and tables, the reported robustness checks (the 5 km buffer and the
-individual-level regression, in `scripts/*/robustness/`) and `verification_records` (each
+figures and tables, the reported robustness checks (the 5 km buffer, the individual-level
+regression and the three education groups, in `scripts/*/robustness/`) and `verification_records` (each
 city's particulate screening, the imputation counts and the IT2 episodes, which the
 verification registry compares but no figure or table reads). Station counts,
 missingness, census summaries, exposure tables and figure inputs have named data targets.
