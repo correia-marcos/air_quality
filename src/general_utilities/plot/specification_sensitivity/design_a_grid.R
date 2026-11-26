@@ -4,9 +4,9 @@
 #' @Goal: Plot the Design A grid tables built by estimate_design_a_grid.R.
 #' @Description: Each function takes a saved-table shape and returns a ggplot object; the
 #   calling script saves it. Categorical colours follow one fixed order (blue, orange,
-#   aqua, yellow, magenta), and every series also has its own point shape or line type,
-#   so identity never depends on colour alone. Panels have free scales because units
-#   differ by outcome.
+#   aqua, yellow, magenta, green), and every series also has its own point shape or line
+#   type, so identity never depends on colour alone. Panels have free scales because
+#   units differ by outcome.
 #' @Summary:
 #   1. design_a_panel_labels
 #   2. plot_design_a_gap_by_buffer
@@ -18,7 +18,8 @@
 #' @Author: Marcos Paulo
 # ==========================================================================================
 
-design_a_colours <- c("#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4")
+design_a_colours <- c("#2a78d6", "#eb6834", "#1baf7a",
+                      "#eda100", "#e87ba4", "#008300")
 
 # ------------------------------------------------------------------------------------------
 # Function: design_a_panel_labels
@@ -64,7 +65,7 @@ plot_design_a_gap_by_buffer <- function(x, series, title, gap_label = "Q1 - Q5",
     ggplot2::geom_point(size = 1.6, na.rm = TRUE) +
     ggplot2::facet_wrap(ggplot2::vars(panel), scales = "free_y", ncol = 3) +
     ggplot2::scale_colour_manual(values = design_a_colours, name = legend) +
-    ggplot2::scale_shape_manual(values = c(16, 17, 15, 18, 4), name = legend) +
+    ggplot2::scale_shape_manual(values = c(16, 17, 15, 18, 4, 8), name = legend) +
     ggplot2::scale_x_continuous(breaks = c(1, 3, 5, 10, 15, 20)) +
     ggplot2::labs(title = title, x = "IDW buffer (km)",
                   y = paste(gap_label, "(outcome units)"), caption = caption) +
