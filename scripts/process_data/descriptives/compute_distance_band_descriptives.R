@@ -5,16 +5,17 @@
 #
 #' @Description: Use the nearest-station distance of each geographic unit's representative
 # point to summarize its census population within 1, 3, 5, 10 and 20 km. These cumulative
-# groups are compared with the metropolitan total. Keep each city's results in memory,
-# then save one combined Parquet table and a CSV copy for render_census_tables.R.
-# Santiago uses 2017 zones; CDMX pairs its 2020 census with 2024 municipality boundaries.
+# groups are compared with the metropolitan total, and their adults (25+) by education
+# level. Keep each city's results in memory, then save one combined Parquet table and a
+# CSV copy for render_census_tables.R. Santiago uses 2017 zones; CDMX pairs its 2020
+# census with 2024 municipality boundaries.
 #
 #' @Summary:
 #   I.   Import data: source functions and settings, set paths and read geography.
 #   II.  Process data: measure unit areas and summarize each city's distance groups.
 #   III. Save outputs: write the combined descriptive table as Parquet and CSV.
 #
-#' @Date: September 2026
+#' @Date: November 2026
 #' @Author: Marcos
 # ========================================================================================
 
@@ -81,42 +82,47 @@ area_cdmx     <- compute_geo_area_km2(geo_sf = geo_cdmx, geo_id_col = "CVE_MUN")
 area_santiago <- compute_geo_area_km2(geo_sf = geo_santiago, geo_id_col = "zona_id")
 area_sp       <- compute_geo_area_km2(geo_sf = geo_sp, geo_id_col = "code_weighting")
 
-# Read the required census columns and summarize all residents in each distance group
-bands_bogota   <- compute_distance_band_summary(dist_pq     = dist_bogota,
-                                                census_path = micro_bogota,
-                                                area_dt     = area_bogota,
-                                                city        = "Bogota",
-                                                unit_label  = "census tracts",
-                                                share_vars  = band_shares_bogota,
-                                                mean_vars   = band_means_bogota,
-                                                radii_km    = distance_band_radii_km)
+# Read the required census columns and summarize each distance group: all residents,
+# and the adults (25+) for the education-level shares
+bands_bogota   <- compute_distance_band_summary(dist_pq          = dist_bogota,
+                                                census_path      = micro_bogota,
+                                                area_dt          = area_bogota,
+                                                city             = "Bogota",
+                                                unit_label       = "census tracts",
+                                                share_vars       = band_shares_bogota,
+                                                mean_vars        = band_means_bogota,
+                                                adult_share_vars = band_education_shares,
+                                                radii_km         = distance_band_radii_km)
 
-bands_cdmx     <- compute_distance_band_summary(dist_pq     = dist_cdmx,
-                                                census_path = micro_cdmx,
-                                                area_dt     = area_cdmx,
-                                                city        = "Mexico City",
-                                                unit_label  = "municipalities",
-                                                share_vars  = band_shares_cdmx,
-                                                mean_vars   = band_means_cdmx,
-                                                radii_km    = distance_band_radii_km)
+bands_cdmx     <- compute_distance_band_summary(dist_pq          = dist_cdmx,
+                                                census_path      = micro_cdmx,
+                                                area_dt          = area_cdmx,
+                                                city             = "Mexico City",
+                                                unit_label       = "municipalities",
+                                                share_vars       = band_shares_cdmx,
+                                                mean_vars        = band_means_cdmx,
+                                                adult_share_vars = band_education_shares,
+                                                radii_km         = distance_band_radii_km)
 
-bands_santiago <- compute_distance_band_summary(dist_pq     = dist_santiago,
-                                                census_path = micro_santiago,
-                                                area_dt     = area_santiago,
-                                                city        = "Santiago",
-                                                unit_label  = "census tracts",
-                                                share_vars  = band_shares_santiago,
-                                                mean_vars   = band_means_santiago,
-                                                radii_km    = distance_band_radii_km)
+bands_santiago <- compute_distance_band_summary(dist_pq          = dist_santiago,
+                                                census_path      = micro_santiago,
+                                                area_dt          = area_santiago,
+                                                city             = "Santiago",
+                                                unit_label       = "census tracts",
+                                                share_vars       = band_shares_santiago,
+                                                mean_vars        = band_means_santiago,
+                                                adult_share_vars = band_education_shares,
+                                                radii_km         = distance_band_radii_km)
 
-bands_sp       <- compute_distance_band_summary(dist_pq     = dist_sp,
-                                                census_path = micro_sp,
-                                                area_dt     = area_sp,
-                                                city        = "Sao Paulo",
-                                                unit_label  = "weighting areas",
-                                                share_vars  = band_shares_sp,
-                                                mean_vars   = band_means_sp,
-                                                radii_km    = distance_band_radii_km)
+bands_sp       <- compute_distance_band_summary(dist_pq          = dist_sp,
+                                                census_path      = micro_sp,
+                                                area_dt          = area_sp,
+                                                city             = "Sao Paulo",
+                                                unit_label       = "weighting areas",
+                                                share_vars       = band_shares_sp,
+                                                mean_vars        = band_means_sp,
+                                                adult_share_vars = band_education_shares,
+                                                radii_km         = distance_band_radii_km)
 
 # Combine the four city tables in manuscript order
 distance_bands <- data.table::rbindlist(list(bands_bogota, 
