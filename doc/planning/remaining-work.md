@@ -92,6 +92,42 @@ for zero residual degrees of freedom. The five reported São Paulo PM2.5 series 
 26, 53, 23, 20 and 20 gaps respectively (Capão Redondo, Carapicuíba, Interlagos, Santo Amaro,
 Taboão da Serra). These are December-slice checks, not a full-year or downstream rerun.
 
+## Education levels as the paper's groups — open items, 19 November 2026
+
+Every education result now uses the six education levels (evidence E14), with the three
+attainment groups as a 3 km robustness check, Tables A/B by education level and station
+sets of 6, 9 and 12 months (evidence E15). The code was written on 12 November against an
+older revision and its outputs were rerun there; it was moved onto the current code on
+19 November, after the CDMX station-match and São Paulo text-code fixes, so none of its
+saved outputs stands. Open:
+
+1. **Review the rebuilt manuscript graph.** `Rscript scripts/run_pipeline.R` rebuilt it
+   on 19 November without errors; the three-group results are in
+   `scripts/process_data/robustness/README.md`. Review the level shares, the Tables A/B
+   rows, the graduate p-values and the Mexico City PM2.5 captions; then review and
+   regenerate the verification baselines, since every education product changes by
+   design.
+2. **Re-freeze the specification inputs of all three cities, then rerun steps 1-11** of
+   `scripts/process_data/specification_sensitivity/README.md`. On 19 November the inputs
+   of Bogotá, Santiago and São Paulo no longer matched their October manifests (files
+   rewritten 17-18 November), so step 1 and the station-set step stop by design. Archive
+   the October snapshot as before (`_frozen_20261014/` under
+   `data/{interim,processed}/resolution_sensitivity/`: the three city folders, and in
+   `processed/` also `buffer_20km/`, `design_a_grid/`, `education_group3/`,
+   `education_level/`, `idw_grid/`, `quintile_split/`, `specification_panel/`,
+   `station_sets/`, `session_info.txt`). Keep the archived Bogotá reference tables
+   `resolution_*_bogota_3km_2023.*` in place. The five station sets take about 2.5 times
+   the October station-set runtime.
+3. **Scientific review of the São Paulo recode** (`sp_process_census_2010()` `@details`):
+   current students coded like the same course left unfinished, unfinished graduação 14,
+   adults only.
+4. **Manuscript text and names.** The prose and the manuscript-facing file names
+   (`table_means_education_quintiles.tex`, `plot_quintiles_*`,
+   `missing_by_education_quintile_2023.tex`, `figure_quintile_kernel_distributions.R`) still
+   say quintiles; rename them together with the LaTeX.
+5. **Mexico City PM2.5** has 6 clusters for 6 coefficients: point estimates without
+   intervals in the level figures; the graduate test (2 coefficients) is identified.
+
 ## Compact observed audit schema — 8 October 2026
 
 Marcos accepted the three retained Primaria Revolución readings and approved five columns
@@ -520,6 +556,7 @@ before scientific acceptance; the run report alone does not establish their equi
 | [scripts/process_data/exposure/estimate_idw.R](../../scripts/process_data/exposure/estimate_idw.R) | manuscript; **maintained** | Targets: `idw` | `Rscript scripts/process_data/exposure/estimate_idw.R`<br>Declared input files must already exist. | Cleaned 2023 data, distances and census -> city IDW families at 3 and 20 km | The 5 km buffer moved to robustness/ in November 2026. Marcos reports a successful local run (24 September); isolated file-family parity was checked previously. Scientific review and isolated reproduction remain pending. |
 | [scripts/process_data/robustness/buffer_5km/estimate_idw_5km.R](../../scripts/process_data/robustness/buffer_5km/estimate_idw_5km.R) | manuscript; **unverified** | Targets: `idw_5km` | `Rscript scripts/process_data/robustness/buffer_5km/estimate_idw_5km.R`<br>The inputs of estimate_idw.R. | Cleaned 2023 data, distances and census -> city IDW families at 5 km | Moved from the exposure recipes in November 2026; verify its outputs match the earlier files. |
 | [scripts/process_data/robustness/buffer_5km/estimate_exposure_5km.R](../../scripts/process_data/robustness/buffer_5km/estimate_exposure_5km.R) | manuscript; **unverified** | Targets: `estimate_exposure_5km` | `Rscript scripts/process_data/robustness/buffer_5km/estimate_exposure_5km.R`<br>The outputs of estimate_idw_5km.R and the individual groups of estimate_idw.R. | 5 km IDW families and distances -> 5 km exposure regressions and coverage | Moved from the exposure recipes in November 2026; verify its outputs match the earlier files. |
+| [scripts/process_data/robustness/education_group3/estimate_exposure_group3.R](../../scripts/process_data/robustness/education_group3/estimate_exposure_group3.R) | manuscript; **unverified** | Targets: `estimate_exposure_group3` | `Rscript scripts/process_data/robustness/education_group3/estimate_exposure_group3.R`<br>The 3 km outputs of estimate_idw.R. | 3 km IDW exposure and adults -> regressions and group means by three education groups | Added in November 2026 as the robustness check of the six education levels; run it and review the estimates. |
 | [scripts/process_data/robustness/individual_regression/estimate_exposure_individual.R](../../scripts/process_data/robustness/individual_regression/estimate_exposure_individual.R) | manuscript; **unverified** | Targets: `estimate_exposure_individual` | `Rscript scripts/process_data/robustness/individual_regression/estimate_exposure_individual.R`<br>The 3 km outputs of estimate_idw.R. | 3 km IDW exposure and individual groups -> individual-level regression table | Moved from the exposure recipes in November 2026; verify its outputs match the earlier files. |
 | [scripts/process_data/specification_sensitivity/estimate_resolution_sensitivity.R](../../scripts/process_data/specification_sensitivity/estimate_resolution_sensitivity.R) | optional analysis; **unverified** | Targets: `resolution_robustness` (specification graph; one target per declared variant). | `Rscript scripts/process_data/specification_sensitivity/estimate_resolution_sensitivity.R`<br>Frozen inputs from prepare_resolution_inputs.R and the archived Bogota reference tables; variants declared in config/analysis_settings.R. | Frozen inputs -> A/B/C estimates, diagnostics and combined tables for every declared variant | Verify execution and scientific parity independently; preserve the specification. |
 | [scripts/process_data/specification_sensitivity/estimate_idw_specification_grid.R](../../scripts/process_data/specification_sensitivity/estimate_idw_specification_grid.R) | optional analysis; **unverified** | Outside manuscript targets: optional scientific question. | `Rscript scripts/process_data/specification_sensitivity/estimate_idw_specification_grid.R`<br>Frozen inputs from prepare_resolution_inputs.R. | Frozen fine matrices and 2023 panels -> fine IDW exposure for 10 buffers at exponent 1 and 6 at exponent 2, grid manifest, manuscript anchors at 3/5/20 km | Verify execution; exponent 1 must reproduce the manuscript files. |
@@ -565,7 +602,8 @@ before scientific acceptance; the run report alone does not establish their equi
 | [scripts/tables_images/not_in_paper/supporting/figure_stations_on_metro_area.R](../../scripts/tables_images/not_in_paper/supporting/figure_stations_on_metro_area.R) | optional analysis; **unverified** | Outside manuscript targets: optional scientific question. | `Rscript scripts/tables_images/not_in_paper/supporting/figure_stations_on_metro_area.R`<br>Self-contained HTML needs pandoc, bundled with RStudio. | CDMX metro municipalities, buffer stations and standardized panel -> two interactive station HTML widgets | Ran on 18 November 2026; review the maps. |
 | [scripts/tables_images/not_in_paper/supporting/figure_study_area_maps.R](../../scripts/tables_images/not_in_paper/supporting/figure_study_area_maps.R) | optional analysis; **unverified** | Outside manuscript targets: optional scientific question. | `Rscript scripts/tables_images/not_in_paper/supporting/figure_study_area_maps.R`<br>Context geography; terrain tiles may require networking. | Context geography and optional terrain tiles -> context maps | Verify execution and scientific parity independently; preserve the specification. |
 | [scripts/tables_images/exposure/generate_exposure_plots.R](../../scripts/tables_images/exposure/generate_exposure_plots.R) | manuscript; **maintained** | Targets: `generate_exposure_plots` | `Rscript scripts/tables_images/exposure/generate_exposure_plots.R`<br>Declared input files must already exist. | Observed 3 km regressions -> exposure PDFs | The imputed-reading figures moved to figure_exposure_imputed.R and the 5 km figures to robustness/ in November 2026. Isolated rendering and fresh-session execution checked on saved inputs (30 September 2026); review in RStudio and verify fresh upstream results. |
-| [scripts/tables_images/robustness/buffer_5km/figure_exposure_5km.R](../../scripts/tables_images/robustness/buffer_5km/figure_exposure_5km.R) | manuscript; **unverified** | Targets: `figure_exposure_5km` | `Rscript scripts/tables_images/robustness/buffer_5km/figure_exposure_5km.R`<br>The tables of estimate_exposure_5km.R. | 5 km regressions -> 18 exposure PDFs in results/figures/exposure/ | Moved from the exposure recipes in November 2026; verify its outputs match the earlier files. |
+| [scripts/tables_images/robustness/buffer_5km/figure_exposure_5km.R](../../scripts/tables_images/robustness/buffer_5km/figure_exposure_5km.R) | manuscript; **unverified** | Targets: `figure_exposure_5km` | `Rscript scripts/tables_images/robustness/buffer_5km/figure_exposure_5km.R`<br>The tables of estimate_exposure_5km.R. | 5 km regressions -> 18 exposure PDFs in results/figures/robustness/buffer_5km/ | Moved from the exposure recipes in November 2026; verify its outputs match the earlier files. |
+| [scripts/tables_images/robustness/education_group3/figure_exposure_group3.R](../../scripts/tables_images/robustness/education_group3/figure_exposure_group3.R) | manuscript; **unverified** | Targets: `figure_exposure_group3` | `Rscript scripts/tables_images/robustness/education_group3/figure_exposure_group3.R`<br>The tables of estimate_exposure_group3.R. | Three-group regressions -> 12 exposure PDFs in results/figures/robustness/education_group3/ | Added in November 2026; not exported to the manuscript. Render and review the figures. |
 | [scripts/tables_images/monitoring/plot_station_monitoring_figures.R](../../scripts/tables_images/monitoring/plot_station_monitoring_figures.R) | manuscript; **maintained** | Targets: `plot_station_monitoring_figures` | `Rscript scripts/tables_images/monitoring/plot_station_monitoring_figures.R`<br>Declared input files must already exist. | Distances, census and station socioeconomic tables -> 24 distance PDFs and 12 station PNGs | Isolated manual/targets rendering matches all 36 preserved figures on 30 September 2026. Review coverage definitions and axes separately. |
 | [scripts/tables_images/descriptives/render_census_tables.R](../../scripts/tables_images/descriptives/render_census_tables.R) | manuscript; **maintained** | Targets: `render_census_tables` | `Rscript scripts/tables_images/descriptives/render_census_tables.R`<br>Declared input files must already exist. | Census and distance-band summaries -> descriptive LaTeX tables | Isolated rendering and fresh-session execution checked on saved inputs (30 September 2026); review in RStudio and verify fresh upstream results. |
 | [scripts/tables_images/exposure/render_exposure_tables.R](../../scripts/tables_images/exposure/render_exposure_tables.R) | manuscript; **maintained** | Targets: `render_exposure_tables` | `Rscript scripts/tables_images/exposure/render_exposure_tables.R`<br>Declared input files must already exist. | Exposure regressions -> education/income LaTeX tables | Isolated rendering and fresh-session execution checked on saved inputs (30 September 2026); review in RStudio and verify fresh upstream results. |
@@ -679,9 +717,11 @@ come from the pipeline.
 First, the **station counts** rose sharply against the published table (Bogotá 19 → 48
 PM10, CDMX 23 → 32, São Paulo 29 → 28), because the metro station universe changed.
 
-Second, **data availability by education quintile is far more unequal than published**:
-Bogotá's Q1 PM10 share falls from 0.876 to 0.480, and Santiago's Q1 is `--` because that
-city has no monitoring station in its lowest education quintile (§D.3).
+Second, **data availability is now reported by education level**, with the person-level
+method the paper describes (November 2026). Every cell is filled, and availability rises
+mildly with education (Mexico City PM10: 0.53 for None, 0.62 for Graduate). The earlier
+nearest-unit quintile table left Santiago's Q1 empty (§D.3). The `.tex` keeps the
+manuscript's `missing_by_education_quintile_2023` name until the prose changes.
 
 Third, the **two income tables can no longer be cut in deciles for both cities** — CDMX is
 estimated in quintiles (§D.5). The tables print Mexico City Q1–Q5 and São Paulo D1–D10 in
@@ -734,7 +774,9 @@ uncited figure families stay under the repo's own names as appendix and slide ma
    qualitatively similar holds — across the 80 education-gap estimates at 3 km, the
    observed and imputed specifications agree in sign 80 times out of 80, and the two
    sets of point estimates correlate at 0.995.
-3. **Santiago has no monitoring station in the lowest education quintile.** With the 2017
+3. **Resolved by the November 2026 availability table (by education level, person-level
+   method); kept for the prose.** Santiago has no monitoring station in the lowest
+   education quintile. With the 2017
    zonas censales, quintile 1 is empty in the availability table. Substantive, not a bug.
    Since 1 September 2026 the manuscript prints this: `table_share_missings` is now
    `\input` from the pipeline and shows `--` in Santiago's Q1 cell. **The surrounding

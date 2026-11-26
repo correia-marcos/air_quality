@@ -25,7 +25,7 @@ are in `config/merra2_settings.R`.
 
 **`supporting/`** holds one-off inputs and diagnostics: the alternative 2024 Metro Santiago
 boundary, the auxiliary files sent to INEGI's remote lab, and the share of reported readings
-removed by cleaning, by education quintile (a supplement to the manuscript's availability
+removed by cleaning, by education level (a supplement to the manuscript's availability
 table). Its figures are context maps and station inspections. Each recipe runs on its own
 with `Rscript`.
 

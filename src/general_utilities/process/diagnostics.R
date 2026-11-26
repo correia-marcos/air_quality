@@ -14,7 +14,8 @@
 #   4. compute_city_census_summary
 #   5. count_stations_reporting
 #   6. station_education_quintile
-#   7. compute_missing_by_quintile
+#   7. education_group_shares / compute_missing_by_group /
+#      compute_cleaning_removals_by_group
 #   8. compute_distance_band_summary
 #
 #' @Date: August 2026
@@ -895,19 +896,22 @@ station_reading_counts <- function(pollution_dir, pollutants, year, mem_gb = 8) 
 
 
 # --------------------------------------------------------------------------------------------
-# Function: education_quintile_shares
+# Function: education_group_shares
 #
 #' @param station_shares data.table; one row per station and pollutant with numerator,
 #                        denominator and reporting (logical: the station measures it).
-#' @param method         "nearest_unit" (default) or "idw"; see @details.
+#' @param method         "idw" or "nearest_unit"; see @details.
 #' @param dist_pq        string; geo-to-station distance matrix.
 #' @param census_file    string; individual census file for the city.
 #' @param geo_id_col     string; geographic identifier column in the census.
+#' @param bands          character; idw only: the six education band columns, lowest
+#                        level first (education_level_bands).
 #' @param buffer_km      numeric; idw only: radius around each unit's representative point.
 #' @param distance_power numeric; idw only: weights are 1 / distance ^ distance_power.
 #
-#' @return data.table with pollutant, quintile, value and total_obs, ordered by pollutant
-#          (as first listed) and quintile. Reads files without writing them.
+#' @return data.table with pollutant, group, value and total_obs, ordered by pollutant
+#          (as first listed) and group. group is the education level for "idw" and the
+#          unit education quintile for "nearest_unit". Reads files without writing them.
 #
 #' @details
 #   Both methods use only the stations reporting the pollutant in the year (reporting),
@@ -915,27 +919,28 @@ station_reading_counts <- function(pollution_dir, pollutants, year, mem_gb = 8) 
 #   Stations in the panel that never measure the pollutant would otherwise count as
 #   missing every hour.
 #
-#   "nearest_unit": each station takes the education quintile of its nearest census unit
-#   (station_education_quintile(): units in five equal-count bins by mean schooling).
-#   A quintile's value pools its stations, sum(numerator) / sum(denominator), and
-#   total_obs is sum(denominator). Quintiles with no reporting station are dropped.
+#   "idw", the paper's method: each station reporting the pollutant has its own share,
+#   numerator / denominator. Each census unit averages the shares of the reporting
+#   stations within buffer_km, weighted by 1 / distance ^ distance_power; zero distances
+#   are excluded, as in aggregate_idw_exposure(). Every adult (25+) takes the share of
+#   the unit of residence and is grouped by education level with
+#   assign_education_level(), the grouping of the exposure analysis. value is the
+#   person-weighted mean share of the adults whose unit has a share, and total_obs is the
+#   number of those person records. Units with no reporting station within the buffer
+#   have no share.
 #
-#   "idw", as described in the paper draft: each station reporting the pollutant has its
-#   own share, numerator / denominator. Each census unit averages the shares of the
-#   reporting stations within buffer_km, weighted by 1 / distance ^ distance_power; zero
-#   distances are excluded, as in aggregate_idw_exposure(). Every person takes the share
-#   of the unit of residence. Persons are cut into city-wide education quintiles with
-#   assign_socio_group() (equal population, person weights), the grouping of the exposure
-#   analysis. value is the person-weighted mean share of the persons whose unit has a
-#   share, and total_obs is the number of those person records. Units with no reporting
-#   station within the buffer have no share.
+#   "nearest_unit", the earlier table: each station takes the education quintile of its
+#   nearest census unit (station_education_quintile(): units in five equal-count bins by
+#   mean schooling). A quintile's value pools its stations, sum(numerator) /
+#   sum(denominator), and total_obs is sum(denominator). Quintiles with no reporting
+#   station are dropped.
 #
 #' @Written_by : Marcos Paulo
 #' @Updated_on : November 2026
 # --------------------------------------------------------------------------------------------
-education_quintile_shares <- function(station_shares, method = c("nearest_unit", "idw"),
-                                      dist_pq, census_file, geo_id_col,
-                                      buffer_km = 3, distance_power = 1) {
+education_group_shares <- function(station_shares, method = c("idw", "nearest_unit"),
+                                   dist_pq, census_file, geo_id_col, bands = NULL,
+                                   buffer_km = 3, distance_power = 1) {
   method <- match.arg(method)
   pollutant_order <- unique(station_shares$pollutant)
 
@@ -948,10 +953,9 @@ education_quintile_shares <- function(station_shares, method = c("nearest_unit",
     if (nrow(station_q) == 0L) stop("No station-quintile matches for ", census_file)
     joined <- merge(station_shares, station_q, by = "station", allow.cartesian = TRUE)
     out <- joined[, .(value = sum(numerator) / sum(denominator),
-                      total_obs = sum(denominator)), by = .(pollutant, quintile)]
+                      total_obs = sum(denominator)), by = .(pollutant, group = quintile)]
   } else {
     dist <- data.table::as.data.table(arrow::read_parquet(dist_pq))
-    census <- data.table::as.data.table(arrow::read_parquet(census_file))
     data.table::setnames(dist, c(
       find_col(dist, c("station", "station_id", "id_station", "station_code",
                        "codigo_estacion"), dist_pq),
@@ -959,16 +963,15 @@ education_quintile_shares <- function(station_shares, method = c("nearest_unit",
                        "code_weighting"), dist_pq),
       find_col(dist, c("distance_km", "dist_km", "distance", "dist"), dist_pq)),
       c("station", "geo_id", "distance"))
-    data.table::setnames(census, c(
-      find_col(census, c(geo_id_col, "geo_id", "GEO_ID", "CVE_MUN", "CUT",
-                         "code_weighting"), census_file),
-      find_col(census, c("education_mean", "escolaridad", "educ_years",
-                         "years_schooling"), census_file),
-      find_col(census, c("person_weight", "weight", "weights", "fe", "factor_expansion",
-                         "n", "FACTOR"), census_file)),
-      c("geo_id", "education", "weight"))
-    census <- census[, .(geo_id = as.character(geo_id), education, weight)]
-    census <- census[!is.na(geo_id) & !is.na(education) & !is.na(weight) & weight > 0]
+
+    # Adults with positive weights, grouped by education level.
+    census <- data.table::as.data.table(arrow::read_parquet(census_file,
+      col_select = tidyselect::all_of(c(geo_id_col, "adult", "person_weight",
+                                        "educ_years", bands))))
+    data.table::setnames(census, geo_id_col, "geo_id")
+    census <- census[adult == 1 & !is.na(person_weight) & person_weight > 0]
+    census[, geo_id := as.character(geo_id)]
+    assign_education_level(census, bands, out_col = "group")
 
     # Inverse-distance weights for positive distances within the buffer.
     pairs <- dist[!is.na(distance) & distance > 0 & distance <= buffer_km,
@@ -982,25 +985,23 @@ education_quintile_shares <- function(station_shares, method = c("nearest_unit",
     unit <- merge(pairs, shares, by = "station", allow.cartesian = TRUE)[
       , .(share = sum(w * share) / sum(w)), by = .(geo_id, pollutant)]
 
-    # Persons take their unit's share and their city-wide education quintile.
-    assign_socio_group(census, var = "education", wcol = "weight", n = 5L,
-                       out_col = "quintile")
-    persons <- merge(census[!is.na(quintile), .(geo_id, quintile, weight)], unit,
-                     by = "geo_id", allow.cartesian = TRUE)
+    # Adults take their unit's share.
+    persons <- merge(census[!is.na(group), .(geo_id, group, weight = person_weight)],
+                     unit, by = "geo_id", allow.cartesian = TRUE)
     out <- persons[, .(value = sum(weight * share) / sum(weight),
-                       total_obs = as.numeric(.N)), by = .(pollutant, quintile)]
-    out[, quintile := as.numeric(quintile)]
+                       total_obs = as.numeric(.N)), by = .(pollutant, group)]
   }
 
+  out[, group := as.numeric(group)]
   out[, pollutant := factor(pollutant, levels = pollutant_order)]
-  data.table::setorder(out, pollutant, quintile)
+  data.table::setorder(out, pollutant, group)
   out[, pollutant := as.character(pollutant)]
   out[]
 }
 
 
 # --------------------------------------------------------------------------------------------
-# Function: compute_missing_by_quintile
+# Function: compute_missing_by_group
 #
 #' @param city           string; display name for the output row.
 #' @param city_order     integer; row order in the final table.
@@ -1011,29 +1012,28 @@ education_quintile_shares <- function(station_shares, method = c("nearest_unit",
 #' @param pollutants     character; pollutants to report.
 #' @param year           integer; year to restrict to.
 #' @param report         string; "available" or "missing" shares.
-#' @param method         "nearest_unit" (default) or "idw"; see education_quintile_shares().
+#' @param method         "idw" or "nearest_unit"; see education_group_shares().
+#' @param bands          character; idw only: the six education band columns.
 #' @param buffer_km      numeric; idw only: radius around each unit's representative point.
 #' @param distance_power numeric; idw only: inverse-distance exponent.
 #' @param mem_gb         numeric; DuckDB memory ceiling in GB. Default 8.
 #
-#' @return Long data.table with pollutant, quintile, value, total_obs, city, city_order,
+#' @return Long data.table with pollutant, group, value, total_obs, city, city_order,
 #          year and statistic. Reads files without writing or modifying them.
 #
 #' @details
 #   Counts each station's stored and non-missing readings with station_reading_counts(),
-#   then groups them by education quintile with education_quintile_shares(). The default
-#   "nearest_unit" pools the reporting stations nearest to each quintile's units; "idw"
-#   averages station shares into census units and then individuals, as the paper draft
-#   describes.
-#   This describes coverage, not exposure-estimate uncertainty.
+#   then groups them by education with education_group_shares(): by adult education
+#   level for "idw", the paper's method, and by unit education quintile for
+#   "nearest_unit". This describes coverage, not exposure-estimate uncertainty.
 #
 #' @Written_by : Marcos Paulo
 #' @Updated_on : November 2026
 # --------------------------------------------------------------------------------------------
-compute_missing_by_quintile <- function(city, city_order, pollution_dir, dist_pq,
-                                        census_file, geo_id_col, pollutants, year,
-                                        report, method = "nearest_unit", buffer_km = 3,
-                                        distance_power = 1, mem_gb = 8) {
+compute_missing_by_group <- function(city, city_order, pollution_dir, dist_pq,
+                                     census_file, geo_id_col, pollutants, year,
+                                     report, method = "idw", bands = NULL,
+                                     buffer_km = 3, distance_power = 1, mem_gb = 8) {
   counts <- station_reading_counts(pollution_dir = pollution_dir, pollutants = pollutants,
                                    year = year, mem_gb = mem_gb)
 
@@ -1041,45 +1041,45 @@ compute_missing_by_quintile <- function(city, city_order, pollution_dir, dist_pq
   counts[, `:=`(numerator = if (report == "missing") n_rows - n_available else n_available,
                 denominator = n_rows, reporting = n_available > 0)]
 
-  out <- education_quintile_shares(station_shares = counts, method = method,
-                                   dist_pq = dist_pq, census_file = census_file,
-                                   geo_id_col = geo_id_col, buffer_km = buffer_km,
-                                   distance_power = distance_power)
+  out <- education_group_shares(station_shares = counts, method = method,
+                                dist_pq = dist_pq, census_file = census_file,
+                                geo_id_col = geo_id_col, bands = bands,
+                                buffer_km = buffer_km, distance_power = distance_power)
   out[, `:=`(city = city, city_order = city_order, year = year, statistic = report)]
 
-  message("[missing by quintile] ", city, " done.")
+  message("[missing by group] ", city, " done.")
   out[]
 }
 
 
 # --------------------------------------------------------------------------------------------
-# Function: compute_cleaning_removals_by_quintile
+# Function: compute_cleaning_removals_by_group
 #
 #' @param city,city_order,pollution_dir,dist_pq,census_file,geo_id_col,pollutants,year
-#                        As in compute_missing_by_quintile().
-#' @param method,buffer_km,distance_power As in compute_missing_by_quintile().
+#                        As in compute_missing_by_group().
+#' @param method,bands,buffer_km,distance_power As in compute_missing_by_group().
 #' @param mem_gb         numeric; DuckDB memory ceiling in GB. Default 8.
 #
-#' @return Long data.table with the columns of compute_missing_by_quintile(); value is
+#' @return Long data.table with the columns of compute_missing_by_group(); value is
 #          the share of reported readings that cleaning removed and statistic is
 #          "removed_by_cleaning". Reads files without writing or modifying them.
 #
 #' @details
 #   Supplements the availability table: it asks whether cleaning, rather than reporting,
-#   removes more readings in some education quintiles. Removed readings are the finite
+#   removes more readings in some education groups. Removed readings are the finite
 #   reported values (<pollutant>_original) that are missing after the gross-value screen
 #   and the statistical outlier procedure (station_reading_counts()). Stations reporting a
 #   pollutant are those with at least one reported reading; the grouping is the same as
-#   in compute_missing_by_quintile().
+#   in compute_missing_by_group().
 #
 #' @Written_by : Marcos Paulo
 #' @Updated_on : November 2026
 # --------------------------------------------------------------------------------------------
-compute_cleaning_removals_by_quintile <- function(city, city_order, pollution_dir, dist_pq,
-                                                  census_file, geo_id_col, pollutants,
-                                                  year, method = "nearest_unit",
-                                                  buffer_km = 3, distance_power = 1,
-                                                  mem_gb = 8) {
+compute_cleaning_removals_by_group <- function(city, city_order, pollution_dir, dist_pq,
+                                               census_file, geo_id_col, pollutants,
+                                               year, method = "idw", bands = NULL,
+                                               buffer_km = 3, distance_power = 1,
+                                               mem_gb = 8) {
   counts <- station_reading_counts(pollution_dir = pollution_dir, pollutants = pollutants,
                                    year = year, mem_gb = mem_gb)
   if (anyNA(counts$n_reported)) {
@@ -1090,10 +1090,10 @@ compute_cleaning_removals_by_quintile <- function(city, city_order, pollution_di
   counts[, `:=`(numerator = n_removed, denominator = n_reported,
                 reporting = n_reported > 0)]
 
-  out <- education_quintile_shares(station_shares = counts, method = method,
-                                   dist_pq = dist_pq, census_file = census_file,
-                                   geo_id_col = geo_id_col, buffer_km = buffer_km,
-                                   distance_power = distance_power)
+  out <- education_group_shares(station_shares = counts, method = method,
+                                dist_pq = dist_pq, census_file = census_file,
+                                geo_id_col = geo_id_col, bands = bands,
+                                buffer_km = buffer_km, distance_power = distance_power)
   out[, `:=`(city = city, city_order = city_order, year = year,
              statistic = "removed_by_cleaning")]
   out[]
@@ -1110,6 +1110,10 @@ compute_cleaning_removals_by_quintile <- function(city, city_order, pollution_di
 #' @param unit_label  string; what one geographic unit is, e.g. "municipalities".
 #' @param share_vars  named character; label -> 0/1 column averaged over non-missing values.
 #' @param mean_vars   named character; label -> column averaged over non-missing values.
+#' @param adult_share_vars named character; label -> 0/1 column averaged over the adults
+#                    (adult_col == 1) with non-missing values, e.g. band_education_shares.
+#                    Default none.
+#' @param adult_col   string; the 0/1 adult (25+) column. Default "adult".
 #' @param educ_col    string; years-of-schooling column. Default "educ_years".
 #' @param radii_km    numeric vector; the bands to report. Default c(1, 3, 5, 10, 20).
 #
@@ -1123,8 +1127,12 @@ compute_cleaning_removals_by_quintile <- function(city, city_order, pollution_di
 #   bands are nested. "All" includes census units without a matched station distance.
 #   Population totals, shares and means use person_weight; missing values are excluded
 #   separately for each share or mean. The population covers all ages, not the 25+ subset
-#   used for exposure estimation. Geographic-unit counts and the mean unit density are
-#   unweighted; schooling ranges describe the units' weighted mean education.
+#   used for exposure estimation, except for adult_share_vars: those shares describe the
+#   adults who report the variable, the population of the socioeconomic groups. For the
+#   six education bands they sum to 1 in every band and do not count children's schooling,
+#   which the censuses record differently (Sao Paulo leaves under-25 students missing).
+#   Geographic-unit counts and the mean unit density are unweighted; schooling ranges
+#   describe the units' weighted mean education.
 #
 #   Two density rows, because they answer different questions: the total density divides
 #   the band's population by its total land area, while the average density is the mean of
@@ -1135,14 +1143,18 @@ compute_cleaning_removals_by_quintile <- function(city, city_order, pollution_di
 #
 #' @Written_on : August 2026
 #' @Written_by : Marcos Paulo
+#' @Updated_on : November 2026
 # --------------------------------------------------------------------------------------------
 compute_distance_band_summary <- function(dist_pq, census_path, area_dt, city,
                                           unit_label, share_vars, mean_vars,
+                                          adult_share_vars = character(),
+                                          adult_col = "adult",
                                           educ_col = "educ_years",
                                           radii_km = c(1, 3, 5, 10, 20)) {
 
-  keep_cols <- unique(c("geo_id", "person_weight", educ_col,
-                        unname(share_vars), unname(mean_vars)))
+  adult_cols <- if (length(adult_share_vars)) c(adult_col, unname(adult_share_vars))
+  keep_cols  <- unique(c("geo_id", "person_weight", educ_col,
+                         unname(share_vars), unname(mean_vars), adult_cols))
 
   census <- data.table::as.data.table(
     arrow::read_parquet(census_path, col_select = dplyr::all_of(keep_cols)))
@@ -1204,6 +1216,17 @@ compute_distance_band_summary <- function(dist_pq, census_path, area_dt, city,
       rows <- rbind(rows, data.table::data.table(
         statistic = lab,
         value = stats::weighted.mean(ppl_i[[col]][ok], ppl_i$person_weight[ok]),
+        value_label = NA_character_), fill = TRUE)
+    }
+
+    # Shares among the adults who report each variable; see @details.
+    adults_i <- if (length(adult_share_vars)) ppl_i[get(adult_col) %in% 1] else ppl_i[0]
+    for (lab in names(adult_share_vars)) {
+      col <- adult_share_vars[[lab]]
+      ok  <- !is.na(adults_i[[col]])
+      rows <- rbind(rows, data.table::data.table(
+        statistic = lab,
+        value = stats::weighted.mean(adults_i[[col]][ok], adults_i$person_weight[ok]),
         value_label = NA_character_), fill = TRUE)
     }
 

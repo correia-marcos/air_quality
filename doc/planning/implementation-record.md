@@ -8,6 +8,7 @@ retains that implementation's checks and limits.
 The dated records below retain earlier implementation and validation evidence; they are
 not the current execution specification.
 
+<<<<<<< Updated upstream
 ## Reviewed baseline, 32 GB runs and export from a run — 19–24 November 2026
 
 Both runs below are revision `0c8c1e2`, with Docker Desktop at 32 GB (31.3 GB reported),
@@ -24,6 +25,44 @@ Desktop is set to 32 GB; 16 GB failed on 17 November and 24 GB is untested.
 `export_paper.R` gained `--source`, which exports the paper's artifacts from a verified run
 folder instead of the local `results/` (`export_paper_artifacts(code_root =)` checks the
 producer scripts in the repository).
+=======
+## Education levels as the paper's groups, with robustness and station sets — 19 November 2026
+
+On the coauthor's recommendation, every education result moved from education quintiles to
+the six harmonized education levels (None, Below secondary, Secondary, Some tertiary,
+Bachelor's, Graduate), with Graduate as the regression reference and a non-graduate
+against graduate test in the tables (evidence E14). `run_city_exposure()` takes
+`group_values` and `group_type` instead of `n_groups`; the scripts assign levels with
+`assign_education_level()` after reading the adults. São Paulo's census now reads
+attendance and the current course, which removes the 15.8% weighted adult non-response and
+fills Some tertiary. The availability table groups adults by level with the person-level
+IDW method. Manuscript-facing file names were kept.
+
+That code was written on 12 November against `bed38ff` and kept uncommitted; it was moved
+onto the current code (`0c8c1e2`) by a three-way merge. Main's later changes were kept:
+the IDW memory setting, CDMX imputation by station name, São Paulo codes as text, the
+density-trim tie bound and the reporting-stations heatmaps. The verification registry,
+added after 12 November, now names the level availability table (keys by `group`, bound
+for an IDW mean over adults) and the graduate-test coefficients; the regression bounds
+count the level cells (Bogotá 3 km: 195,153 instead of 161,767 quintile cells).
+
+Added on 19 November (evidence E15):
+
+| Change | Where |
+|---|---|
+| Tables A/B: the six levels as shares of the adults (25+) reporting schooling; no shares of women, employed, indigenous, household-head women, whites or blacks | `compute_distance_band_summary(adult_share_vars =)`, `band_education_shares`, `latex_distance_band_table(education_rows =)` |
+| Three attainment groups at 3 km as a robustness check, not exported | `scripts/{process_data,tables_images}/robustness/education_group3/`, targets `estimate_exposure_group3`, `figure_exposure_group3` |
+| Station sets of 6, 9 and 12 months in the specification exercise; a sixth Design A colour (validated palette slot 6, green) | `resolution_station_sets`, `figure_station_sets.R`, `design_a_grid.R` |
+
+| Check | Result |
+|---|---|
+| 12 November, on `bed38ff` | Synthetic 1,183 passed; São Paulo recode: weighted adult non-response 0%, levels 10.2/44.4/23.0/5.3/14.2/3.0%, agrees with `V6400` except 0.67% undetermined; main-path None − Graduate PM10 gap equal to the earlier Design A six-level values (Bogotá 6.03, Santiago 4.53) |
+| Synthetic tests, 19 November | 1,266 passed, 0 failed (`Rscript tests/testthat.R --mode=synthetic`) |
+| Harness tests and links | 15 harness tests OK; 487 local links, 0 errors |
+| Targets | 150 contract assertions passed; both graphs validate (371 and 21 targets) |
+| Tables A/B on current inputs (in memory, nothing written) | The six shares sum to 1 in every band; São Paulo's Some tertiary is 0 until its census is rebuilt with the recode |
+| Not run | `tar_make()` of the manuscript graph; the specification steps (São Paulo inputs must be re-frozen); the verification run and baselines |
+>>>>>>> Stashed changes
 
 ## Every product registered, and the data each figure draws — 18 November 2026
 

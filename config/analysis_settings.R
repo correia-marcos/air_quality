@@ -11,6 +11,24 @@ analysis_year <- 2023L
 manuscript_seed <- 20230901L
 summary_pollutants <- c("pm10", "pm25")
 
+# Socioeconomic groups: the six harmonized education levels of adults (25+), the bands
+# each census module derives from educ_years, lowest to highest. Bogota's "Some
+# tertiary" includes completed tecnica and normalista. Graduate is the reference group;
+# the tables test non-graduates (levels 1-5) against graduates (level 6).
+education_level_bands <- c("no_education", "high_school_incomplete",
+                           "high_school_complete", "college_incomplete",
+                           "college_complete", "graduate_educ")
+education_level_labels <- c("None", "Below secondary", "Secondary", "Some tertiary",
+                            "Bachelor's", "Graduate")
+education_graduate_of_level <- c(1L, 1L, 1L, 1L, 1L, 2L)
+education_graduate_labels <- c("Non-graduate", "Graduate")
+
+# The robustness groups: three attainment groups that merge the six levels, the group of
+# each level, lowest level first.
+education_group3_of_level <- c(1L, 1L, 2L, 2L, 3L, 3L)
+education_group3_labels <- c("Below secondary", "Secondary to some tertiary",
+                             "Bachelor's or more")
+
 # ========================================================================================
 # Inputs
 # ========================================================================================
@@ -41,63 +59,45 @@ outlier_neighbor_eligibility <- "with_data"
 missing_dimensions <- c("station", "month", "hour", "day_of_week")
 missing_table_dimensions <- c("station", "month", "hour")
 
-# Readings by education quintile, reported as available shares. "nearest_unit" gives each
-# station the quintile of its nearest census unit and pools those stations' hours. "idw"
-# follows the paper draft: each station's share is averaged into the census units within
-# the buffer with inverse-distance weights (idw_distance_power), then into individuals
-# and their education quintiles. Both use only the stations reporting each pollutant in
+# Readings by education level, reported as available shares. "idw" follows the paper:
+# each station's share is averaged into the census units within the buffer with
+# inverse-distance weights (idw_distance_power), then into adults and their education
+# levels. "nearest_unit", the earlier table, gives each station the education quintile of
+# its nearest census unit. Both use only the stations reporting each pollutant in
 # analysis_year, as in the station table.
-availability_report        <- "available"
-missing_quintile_method    <- "nearest_unit"
-missing_quintile_buffer_km <- 3
+availability_report     <- "available"
+missing_group_method    <- "idw"
+missing_group_buffer_km <- 3
 
-# Distance-band descriptions use cumulative radii and each census's own indicators.
+# Distance-band descriptions (Tables A and B) use cumulative radii. The shares and means
+# below cover residents of all ages with a recorded value; São Paulo keeps its formal and
+# informal employees.
 distance_band_radii_km <- c(1, 3, 5, 10, 20)
 
-# Bogotá 2018: these summaries do not use household-head or ethnicity indicators.
-band_shares_bogota <- c("Share of adults" = "adult",
-                        "Share of women" = "women",
-                        "Share of employed" = "employed",
-                        "Share with no education" = "no_education",
-                        "Share with graduate education" = "graduate_educ")
-band_means_bogota <- c("Mean age" = "age",
-                       "Mean years of schooling" = "educ_years")
+band_shares_bogota   <- c("Share of adults" = "adult")
+band_shares_cdmx     <- c("Share of adults" = "adult")
+band_shares_santiago <- c("Share of adults" = "adult")
+band_shares_sp       <- c("Share of adults" = "adult",
+                          "Share of formal employees" = "formal_emp",
+                          "Share of informal employees" = "informal_emp")
 
-# Mexico City 2020: include household head, indigenous identity and income.
-band_shares_cdmx <- c("Share of adults" = "adult",
-                      "Share of women" = "women",
-                      "Share of HH women" = "hh_head_women",
-                      "Share of indigenous" = "indigena",
-                      "Share of employed" = "employed",
-                      "Share with no education" = "no_education",
-                      "Share with graduate education" = "graduate_educ")
-band_means_cdmx <- c("Mean age" = "age",
-                     "Mean years of schooling" = "educ_years",
-                     "Mean income" = "income")
-
-# Santiago 2017: age is stored in raw_p09; this census supplies no income measure.
-band_shares_santiago <- c("Share of adults" = "adult",
-                          "Share of women" = "women",
-                          "Share of HH women" = "hh_head_women",
-                          "Share of indigenous" = "indigena",
-                          "Share of employed" = "employed",
-                          "Share with no education" = "no_education",
-                          "Share with graduate education" = "graduate_educ")
+# Age is stored in raw_p09 in Santiago 2017, which supplies no income measure.
+band_means_bogota   <- c("Mean age" = "age",
+                         "Mean years of schooling" = "educ_years")
+band_means_cdmx     <- c("Mean age" = "age",
+                         "Mean years of schooling" = "educ_years",
+                         "Mean income" = "income")
 band_means_santiago <- c("Mean age" = "raw_p09",
                          "Mean years of schooling" = "educ_years")
+band_means_sp       <- c("Mean age" = "age",
+                         "Mean years of schooling" = "educ_years",
+                         "Mean income" = "income")
 
-# São Paulo 2010: include race, formal/informal employment and income.
-band_shares_sp <- c("Share of adults" = "adult",
-                    "Share of women" = "women",
-                    "Share of whites" = "white",
-                    "Share of blacks" = "black_pardo",
-                    "Share of formal employees" = "formal_emp",
-                    "Share of informal employees" = "informal_emp",
-                    "Share with no education" = "no_education",
-                    "Share with graduate education" = "graduate_educ")
-band_means_sp <- c("Mean age" = "age",
-                   "Mean years of schooling" = "educ_years",
-                   "Mean income" = "income")
+# The six education levels as shares of the adults (25+) who report schooling, the
+# population of the socioeconomic groups; the six shares sum to 1 in every band.
+band_education_shares <- stats::setNames(education_level_bands,
+                                         paste("Adults 25+ by education:",
+                                               education_level_labels))
 
 # ========================================================================================
 # Monitoring
@@ -159,7 +159,7 @@ idw_duckdb_mem_gb <- "auto"
 # ========================================================================================
 # Imputation
 # ========================================================================================
-# Exposure by education quintile with imputed hourly readings.
+# Exposure by education level with imputed hourly readings.
 imputation_year <- 2023L
 imputed_exposure_buffer_km <- 3
 imputation_pollutants <- c("pm10", "pm25")
@@ -181,17 +181,20 @@ kernel_city_linetypes <- c("Bogotá" = "solid", "Mexico City" = "dashed",
 # Robustness
 # ========================================================================================
 # The 5 km buffer repeats IDW and the group regressions. Individual-level regressions use
-# the exposure at individual_exposure_buffer_km.
+# the exposure at individual_exposure_buffer_km. The three attainment groups
+# (education_group3_of_level) repeat the group regressions at group3_exposure_buffer_km.
 robustness_buffer_km <- 5L
 individual_exposure_buffer_km <- 3L
+group3_exposure_buffer_km <- 3L
 
 # ========================================================================================
 # Specification sensitivity
 # ========================================================================================
 # Designs A/B/C run for three cities on each declared variant: one IDW buffer and one
 # individual education grouping. Each id names its target and fixes its output folder
-# and file prefix (resolution_specification()). Other groupings reuse the quintile run's
-# Design B exposure at the same buffer, so the quintile runs come first.
+# and file prefix (resolution_specification()). The paper baseline is the graduate
+# comparison (edu_graduate) at 3 km. Other groupings reuse the quintile run's Design B
+# exposure at the same buffer, so the quintile runs come first.
 resolution_cities <- c("bogota_2018", "santiago_2017", "sao_paulo_2010")
 resolution_specifications <- list(
   quintile_3km          = list(buffer_km = 3,  grouping = "edu_quintile"),
@@ -201,10 +204,13 @@ resolution_specifications <- list(
   education_group3_3km  = list(buffer_km = 3,  grouping = "edu_group3"),
   education_group3_20km = list(buffer_km = 20, grouping = "edu_group3"),
   education_level_3km   = list(buffer_km = 3,  grouping = "edu_level"),
-  education_level_20km  = list(buffer_km = 20, grouping = "edu_level"))
-# Review figures are drawn for the 3 km variants.
-resolution_figure_specifications <- c("quintile_3km", "quintile_split_3km",
-                                      "education_group3_3km", "education_level_3km")
+  education_level_20km  = list(buffer_km = 20, grouping = "edu_level"),
+  graduate_3km          = list(buffer_km = 3,  grouping = "edu_graduate"),
+  graduate_20km         = list(buffer_km = 20, grouping = "edu_graduate"))
+# Review figures are drawn for the 3 km variants, the paper baseline first.
+resolution_figure_specifications <- c("graduate_3km", "education_level_3km",
+                                      "quintile_3km", "quintile_split_3km",
+                                      "education_group3_3km")
 # DuckDB memory limit (GB) of the Design B rebuild. Choose based on your machine's limits.
 resolution_duckdb_mem_gb <- 32
 
@@ -217,24 +223,21 @@ resolution_grid_power2_buffers_km <- c(1, 2, 3, 5, 8, 10, 12, 15, 17, 20)
 
 # Station sets keep stations with valid hours in analysis_year. A station enters a set
 # for a pollutant when that pollutant and every pollutant in `require` have valid hours
-# in at least `min_months` months. Sets run with exponent 1.
+# in at least `min_months` months; a month counts when it has at least one valid hour.
+# Sets run with exponent 1.
 resolution_station_sets <- list(
   both_pollutants = list(require = c("pm10", "pm25"), min_months = 1L),
-  three_months    = list(require = character(),       min_months = 3L))
+  three_months    = list(require = character(),       min_months = 3L),
+  six_months      = list(require = character(),       min_months = 6L),
+  nine_months     = list(require = character(),       min_months = 9L),
+  twelve_months   = list(require = character(),       min_months = 12L))
 resolution_station_set_buffers_km <- c(1, 2, 3, 5, 10, 20)
 
-# Harmonized education levels: the six bands each census module derives from educ_years,
-# lowest to highest. Bogota's "Some tertiary" includes completed tecnica and normalista.
-education_level_bands <- c("no_education", "high_school_incomplete",
-                           "high_school_complete", "college_incomplete",
-                           "college_complete", "graduate_educ")
-education_level_labels <- c("None", "Below secondary", "Secondary", "Some tertiary",
-                            "Bachelor's", "Graduate")
-
-# Three attainment groups merge the six bands: the group of each band, lowest band first.
-education_group3_of_level <- c(1L, 1L, 2L, 2L, 3L, 3L)
-education_group3_labels <- c("Below secondary", "Secondary to some tertiary",
-                             "Bachelor's or more")
+# The six education levels, the graduate comparison and the three attainment groups are
+# set under Shared above.
+# Band-to-group maps of the merged groupings, passed to the Design runs by name.
+education_group_maps <- list(edu_group3   = education_group3_of_level,
+                             edu_graduate = education_graduate_of_level)
 
 # Figure labels, headline contrast and caption for each grouping.
 resolution_grouping_labels <- list(
@@ -262,9 +265,14 @@ resolution_grouping_labels <- list(
     group_name   = "levels",
     gap_label    = "None - Graduate",
     profile_note = paste("Harmonized education levels; group means use existing person",
-                         "weights. Sao Paulo's census cannot code 'Some tertiary'.",
-                         "Bogota's 'Some tertiary' includes completed tecnica and",
-                         "normalista.")))
+                         "weights. Bogota's 'Some tertiary' includes completed tecnica",
+                         "and normalista.")),
+  edu_graduate = list(
+    group_labels = education_graduate_labels,
+    group_name   = "groups",
+    gap_label    = "Non-graduate - Graduate",
+    profile_note = paste("Adults without a postgraduate degree (education levels 1-5)",
+                         "against graduates; group means use existing person weights.")))
 
 # ========================================================================================
 # Not in the paper

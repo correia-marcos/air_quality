@@ -15,7 +15,7 @@
 #   5. latex_exposure_means_by_group
 #   6. plot_missing_heatmap
 #   7. write_station_count_latex
-#   8. latex_missing_by_quintile
+#   8. latex_missing_by_group
 #   9. latex_census_summary
 #  10. render_missing_dimension_table
 #  11. latex_distance_band_table
@@ -379,11 +379,15 @@ table_missing_by_dimension <- function(
 # Function: latex_exposure_means_by_group
 #
 #' @param summary_dt data.table; exposure_group_summaries_* from estimate_exposure.R.
-#' @param ci_dt      data.table; exposure_ci_estimates_* from the same run.
+#' @param test_dt    data.table; regression estimates whose group 1 coefficient is the
+#                    tested contrast: the graduate comparison for education
+#                    (exposure_ci_estimates_graduate_*), the income runs for income.
 #' @param panel_cities character; cities to print, in panel order (the `city` values).
 #' @param panel_labels named character; city -> panel heading. Defaults to the city value,
 #                      which is the artefact's internal name ("CDMX"), not the paper's.
-#' @param n_groups   integer; widest group count across the panels, 5 or 10.
+#' @param group_labels character; column heading of each group, lowest first, for the
+#                    widest panel (education_level_labels, or "1".."10" for income).
+#' @param test_label string; what the p-value row tests, e.g. "non-graduate vs. graduate".
 #' @param digits     integer; decimal places for the concentrations. Default 2.
 #
 #' @return  character vector; a bare LaTeX tabular, ready for writeLines().
@@ -393,32 +397,36 @@ table_missing_by_dimension <- function(
 #   entry of panel_cities, four value rows per panel (PM10 mean/median, PM2.5 mean/median)
 #   and two p-value rows. Groups run across the columns.
 #
-#   The p-value tests the lowest group against the top group, which is the omitted
-#   reference of the exposure regression, so it is read off that regression's coefficient
-#   rather than recomputed: p = 2 * pt(-|estimate / std_error|, df = n_clusters - 1). The
-#   t(G-1) reference distribution matches the one the confidence intervals already use.
-#   Cities whose panel has fewer groups than n_groups leave the surplus cells blank, which
-#   is what lets CDMX's income quintiles and Sao Paulo's income deciles share one tabular.
+#   The p-value is read off the group 1 coefficient of test_dt, whose top group is the
+#   omitted reference, rather than recomputed: p = 2 * pt(-|estimate / std_error|,
+#   df = n_clusters - 1), the t(G-1) distribution the confidence intervals use. For
+#   education, test_dt is the two-group regression of non-graduates (levels 1-5) against
+#   graduates; for income, the lowest against the top group. A cell is blank where the
+#   test is not identified. Cities whose panel has fewer groups than group_labels leave
+#   the surplus cells blank, which lets CDMX's income quintiles and Sao Paulo's income
+#   deciles share one tabular.
 #
 #' @Written_on : September 2026
 #' @Written_by : Marcos Paulo
 # --------------------------------------------------------------------------------------------
-latex_exposure_means_by_group <- function(summary_dt, ci_dt, panel_cities,
-                                          panel_labels = NULL,
-                                          n_groups = 5L, digits = 2L) {
+latex_exposure_means_by_group <- function(summary_dt, test_dt, panel_cities,
+                                          panel_labels = NULL, group_labels,
+                                          test_label, digits = 2L) {
   means <- data.table::as.data.table(summary_dt)[outcome == "avg"]
-  ci    <- data.table::as.data.table(ci_dt)[outcome == "avg" & group == 1]
+  ci    <- data.table::as.data.table(test_dt)[outcome == "avg" & group == 1]
 
   if (is.null(panel_labels)) panel_labels <- stats::setNames(panel_cities, panel_cities)
 
-  groups <- seq_len(n_groups)
+  n_groups <- length(group_labels)
+  groups   <- seq_len(n_groups)
   col_spec <- paste0("l", strrep("r", n_groups))
 
   header <- c(
     paste0("\\begin{tabular}{", col_spec, "}"),
     "    \\toprule",
     "    \\toprule",
-    paste0("    Group & ", paste(groups, collapse = " & "), " \\\\"),
+    paste0("    Group & ", paste(latex_escape(group_labels), collapse = " & "),
+           " \\\\"),
     "    \\midrule")
 
   # One row of the panel: a statistic for one pollutant, across the group columns.
@@ -448,7 +456,7 @@ latex_exposure_means_by_group <- function(summary_dt, ci_dt, panel_cities,
               value_row(sub, "pm25", "weighted_mean",   "$PM_{2.5}$ Mean"),
               value_row(sub, "pm25", "weighted_median", "$PM_{2.5}$ Median"))
 
-    # The lowest-vs-top-group test, one row per pollutant; blank where not estimated.
+    # The test_dt contrast, one row per pollutant; blank where not estimated.
     for (poll in c("pm10", "pm25")) {
       est <- ci[city == city_i & pollutant == poll]
       lab <- if (poll == "pm10") "$PM_{10}$" else "$PM_{2.5}$"
@@ -463,7 +471,7 @@ latex_exposure_means_by_group <- function(summary_dt, ci_dt, panel_cities,
       }
 
       body <- c(body, paste0(
-        "    P-value (lowest vs. top group, ", lab, ") & ", p_cell,
+        "    P-value (", test_label, ", ", lab, ") & ", p_cell,
         strrep(" & ", n_groups - 1L), " \\\\"))
     }
 
@@ -481,6 +489,8 @@ latex_exposure_means_by_group <- function(summary_dt, ci_dt, panel_cities,
 #' @param panel_cities character; cities to print, in panel order (the `city` values).
 #' @param panel_labels named character; city -> panel heading. Defaults to the city value,
 #                      which is the artefact's internal name ("CDMX"), not the paper's.
+#' @param group_labels character or NULL; row label of each group, lowest first
+#                      (education_level_labels). NULL prints the group numbers.
 #
 #' @return  character vector; a bare LaTeX tabular, ready for writeLines().
 #
@@ -495,7 +505,7 @@ latex_exposure_means_by_group <- function(summary_dt, ci_dt, panel_cities,
 #' @Written_by : Marcos Paulo
 # --------------------------------------------------------------------------------------------
 latex_exposure_hours_by_group <- function(summary_dt, panel_cities,
-                                          panel_labels = NULL) {
+                                          panel_labels = NULL, group_labels = NULL) {
   dt <- data.table::as.data.table(summary_dt)[outcome %in% c("hrs_d_it1", "hrs_d_it2")]
 
   if (is.null(panel_labels)) panel_labels <- stats::setNames(panel_cities, panel_cities)
@@ -533,7 +543,9 @@ latex_exposure_hours_by_group <- function(summary_dt, panel_cities,
                                                               digits = 2L)
         }, character(1))
 
-      body <- c(body, paste0("    ", g, " & ", paste(vals, collapse = " & "), " \\\\"))
+      row_label <- if (is.null(group_labels)) g else latex_escape(group_labels[g])
+      body <- c(body, paste0("    ", row_label, " & ", paste(vals, collapse = " & "),
+                             " \\\\"))
     }
 
     if (i < length(panel_cities)) body <- c(body, "    \\midrule")
@@ -561,7 +573,7 @@ latex_exposure_hours_by_group <- function(summary_dt, panel_cities,
 #                      so a cleaned panel's _audit/ folder is skipped. Only stations with
 #                      at least one reading of the pollutant in those files enter the
 #                      shares, as in the paper's missingness tables
-#                      (education_quintile_shares()); a station that never measures it
+#                      (education_group_shares()); a station that never measures it
 #                      would count as missing every hour.
 #' @param mem_gb      numeric; DuckDB memory ceiling. Default 4.
 #
@@ -685,26 +697,29 @@ write_station_count_latex <- function(station_counts, out_file) {
 
 
 # --------------------------------------------------------------------------------------------
-# Function: latex_missing_by_quintile
+# Function: latex_missing_by_group
 #
-#' @param dt    data.table from compute_missing_by_quintile(), stacked across cities.
+#' @param dt     data.table from compute_missing_by_group(), stacked across cities.
+#' @param group_labels character; column heading of each group, lowest first
+#                (education_level_labels).
 #' @param digits integer; decimal places for the shares. Default 3.
 #
-#' @return  character scalar; the LaTeX tabular, ready for writeLines().
+#' @return  character scalar; the LaTeX tabular, ready for writeLines(). A group with no
+#           value prints "--".
 #
 #' @Written_by : Marcos Paulo
-#' @Updated_on : August 2026
+#' @Updated_on : November 2026
 # --------------------------------------------------------------------------------------------
-latex_missing_by_quintile <- function(dt, digits = 3L) {
+latex_missing_by_group <- function(dt, group_labels, digits = 3L) {
   wide <- data.table::dcast(
     dt,
-    pollutant + city_order + city ~ quintile,
+    pollutant + city_order + city ~ group,
     value.var = "value"
   )
   
   data.table::setorder(wide, pollutant, city_order)
   
-  q_cols <- as.character(1:5)
+  q_cols <- as.character(seq_along(group_labels))
   for (q in q_cols) {
     if (!q %in% names(wide)) {
       wide[, (q) := NA_real_]
@@ -720,9 +735,10 @@ latex_missing_by_quintile <- function(dt, digits = 3L) {
   pol_lab <- c(pm10 = "$PM_{10}$", pm25 = "$PM_{2.5}$")
   
   lines <- c(
-    "\\begin{tabular}{llccccc}",
+    paste0("\\begin{tabular}{ll", strrep("c", length(group_labels)), "}"),
     "\\toprule",
-    "Pollutant & City & Q1 & Q2 & Q3 & Q4 & Q5 \\\\",
+    paste0("Pollutant & City & ", paste(latex_escape(group_labels), collapse = " & "),
+           " \\\\"),
     "\\midrule"
   )
   
@@ -862,33 +878,35 @@ render_missing_dimension_table <- function(dir_missing, city_id, panel, dim, out
 #' @param bands_dt   data.table from compute_distance_band_summary(), stacked across
 #                    cities. Needs city, band, statistic and value_label.
 #' @param panel_cities character of length two; the cities for Panel A and Panel B.
+#' @param education_rows character; labels of the adults' education-level shares, lowest
+#                    level first (names(band_education_shares)). Default none.
 #
 #' @return  character vector; the LaTeX tabular lines, ready for writeLines().
 #
 #' @details
 #   Two city panels in one tabular, which is how the manuscript prints these. Rows follow
-#   the reading order of the published table -- counts, then population, then composition,
-#   then the schooling range and the two densities -- rather than the alphabetical order
-#   the long input happens to carry. A statistic absent for a city is simply not printed
-#   for that panel, because the censuses do not all record the same variables.
+#   a fixed reading order -- counts, then population, then composition, then the adults'
+#   education levels, then the schooling range and the two densities -- rather than the
+#   alphabetical order the long input happens to carry. A statistic outside that order is
+#   not printed, and a statistic absent for a city is not printed for that panel, because
+#   the censuses do not all record the same variables.
 #
 #' @Written_on : August 2026
 #' @Written_by : Marcos Paulo
+#' @Updated_on : November 2026
 # --------------------------------------------------------------------------------------------
-latex_distance_band_table <- function(bands_dt, panel_cities) {
+latex_distance_band_table <- function(bands_dt, panel_cities,
+                                      education_rows = character()) {
   dt <- data.table::as.data.table(bands_dt)
 
   band_order <- c("All", "Within 1 km", "Within 3 km", "Within 5 km",
                   "Within 10 km", "Within 20 km")
 
-  # Reading order of the published table; anything unlisted follows in place.
-  stat_order <- c("Population", "Share of adults", "Mean age", "Share of women",
-                  "Share of HH women", "Share of indigenous", "Share of whites",
-                  "Share of blacks", "Share of employed", "Share of formal employees",
-                  "Share of informal employees", "Mean years of schooling",
-                  "Mean income", "Share with no education",
-                  "Share with graduate education", "Range years of schooling",
-                  "Total population density (pop/km2)",
+  # Reading order of the table; see @details.
+  stat_order <- c("Population", "Share of adults", "Mean age",
+                  "Share of formal employees", "Share of informal employees",
+                  "Mean years of schooling", "Mean income", education_rows,
+                  "Range years of schooling", "Total population density (pop/km2)",
                   "Average population density (pop/km2)")
 
   header <- c(

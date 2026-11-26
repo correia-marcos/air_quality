@@ -1,5 +1,19 @@
 # Deletion candidates
 
+## Quintile plot functions after the education levels — 25 November 2026
+
+The paper's education results moved from quintiles to education levels in November 2026. The
+level figures use `build_exposure_ci_figures()`, `build_exposure_level_figures()` and
+`plot_exposure_density_by_level()`. Three older plot functions in
+`src/general_utilities/plot/exposure_figures.R` now have no caller in `src/`, `scripts/`,
+`config/` or `tests/` (found 25 November 2026); only a provenance audit cites them.
+
+| Candidate | Current callers / consumers | Outputs and replacement | Consequence / disposition |
+|---|---|---|---|
+| `plot_exposure_by_quintile()` | None; cited in `doc/audits/legacy_provenance/removed_citations.md` | Mean exposure by quintile; replaced by the level figures | Remove with its entry in the file's index, or keep if a quintile figure returns. |
+| `plot_exposure_by_quintile_with_ci()` | None; cited in the same audit | Gaps with intervals by quintile; replaced by `build_exposure_ci_figures()` | As above. |
+| `plot_hours_above_target_by_quintile()` | None | Hours above the WHO targets by quintile; replaced by the level figures | As above. |
+
 ## Callerless branches after the recipe split — November 2026
 
 In November 2026 the recipes stopped building products that nothing reads. The functions below keep the

@@ -182,20 +182,27 @@ counterpart by a *transformation* a referee can check. Twins are deleted; `raw_*
 
 ## 7. Known gaps
 
-### Education non-response is 15% in São Paulo and under 3% everywhere else
+### Education non-response is under 3% in every city
 
 Every education statistic is conditional on reporting (§2), following `old_appendix.tex:154`:
 values such as *"No informa"* **"are excluded from the harmonized variable."** How much population
-that excludes varies by more than an order of magnitude across the four cities, which matters when
-comparing `education_mean` between them:
+that excludes varies across the cities, which matters when comparing `education_mean` between them:
 
 | City | Adults with no education recorded |
 |---|---:|
-| São Paulo | 15.39% |
 | Bogotá | 2.07% |
 | Santiago 2024 | 0.87% |
 | CDMX | 0.37% |
+| São Paulo | 0.00% |
 | Santiago 2017 | 0.00% |
+
+Our first results showed São Paulo at 15.39% of adult records (15.8% weighted). That gap was
+not non-response but the census skip pattern: IBGE asks the highest course (`V0633`) only of
+former students, so adults who never attended school (4.8% of adults, weighted) and adults still
+in school (11.0%) had no value. `sp_process_census_2010()` now reads attendance (`V0628`) and the
+current course (`V0629`, with `V0631` and `V0632`) for adults 25+; see its `@details`. The
+never-schooled are the least educated adults, so the earlier São Paulo education results
+excluded the bottom of the distribution.
 
 Where a unit has no reporting adult at all, `education_mean` is `NaN` — 51 Bogotá units, 423 people,
 0.0074% of the metro population. `assign_socio_group()` filters `!is.na(var)`, so those units are
@@ -239,24 +246,52 @@ shares sum to 1. Note the `high_school_complete` band is `11:12` for Bogotá, no
 *media académica* and *media técnica* both map to 11 in the 2018 recode. The 2005 Bogotá function
 (`bogota.R:3184-3193`) already carried all six.
 
-**São Paulo `college_incomplete` is always zero — and this is correct, not a defect.** The recode
-(`sao_paulo.R:1621-1651`) reproduces `doc/paper/old_appendix.tex:372-398` row for row: *Superior de
-graduação incompleto* (`V0633 == "11" & V0634 == "2"`) maps to **12** by design, so a person who
-started but did not finish a degree is credited with completed secondary. The observed values are
-{0, 2, 4.5, 5, 9, 12, 17, 19, 23}, so the `[13, 16]` band the indicator tests is unreachable — the
-Brazilian source records only level plus a completion flag, and the harmonisation deliberately
-collapses partial levels onto the anchors. The same is true of `[20, 22]`: *Doutorado incompleto*
-maps to 19. The band works for **Bogotá 2005**, whose variable does carry within-level detail
-(`Profesional 1…4` → 13, 14, 15, 16; `old_appendix.tex:97-154`) — which is where the definition
-came from.
+**São Paulo `college_incomplete` is populated.** The recode of
+`doc/paper/old_appendix.tex:372-398` mapped *Superior de graduação incompleto*
+(`V0633 == "11" & V0634 == "2"`) to **12**, crediting completed secondary, so the `[13, 16]`
+band was unreachable and the "Some tertiary" education level was empty. The paper's groups are
+now the six education levels (`education_level_bands` in `config/analysis_settings.R`), so
+unfinished graduação, left or still attended, is coded **14**: tertiary without a degree, the
+value Bogotá gives *técnica*. A graduação student who already holds a degree (`V0632 == "1"`, which
+IBGE's own level `V6400` counts as *superior completo*) is coded 17. *Doutorado incompleto* still
+maps to 19. With these rules the six São Paulo levels hold 10.2, 44.4, 23.0, 5.3, 14.2 and 3.0%
+of adults (weighted), and every level agrees with `V6400` except the 0.67% that IBGE leaves
+undetermined (médio students without a grade, coded below secondary).
 
-The code additions beyond the appendix are two blank-handling branches, `V0633 == "05" &
-is.na(V0634) ~ 2` and `V0633 == "06" & is.na(V0634) ~ 4.5`; 4.5 is the only non-integer the scale
-produces.
+The code additions beyond the appendix are the attendance branches of `sp_process_census_2010()`
+and two blank-handling branches, `V0633 == "05" & is.na(V0634) ~ 2` and
+`V0633 == "06" & is.na(V0634) ~ 4.5`; 4.5 is the only non-integer the scale produces.
 
-**Not changed here.** Whether to add Bogotá's two missing indicators, and whether
-`college_incomplete` should exist at all for sources that cannot express it, are definitional
-decisions rather than naming ones.
+Some tertiary still means different attainment in each city: técnica, tecnológica and normalista
+in Bogotá; 13–16 years in CDMX and Santiago; unfinished graduação in São Paulo, where tecnólogo
+degrees are completed graduação.
+
+**CDMX and Santiago record years, not completion.** Their six levels are ranges of
+`educ_years`, with the cut points every module uses. The recodes are in
+`mexico_harmonize_census_data()` (`cdmx.R`: accumulated years `ESCOACUM`, overridden by the
+level `NIVACAD` and grade `ESCOLARI` for technical, normal and postgraduate courses) and
+`santiago_process_census_2017()` (`santiago.R`: `escolaridad`, overridden by `p14`/`p15` for
+master's and doctorate). Shares of adults 25+ who report schooling, weighted, whole metro area,
+from the interim micro files of 25 November 2026:
+
+| Level | `educ_years` | CDMX 2020 | Santiago 2017 |
+|---|---|---|---|
+| None | 0 | 3.2% | 1.8% |
+| Below secondary | 1–11 | 47.8% | 30.9% |
+| Secondary | 12 | 20.8% | 30.4% |
+| Some tertiary | 13–16 | 18.5% | 18.3% |
+| Bachelor's | 17 | 6.8% | 15.1% |
+| Graduate | ≥ 18 | 3.0% | 3.5% |
+
+Adults without a schooling value: 50,173 in CDMX (0.4%) and 106,962 in Santiago (2.7%).
+
+**Open: four approved years of profesional.** In the CDMX recode, 16 years is four approved
+grades of profesional (table `tab1_mexico` of the data appendix); only five to eight grades
+reach 17. Adults who completed a four-year licenciatura therefore fall in Some tertiary:
+11.0% of reporting adults are at 16 years and 6.8% at 17. Santiago has 5.5% at 16 and 15.1%
+at 17. Bogotá and São Paulo code a completed degree as 17 whatever its length. This shapes
+the Bachelor's level and any reference group built on it; the coding is a scientific
+decision not yet taken.
 - **The 2005 Bogotá vintages** (`bogota_basic_2005`, `bogota_extended_2005`) are validation-track
   inputs whose structure deliberately mirrors the legacy pipeline. They are **not** converted to
   this schema.

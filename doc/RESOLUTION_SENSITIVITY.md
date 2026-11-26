@@ -1,5 +1,13 @@
 # Specification sensitivity: geographic support, IDW buffer and exponent, education groups
 
+November 2026: the paper's groups are now the six education levels, and its headline
+test compares non-graduates (levels 1-5) with graduates. The paper baseline of this
+exercise is therefore the `edu_graduate` grouping (`graduate_3km`, `graduate_20km`);
+frozen quintiles remain a declared variant and stay first in declaration order because
+the other groupings reuse their Design B exposure. São Paulo's census recode of
+November 2026 changed its manuscript adult-groups file, so its inputs must be
+re-frozen before the next run; the results below predate both changes.
+
 October 2026: the exercise grew beyond geographic resolution and is now the
 specification-sensitivity analysis. **Design A is the primary design**, estimated on a grid
 of IDW buffers (1–20 km) and exponents (1 and 2); Designs B and C are robustness checks at
@@ -249,13 +257,22 @@ The grid interpolates every station with a valid reading of the pollutant in 202
 station set keeps fewer stations by a rule on their reporting, declared in
 `resolution_station_sets` (`config/analysis_settings.R`). A station enters the network of
 pollutant p when p and every pollutant in `require` have valid hours in at least
-`min_months` calendar months. Two sets run at exponent 1 on
-`resolution_station_set_buffers_km` (1, 2, 3, 5, 10, 20 km):
+`min_months` calendar months; a month counts when it has at least one valid hour. Five
+sets run at exponent 1 on `resolution_station_set_buffers_km` (1, 2, 3, 5, 10, 20 km):
 
 | Set | Rule | What it removes |
 |---|---|---|
 | `both_pollutants` | `require` = PM10 and PM2.5, `min_months` = 1 | Stations that report only one pollutant |
 | `three_months` | `require` = none, `min_months` = 3 | A pollutant's records shorter than three months |
+| `six_months` | `require` = none, `min_months` = 6 | A pollutant's records in fewer than six months |
+| `nine_months` | `require` = none, `min_months` = 9 | A pollutant's records in fewer than nine months |
+| `twelve_months` | `require` = none, `min_months` = 12 | A pollutant's records missing any month |
+
+The month sets are nested: each keeps a subset of the stations of the shorter rule. A
+month with one valid hour counts as reported, so the rules separate part-year records from
+full-year ones, not dense from sparse ones. The six-, nine- and twelve-month sets were
+added in November 2026; `estimate_idw_station_sets.R` refuses a `station_sets/` folder
+built from other rules, so the earlier folder must be moved aside before the rerun.
 
 *Where the rule sits.* Reporting is known only once the hourly panel exists, and the hours
 that enter interpolation only after outlier cleaning. The city recipes choose stations by
@@ -280,9 +297,9 @@ the people the set loses), and the change from the set's own 3 km estimate the s
 *Checks.* Wherever a set keeps a pollutant's whole network, its exposure must equal the
 default grid file at the same buffer (`default_anchors`). The default Design A gaps are
 recomputed and must equal the saved grid; set samples must sit inside the default samples
-and nest in the buffer; both decompositions must add up. Two groupings: the frozen
-quintiles and quintiles with split ties. The variance decomposition is not rerun for the
-sets.
+and nest in the buffer; both decompositions must add up. Four groupings: the paper's
+non-graduate against graduate comparison, the six education levels, the frozen quintiles
+and quintiles with split ties. The variance decomposition is not rerun for the sets.
 
 ## Specification panel and variance decomposition
 
@@ -309,7 +326,7 @@ two buffers and one exponent and change several things at once.
 | `gap`, `low_mean`, `high_mean`, `normalized_pct`, `standardized_gap`, `sd0` | estimate | lowest minus highest group; 100(low/high − 1); gap / sd0 of this specification | outcome units; %; SD |
 | `gap_paper_sd` | estimate | gap / sd0 of the paper baseline: one fixed scale per city and outcome | SD |
 | `se`, `lower`, `upper`, `inference_status` | estimate | HC1 where the existing screens pass | outcome units |
-| `gap_paper`, `delta_vs_paper`, `n_choices_vs_paper`, `sign_change_vs_paper` | reference | paper baseline (quintiles, finest, 3 km, exponent 1), change from it, choices changed | outcome units; count |
+| `gap_paper`, `delta_vs_paper`, `n_choices_vs_paper`, `sign_change_vs_paper` | reference | paper baseline (non-graduates against graduates, finest, 3 km, exponent 1), change from it, choices changed | outcome units; count |
 | `gap_ref_exposure`, `delta_exposure_total`, `delta_exposure_fixed_sample`, `delta_exposure_composition` | reference | change from 3 km and exponent 1 at the same grouping and support, decomposed | outcome units |
 | `gap_ref_fine`, `delta_resolution` | reference | change from the finest support at the same specification (same people) | outcome units |
 

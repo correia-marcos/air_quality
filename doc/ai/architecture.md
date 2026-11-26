@@ -96,7 +96,7 @@ Distance-band descriptions also expose area tables, four city summaries and the 
 table before saving. Targets caches each city's summary and writes the two formats separately
 from computation, using the same scientific functions and shared indicator settings.
 The broader descriptive recipe also exposes each city's missingness, station counts,
-WHO comparisons, hourly thresholds, education-quintile availability and census summaries.
+WHO comparisons, hourly thresholds, education-level availability and census summaries.
 Separate writers report all 41 files; table-rendering targets consume the required families.
 The graph shares transformation functions with the interactive recipes. 
 It declares concrete city functions, configurations and upstream file targets; it does not

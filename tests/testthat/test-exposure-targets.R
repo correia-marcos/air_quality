@@ -10,7 +10,7 @@ test_that("exposure checkpoints regenerate files without recomputing tables", {
   output <- file.path(work, "outputs")
   input <- file.path(work, "estimates.rds")
   estimates <- data.table::data.table(city = "toy", city_id = "toy", year = 2023L,
-    buffer_km = 3L, socioeconomic_var = "education", group_type = "quintile", estimate = 1)
+    buffer_km = 3L, socioeconomic_var = "education", group_type = "level", estimate = 1)
   saveRDS(estimates, input)
 
   manifest <- targets::tar_manifest(fields = c("name", "command", "format"),
@@ -21,13 +21,18 @@ test_that("exposure checkpoints regenerate files without recomputing tables", {
     paste0("targets::tar_target(input, ", quote_text(input), ", format = 'file')"),
     paste0("targets::tar_target(exposure_group_tables, list('3' = list(ci = ",
            "readRDS(input))))"),
+    paste0("targets::tar_target(exposure_graduate_tables, list('3' = list(",
+           "ci_estimates_graduate = readRDS(input))))"),
     "targets::tar_target(exposure_5km_group_tables, list(ci = readRDS(input)))",
-    "targets::tar_target(exposure_individual_table, readRDS(input))")
-  # The main writers, then the robustness writers of the 5 km and individual tables.
+    "targets::tar_target(exposure_individual_table, readRDS(input))",
+    "targets::tar_target(exposure_group3_tables, list(ci = readRDS(input)))")
+  # The main writers, then the robustness writers of the 5 km, individual and
+  # three-group tables.
   writers <- c("exposure_group_files", "estimate_exposure", "estimate_exposure_5km",
-               "estimate_exposure_individual")
-  computations <- c("exposure_group_tables", "exposure_5km_group_tables",
-                    "exposure_individual_table")
+               "estimate_exposure_individual", "estimate_exposure_group3")
+  computations <- c("exposure_group_tables", "exposure_graduate_tables",
+                    "exposure_5km_group_tables", "exposure_individual_table",
+                    "exposure_group3_tables")
   redirect <- function(command) {
     if (!is.call(command)) return(command)
     if (identical(command[[1]], quote(here::here))) return(output)
@@ -59,9 +64,10 @@ test_that("exposure checkpoints regenerate files without recomputing tables", {
   make()
   expect_length(outdated(), 0L)
   files <- targets::tar_read_raw("estimate_exposure", store = store)
-  expect_length(files, 2L)
+  expect_length(files, 4L)
   expect_true(all(file.exists(files)))
-  for (name in c("estimate_exposure_5km", "estimate_exposure_individual")) {
+  for (name in c("estimate_exposure_5km", "estimate_exposure_individual",
+                 "estimate_exposure_group3")) {
     robustness_files <- targets::tar_read_raw(name, store = store)
     expect_length(robustness_files, 2L)
     expect_true(all(file.exists(robustness_files)))
