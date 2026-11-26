@@ -4,9 +4,10 @@
 #' @Goal: Estimate education-group exposure using imputed hourly panels.
 #
 #' @Description: Use the 2023 imputed panels for the manuscript robustness check at
-# 3 km. First run IDW and form education quintiles; then estimate exposure differences and
-# coverage with the same functions as the observed-data analysis. IDW writes its large
-# checkpoints during processing. Regression tables remain available before saving in III.
+# 3 km. First run IDW; then group the adults into the six education levels and estimate
+# exposure differences and coverage with the same functions as the observed-data
+# analysis. IDW writes its large checkpoints during processing. Regression tables remain
+# available before saving in III.
 #
 #' @Summary:
 #   I.   Import data: source functions, declare paths and read census data.
@@ -156,6 +157,16 @@ individual_bogota   <- arrow::read_parquet(idw_bogota$individual$individual_path
 individual_cdmx     <- arrow::read_parquet(idw_cdmx$individual$individual_path)
 individual_santiago <- arrow::read_parquet(idw_santiago$individual$individual_path)
 individual_sp       <- arrow::read_parquet(idw_sp$individual$individual_path)
+data.table::setDT(individual_bogota)
+data.table::setDT(individual_cdmx)
+data.table::setDT(individual_santiago)
+data.table::setDT(individual_sp)
+
+# Assign each adult's education level from the census bands, in place
+assign_education_level(individual_bogota,   education_level_bands)
+assign_education_level(individual_cdmx,     education_level_bands)
+assign_education_level(individual_santiago, education_level_bands)
+assign_education_level(individual_sp,       education_level_bands)
 
 # Estimate each city separately so its estimates and coverage remain easy to inspect.
 
@@ -165,8 +176,9 @@ bogota <- run_city_exposure(city           = "Bogota",
                             individual_dt  = individual_bogota,
                             geo_station_pq = dist_bogota,
                             socio_var      = "education",
-                            group_col      = "edu_quintile",
-                            n_groups       = 5L,
+                            group_col      = "edu_level",
+                            group_values   = seq_along(education_level_bands),
+                            group_type     = "level",
                             year           = year,
                             buffer_km      = buffer_km)
 
@@ -176,8 +188,9 @@ cdmx <- run_city_exposure(city           = "CDMX",
                           individual_dt  = individual_cdmx,
                           geo_station_pq = dist_cdmx,
                           socio_var      = "education",
-                          group_col      = "edu_quintile",
-                          n_groups       = 5L,
+                          group_col      = "edu_level",
+                          group_values   = seq_along(education_level_bands),
+                          group_type     = "level",
                           year           = year,
                           buffer_km      = buffer_km)
 
@@ -187,8 +200,9 @@ santiago <- run_city_exposure(city           = "Santiago",
                               individual_dt  = individual_santiago,
                               geo_station_pq = dist_santiago,
                               socio_var      = "education",
-                              group_col      = "edu_quintile",
-                              n_groups       = 5L,
+                              group_col      = "edu_level",
+                              group_values   = seq_along(education_level_bands),
+                              group_type     = "level",
                               year           = year,
                               buffer_km      = buffer_km)
 
@@ -198,8 +212,9 @@ sao_paulo <- run_city_exposure(city           = "Sao Paulo",
                                individual_dt  = individual_sp,
                                geo_station_pq = dist_sp,
                                socio_var      = "education",
-                               group_col      = "edu_quintile",
-                               n_groups       = 5L,
+                               group_col      = "edu_level",
+                               group_values   = seq_along(education_level_bands),
+                               group_type     = "level",
                                year           = year,
                                buffer_km      = buffer_km)
 

@@ -4,7 +4,8 @@ How much do analytical choices move the estimated education gap in pollution exp
 This optional analysis varies four of them for Bogotá (2018 census), Santiago (2017) and
 São Paulo (2010): the geographic support (`geo_id` resolution), the IDW buffer, the IDW
 distance exponent and the definition of education groups. The manuscript keeps its own
-specification (finest support, 3 km, exponent 1, quintiles). Definitions, interpretation
+specification (finest support, 3 km, exponent 1, non-graduates against graduates, the
+`edu_graduate` grouping). Definitions, interpretation
 and limitations are in [the guide](../../../doc/RESOLUTION_SENSITIVITY.md); this page is
 the map of scripts, functions and outputs.
 

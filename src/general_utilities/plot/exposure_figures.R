@@ -10,7 +10,7 @@
 #' @Summary:
 #   1. plot_exposure_by_quintile
 #   2. plot_exposure_by_quintile_with_ci
-#   3. compute_exposure_quintile_weights / plot_exposure_density_by_quintile
+#   3. compute_exposure_level_weights / plot_exposure_density_by_level
 #   4. plot_scatter_pollutants
 #   5. plot_hours_above_target_by_quintile
 #   6. plot_group_ci
@@ -435,27 +435,33 @@ plot_exposure_by_quintile_with_ci <- function(
 
 
 # ----------------------------------------------------------------------------------------
-# Function: compute_exposure_quintile_weights
+# Function: compute_exposure_level_weights
 #
-#' @param groups_file IDW individual-groups Parquet with geo_id, edu_quintile and
-#                    person_weight.
-#' @return data.table with one row per geo_id/quintile and quintile_population.
-#' @details Retains the interpolation stage's adult education groups. Reads only the
-#          required columns, sums positive observed weights and writes no files.
+#' @param groups_file IDW individual-groups Parquet with geo_id, educ_years, the band
+#                    columns and person_weight.
+#' @param bands       character; the six band columns, lowest level first
+#                    (education_level_bands).
+#' @return data.table with one row per geo_id and edu_level, and level_population.
+#' @details Uses the interpolation stage's adults (25+) and assigns their education
+#          level with assign_education_level(). Reads only the required columns, sums
+#          positive observed weights and writes no files.
 # ----------------------------------------------------------------------------------------
-compute_exposure_quintile_weights <- function(groups_file) {
+compute_exposure_level_weights <- function(groups_file, bands) {
   groups <- data.table::as.data.table(arrow::read_parquet(groups_file,
-    col_select = c("geo_id", "edu_quintile", "person_weight")))
+    col_select = tidyselect::all_of(c("geo_id", "educ_years", bands, "person_weight"))))
   groups[, geo_id := safe_chr(geo_id)]
-  groups[!is.na(edu_quintile) & !is.na(person_weight) & person_weight > 0,
-    .(quintile_population = sum(person_weight)), by = .(geo_id, edu_quintile)]
+  assign_education_level(groups, bands)
+  groups[!is.na(edu_level) & !is.na(person_weight) & person_weight > 0,
+    .(level_population = sum(person_weight)), by = .(geo_id, edu_level)]
 }
 
 # --------------------------------------------------------------------------------------------
-# Function: plot_exposure_density_by_quintile
+# Function: plot_exposure_density_by_level
 #
 #' @param exposure Geographic-unit exposure table read from the IDW Parquet file.
-#' @param quintile_weights Table from compute_exposure_quintile_weights().
+#' @param level_weights Table from compute_exposure_level_weights().
+#' @param level_labels character; legend label of each level, lowest first
+#                     (education_level_labels).
 #' @param city_id     string; context label for messages, e.g. "cdmx_2020".
 #' @param buffer_km   numeric; buffer the exposure was interpolated with.
 #' @param pollutant   string; "pm10" or "pm25".
@@ -466,19 +472,18 @@ compute_exposure_quintile_weights <- function(groups_file) {
 #                     quantile, so a few extreme units cannot flatten the figure.
 #                     Default 0.995.
 #
-#' @return ggplot object; one weighted density curve per education quintile.
+#' @return ggplot object; one weighted density curve per education level.
 #          Does not modify inputs, read files or save the figure.
 #
 #' @details
 #   The distribution of a metropolitan area's exposure as its residents experience it, cut
-#   by education. Exposure is a property of the geographic unit, but the quintiles are
-#   defined over people, so each unit enters once per quintile, weighted by how many of
-#   that quintile's members live there. That is what makes the curves population weighted
-#   rather than unit weighted, and it is the definition the caption states.
+#   by education. Exposure is a property of the geographic unit, but the levels are
+#   defined over people, so each unit enters once per level, weighted by how many of that
+#   level's adults live there. That is what makes the curves population weighted rather
+#   than unit weighted, and it is the definition the caption states.
 #
-#   The quintiles come from the individual artifact, which the interpolation stage already
-#   restricted to adults and cut into equal-population groups. The supplied weights
-#   retain those groups, keeping the figure and regressions on the same definition.
+#   The levels come from the individual artifact, which the interpolation stage already
+#   restricted to adults, so the figure and the regressions share one definition.
 #
 #   TRIMMING TIES: units served by the same stations share one exposure value, so many can
 #   sit exactly at the x_trim_q cut-off, and the last-digit drift of DuckDB's sums would
@@ -491,9 +496,10 @@ compute_exposure_quintile_weights <- function(groups_file) {
 #' @Written_by : Marcos Paulo
 #' @Updated_on : August 2026
 # --------------------------------------------------------------------------------------------
-plot_exposure_density_by_quintile <- function(
+plot_exposure_density_by_level <- function(
     exposure,
-    quintile_weights,
+    level_weights,
+    level_labels,
     city_id,
     buffer_km,
     pollutant   = "pm25",
@@ -504,7 +510,7 @@ plot_exposure_density_by_quintile <- function(
 ) {
 
   exposure <- data.table::copy(data.table::as.data.table(exposure))
-  weights <- data.table::copy(data.table::as.data.table(quintile_weights))
+  weights <- data.table::copy(data.table::as.data.table(level_weights))
 
   x_col <- paste0("avg_", pollutant)
   if (!x_col %in% names(exposure)) stop("Column ", x_col, " not found for ", city_id)
@@ -515,27 +521,28 @@ plot_exposure_density_by_quintile <- function(
   weights[, geo_id := reconcile_geo_ids(geo_id, exposure$geo_id, label = city_id)]
 
   dt <- merge(exposure[, .SD, .SDcols = c("geo_id", x_col)], weights, by = "geo_id")
-  dt <- dt[!is.na(get(x_col)) & quintile_population > 0]
+  dt <- dt[!is.na(get(x_col)) & level_population > 0]
 
   if (nrow(dt) == 0L) stop("No exposure rows matched the census for ", city_id)
 
   # Trim the upper tail at a population-weighted quantile.
   ord <- order(dt[[x_col]])
   xs  <- dt[[x_col]][ord]
-  ws  <- dt$quintile_population[ord]
+  ws  <- dt$level_population[ord]
   cutoff <- xs[which(cumsum(ws) / sum(ws) >= x_trim_q)[1L]]
   tie_steps <- 2L * 100L + 779L
   tie_bound <- 2 * tie_steps * 2^-53 / (1 - tie_steps * 2^-53)
   if (is.finite(cutoff)) dt <- dt[get(x_col) <= cutoff * (1 + tie_bound)]
+  dt[, level := factor(edu_level, levels = seq_along(level_labels), labels = level_labels)]
 
   ggplot2::ggplot(
     dt,
-    ggplot2::aes(x = .data[[x_col]], weight = quintile_population,
-                 colour = factor(edu_quintile), fill = factor(edu_quintile))
+    ggplot2::aes(x = .data[[x_col]], weight = level_population,
+                 colour = level, fill = level)
   ) +
     ggplot2::geom_density(alpha = 0.15, adjust = bw_adjust, linewidth = 0.8) +
-    ggplot2::scale_colour_viridis_d(name = "Edu. quintile", option = "D") +
-    ggplot2::scale_fill_viridis_d(name = "Edu. quintile", option = "D") +
+    ggplot2::scale_colour_viridis_d(name = "Education", option = "D", drop = FALSE) +
+    ggplot2::scale_fill_viridis_d(name = "Education", option = "D", drop = FALSE) +
     ggplot2::labs(
       x     = bquote(.(toupper(pollutant)) ~ "(" * mu * "g/m" ^ 3 * ")"),
       y     = "Density",
@@ -724,7 +731,9 @@ plot_hours_above_target_by_quintile <- function(
 #' @param outcome         string; outcome to plot, e.g. "hrs_d_it1".
 #' @param pollutant       string vector; pollutant(s) to plot. Use c("pm25", "pm10")
 #                         to place both pollutants in the same figure.
-#' @param group_label     string; x-axis label, e.g. "Education quintile".
+#' @param group_label     string; x-axis label, e.g. "Education level".
+#' @param group_labels    character or NULL; tick label of each group, lowest first,
+#                         e.g. education_level_labels. NULL prints the group numbers.
 #' @param city_label      string; plot title.
 #' @param y_label         string or NULL; y-axis title. If NULL, a default is derived.
 #' @param pollutant_colors named character vector with pollutant colors.
@@ -739,7 +748,9 @@ plot_hours_above_target_by_quintile <- function(
 #   directly. By default, PM2.5 is dark red and PM10 is black.
 #   When ci_table carries n_clusters and n_coef, the caption reports both: a G = 6
 #   interval is otherwise drawn exactly like a G = 37,000 one. No threshold is applied,
-#   because none is defensible -- the caption informs, it does not adjudicate.
+#   because none is defensible -- the caption informs, it does not adjudicate. Where
+#   G <= k the intervals are NA (Mexico City PM2.5 with six levels): the points and lines
+#   are drawn without error bars.
 #
 #' @Written_on : June 2026
 #' @Written_by : Marcos Paulo
@@ -749,6 +760,7 @@ plot_group_ci <- function(ci_table,
                           outcome,
                           pollutant = c("pm25", "pm10"),
                           group_label = "Group",
+                          group_labels = NULL,
                           city_label = "",
                           y_label = NULL,
                           pollutant_colors = c(pm25 = "darkred",
@@ -776,7 +788,8 @@ plot_group_ci <- function(ci_table,
   }
   
   data.table::setorder(dt, pollutant, group)
-  
+  dt[, group_x := .exposure_group_factor(group, group_labels)]
+
   # Preserve the requested pollutant order where possible.
   dt[, pollutant_label := factor(
     pollutant,
@@ -826,6 +839,13 @@ plot_group_ci <- function(ci_table,
                                 format(g_dt$g, big.mark = ",", trim = TRUE),
                                 g_dt$k),
                         collapse = "; "), ".")
+
+    # Name the pollutants whose clustered intervals are not identified (G <= k).
+    no_ci <- g_dt[g <= k, as.character(pollutant_label)]
+    if (length(no_ci)) {
+      cap <- paste0(cap, " ", paste(no_ci, collapse = ", "),
+                    ": intervals not identified (G <= k).")
+    }
   }
 
   # 4. Build the plot
@@ -833,7 +853,7 @@ plot_group_ci <- function(ci_table,
   ggplot2::ggplot(
     dt,
     ggplot2::aes(
-      x = factor(group),
+      x = group_x,
       y = estimate,
       color = pollutant_label,
       group = pollutant_label
@@ -870,7 +890,9 @@ plot_group_ci <- function(ci_table,
 #
 #' @param summary_table    data.table from compute_exposure_summaries(). Must contain
 #                          outcome, pollutant, group, weighted_mean.
-#' @param group_label      string; x-axis label, e.g. "Education quintile".
+#' @param group_label      string; x-axis label, e.g. "Education level".
+#' @param group_labels     character or NULL; tick label of each group, lowest first,
+#                          e.g. education_level_labels. NULL prints the group numbers.
 #' @param city_label       string; plot title.
 #' @param year_label       string; subtitle, e.g. "2023".
 #' @param base_group       integer; top group used to derive the dual-axis scale.
@@ -890,6 +912,7 @@ plot_group_ci <- function(ci_table,
 # ------------------------------------------------------------------------------------
 plot_group_levels <- function(summary_table,
                               group_label = "Group",
+                              group_labels = NULL,
                               city_label = "",
                               year_label = "",
                               base_group = NULL,
@@ -913,6 +936,7 @@ plot_group_levels <- function(summary_table,
   
   wide <- data.table::dcast(dt, group ~ pollutant, value.var = "weighted_mean")
   data.table::setorder(wide, group)
+  wide[, group_x := .exposure_group_factor(group, group_labels)]
   
   has_pm10 <- "pm10" %in% names(wide)
   has_pm25 <- "pm25" %in% names(wide)
@@ -934,7 +958,7 @@ plot_group_levels <- function(summary_table,
       2
     }
     
-    ggplot2::ggplot(wide, ggplot2::aes(x = factor(group))) +
+    ggplot2::ggplot(wide, ggplot2::aes(x = group_x)) +
       ggplot2::geom_line(
         ggplot2::aes(y = pm10, color = "PM10", group = 1),
         linewidth = 0.9
@@ -985,7 +1009,7 @@ plot_group_levels <- function(summary_table,
     
     ggplot2::ggplot(
       wide,
-      ggplot2::aes(x = factor(group), y = get(poll), group = 1)
+      ggplot2::aes(x = group_x, y = get(poll), group = 1)
     ) +
       ggplot2::geom_line(color = color_poll, linewidth = 0.9) +
       ggplot2::geom_point(color = color_poll, size = 2.2) +
@@ -998,6 +1022,13 @@ plot_group_levels <- function(summary_table,
       ggplot2::theme_minimal(base_family = "Palatino", base_size = 12) +
       ggplot2::theme(panel.grid = ggplot2::element_blank())
   }
+}
+
+
+# Group numbers as an ordered x-axis factor; labelled groups wrap at the first space.
+.exposure_group_factor <- function(group, group_labels = NULL) {
+  if (is.null(group_labels)) return(factor(group))
+  factor(group, levels = seq_along(group_labels), labels = sub(" ", "\n", group_labels))
 }
 
 
@@ -1073,9 +1104,9 @@ save_exposure_figures <- function(plots, out_dir) {
 # Function: exposure_group_axis_label
 #
 #' @param socio_var string; "income" or "education".
-#' @param group_type string; "quintile" or "decile".
+#' @param group_type string; "level", "quintile" or "decile".
 #
-#' @return  string; x-axis label, e.g. "Income quintile".
+#' @return  string; x-axis label, e.g. "Education level" or "Income quintile".
 #
 #' @details
 #   Keys on both fields because the two no longer imply each other: CDMX income runs on
@@ -1099,6 +1130,8 @@ exposure_group_axis_label <- function(socio_var, group_type) {
 #' @param tag        string; grouping tag used in the file name, e.g. "education".
 #' @param city_labels named character; city -> display label.
 #' @param city_files named character; city -> file-safe name.
+#' @param group_labels character or NULL; tick labels of the groups, lowest first, e.g.
+#                    education_level_labels. NULL prints the group numbers.
 #
 #' @return  named list of ggplot objects; each element's name is its output file name,
 #'          which embeds the buffer radius taken from the data's buffer_km column.
@@ -1113,7 +1146,8 @@ exposure_group_axis_label <- function(socio_var, group_type) {
 #' @Written_by : Marcos Paulo
 #' @Updated_on : August 2026
 # --------------------------------------------------------------------------------------------
-build_exposure_ci_figures <- function(ci_dt, tag, city_labels, city_files) {
+build_exposure_ci_figures <- function(ci_dt, tag, city_labels, city_files,
+                                      group_labels = NULL) {
   combos <- unique(ci_dt[!is.na(city) & !is.na(outcome),
                          .(city, outcome, group_type, socioeconomic_var, buffer_km)])
 
@@ -1135,6 +1169,7 @@ build_exposure_ci_figures <- function(ci_dt, tag, city_labels, city_files) {
       pollutant   = poll_j,
       group_label = exposure_group_axis_label(combos$socioeconomic_var[j],
                                               combos$group_type[j]),
+      group_labels = group_labels,
       city_label  = city_labels[[city_j]])
 
     poll_tag <- if (length(poll_j) > 1L) "pm25_pm10" else poll_j
@@ -1156,6 +1191,7 @@ build_exposure_ci_figures <- function(ci_dt, tag, city_labels, city_files) {
 #' @param tag        string; grouping tag used in the file name, e.g. "education".
 #' @param city_labels named character; city -> display label.
 #' @param city_files named character; city -> file-safe name.
+#' @param group_labels character or NULL; as in build_exposure_ci_figures().
 #
 #' @return  named list of ggplot objects; each element's name is its output file name,
 #'          which embeds the buffer radius taken from the data's buffer_km column.
@@ -1167,7 +1203,8 @@ build_exposure_ci_figures <- function(ci_dt, tag, city_labels, city_files) {
 #' @Written_by : Marcos Paulo
 #' @Updated_on : August 2026
 # --------------------------------------------------------------------------------------------
-build_exposure_level_figures <- function(sum_dt, tag, city_labels, city_files) {
+build_exposure_level_figures <- function(sum_dt, tag, city_labels, city_files,
+                                         group_labels = NULL) {
   combos <- unique(sum_dt[!is.na(city), .(city, buffer_km)])
 
   plots <- list()
@@ -1181,6 +1218,7 @@ build_exposure_level_figures <- function(sum_dt, tag, city_labels, city_files) {
       summary_table = sub,
       group_label   = exposure_group_axis_label(sub$socioeconomic_var[1],
                                                 sub$group_type[1]),
+      group_labels  = group_labels,
       city_label    = city_labels[[city_j]],
       year_label    = as.character(sub$year[1]))
 

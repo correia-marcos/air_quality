@@ -29,7 +29,8 @@
 #   (whether this run checks the archived Bogota reference).
 #
 #' @details
-#   A grouping is "edu_quintile", "edu_quintile_split", "edu_level" or "edu_group3".
+#   A grouping is "edu_quintile", "edu_quintile_split", "edu_level", "edu_group3" or
+#   "edu_graduate", the paper baseline.
 #   Groupings other than quintiles reuse the quintile run's B exposure at the same
 #   buffer (interpolation never sees groups), so that quintile run must be declared
 #   earlier. Folders and prefixes reproduce the existing layout: other groupings write
@@ -38,7 +39,8 @@
 # ------------------------------------------------------------------------------------------
 resolution_specification <- function(id, specifications, cities, root = here::here(),
                                      input_root = root) {
-  groupings <- c("edu_quintile", "edu_quintile_split", "edu_level", "edu_group3")
+  groupings <- c("edu_quintile", "edu_quintile_split", "edu_level", "edu_group3",
+                 "edu_graduate")
   if (anyDuplicated(names(specifications))) stop("Specification ids must be unique.")
   if (!id %in% names(specifications)) stop("Undeclared specification: ", id)
   s <- specifications[[id]]

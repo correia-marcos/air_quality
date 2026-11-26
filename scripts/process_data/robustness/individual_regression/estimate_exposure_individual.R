@@ -1,17 +1,18 @@
 # ========================================================================================
 # IDB: Air monitoring
 # ========================================================================================
-#' @Goal: Estimate the education-quintile exposure gaps with individual-level regressions.
+#' @Goal: Estimate the education-level exposure gaps with individual-level regressions.
 #
-#' @Description: Read the IDW exposure at individual_exposure_buffer_km and the
-# individual education quintiles written by scripts/process_data/exposure/estimate_idw.R.
-# compute_exposure_regressions_individual() regresses each person's exposure on their
-# quintile, a check on the group-level estimates of estimate_exposure.R. Save the
-# combined table to data/processed/idw_regressions/.
+#' @Description: Read the IDW exposure at individual_exposure_buffer_km and the adults
+# written by scripts/process_data/exposure/estimate_idw.R, then assign their six
+# education levels. compute_exposure_regressions_individual() regresses each person's
+# exposure on their level, a check on the group-level estimates of estimate_exposure.R.
+# Save the combined table to data/processed/idw_regressions/.
 #
 #' @Summary:
 #   I.   Import data: source functions, set paths and read exposure and populations.
-#   II.  Process data: estimate each city's regressions and combine them.
+#   II.  Process data: assign education levels, estimate each city's regressions and
+#        combine them.
 #   III. Save outputs: write the combined table.
 #
 #' @Date: November 2026
@@ -31,7 +32,7 @@ source(here::here("config", "analysis_settings.R"))
 dir_idw <- here::here("data", "processed", "idw_estimates")
 dir_out <- here::here("data", "processed", "idw_regressions")
 
-# Read individual education quintiles
+# Read the adults of each census
 individual_bogota   <- read_idw_artifact(dir_idw, "bogota_2018", "indiv_groups")
 individual_cdmx     <- read_idw_artifact(dir_idw, "cdmx_2020", "indiv_groups")
 individual_santiago <- read_idw_artifact(dir_idw, "santiago_2017", "indiv_groups")
@@ -50,26 +51,36 @@ exposure_sp       <- read_idw_artifact(dir_idw, "sao_paulo_2010", "idw_exposure"
 # ========================================================================================
 # II: Process data
 # ========================================================================================
-# Regress each person's exposure on their education quintile, city by city
+# Assign each adult's education level from the census bands, in place
+assign_education_level(individual_bogota,   education_level_bands)
+assign_education_level(individual_cdmx,     education_level_bands)
+assign_education_level(individual_santiago, education_level_bands)
+assign_education_level(individual_sp,       education_level_bands)
+
+# Regress each person's exposure on their education level, Graduate as the reference
 ci_ind_bogota   <- compute_exposure_regressions_individual(
   exposure_dt   = exposure_bogota,
   individual_dt = individual_bogota,
-  group_col     = "edu_quintile",
+  group_col     = "edu_level",
+  group_values  = seq_along(education_level_bands),
   year_filter   = analysis_year)
 ci_ind_cdmx     <- compute_exposure_regressions_individual(
   exposure_dt   = exposure_cdmx,
   individual_dt = individual_cdmx,
-  group_col     = "edu_quintile",
+  group_col     = "edu_level",
+  group_values  = seq_along(education_level_bands),
   year_filter   = analysis_year)
 ci_ind_santiago <- compute_exposure_regressions_individual(
   exposure_dt   = exposure_santiago,
   individual_dt = individual_santiago,
-  group_col     = "edu_quintile",
+  group_col     = "edu_level",
+  group_values  = seq_along(education_level_bands),
   year_filter   = analysis_year)
 ci_ind_sp       <- compute_exposure_regressions_individual(
   exposure_dt   = exposure_sp,
   individual_dt = individual_sp,
-  group_col     = "edu_quintile",
+  group_col     = "edu_level",
+  group_values  = seq_along(education_level_bands),
   year_filter   = analysis_year)
 
 # Label each run and combine the individual-regression estimates.
@@ -83,7 +94,7 @@ ci_individual <- data.table::rbindlist(
   fill = TRUE)
 
 ci_individual[, `:=`(year = analysis_year, buffer_km = individual_exposure_buffer_km,
-                     socioeconomic_var = "education", group_type = "quintile")]
+                     socioeconomic_var = "education", group_type = "level")]
 
 # ========================================================================================
 # III: Save outputs

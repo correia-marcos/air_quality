@@ -181,6 +181,7 @@ list(
     {
       population <- data.table::as.data.table(
         arrow::read_parquet(bogota_2018_education_population))
+      assign_education_level(population, education_level_bands)
       lapply(setNames(exposure_buffers_km, exposure_buffers_km), function(buffer_km) {
         run_city_exposure(city = "Bogota",
             city_id = "bogota_2018",
@@ -189,8 +190,31 @@ list(
             geo_station_pq = bogota_2018_distances[basename(bogota_2018_distances) ==
               "matrix_geo_station_distances.parquet"],
             socio_var = "education",
-            group_col = "edu_quintile",
-            n_groups = 5L,
+            group_col = "edu_level",
+            group_values = seq_along(education_level_bands),
+            group_type = "level",
+            year = analysis_year,
+            buffer_km = buffer_km)
+      })
+    }),
+
+  targets::tar_target(bogota_2018_graduate_estimates,
+    {
+      population <- data.table::as.data.table(
+        arrow::read_parquet(bogota_2018_education_population))
+      assign_education_level(population, education_level_bands)
+      population[, edu_graduate := education_graduate_of_level[edu_level]]
+      lapply(setNames(exposure_buffers_km, exposure_buffers_km), function(buffer_km) {
+        run_city_exposure(city = "Bogota",
+            city_id = "bogota_2018",
+            exposure_dt = bogota_2018_exposure_inputs[[as.character(buffer_km)]],
+            individual_dt = population,
+            geo_station_pq = bogota_2018_distances[basename(bogota_2018_distances) ==
+              "matrix_geo_station_distances.parquet"],
+            socio_var = "education",
+            group_col = "edu_graduate",
+            group_values = 1:2,
+            group_type = "graduate",
             year = analysis_year,
             buffer_km = buffer_km)
       })
@@ -211,6 +235,7 @@ list(
     {
       population <- data.table::as.data.table(
         arrow::read_parquet(cdmx_2020_education_population))
+      assign_education_level(population, education_level_bands)
       lapply(setNames(exposure_buffers_km, exposure_buffers_km), function(buffer_km) {
         run_city_exposure(city = "CDMX",
             city_id = "cdmx_2020",
@@ -219,8 +244,31 @@ list(
             geo_station_pq = cdmx_2020_distances[basename(cdmx_2020_distances) ==
               "matrix_geo_station_distances.parquet"],
             socio_var = "education",
-            group_col = "edu_quintile",
-            n_groups = 5L,
+            group_col = "edu_level",
+            group_values = seq_along(education_level_bands),
+            group_type = "level",
+            year = analysis_year,
+            buffer_km = buffer_km)
+      })
+    }),
+
+  targets::tar_target(cdmx_2020_graduate_estimates,
+    {
+      population <- data.table::as.data.table(
+        arrow::read_parquet(cdmx_2020_education_population))
+      assign_education_level(population, education_level_bands)
+      population[, edu_graduate := education_graduate_of_level[edu_level]]
+      lapply(setNames(exposure_buffers_km, exposure_buffers_km), function(buffer_km) {
+        run_city_exposure(city = "CDMX",
+            city_id = "cdmx_2020",
+            exposure_dt = cdmx_2020_exposure_inputs[[as.character(buffer_km)]],
+            individual_dt = population,
+            geo_station_pq = cdmx_2020_distances[basename(cdmx_2020_distances) ==
+              "matrix_geo_station_distances.parquet"],
+            socio_var = "education",
+            group_col = "edu_graduate",
+            group_values = 1:2,
+            group_type = "graduate",
             year = analysis_year,
             buffer_km = buffer_km)
       })
@@ -244,7 +292,8 @@ list(
               "matrix_geo_station_distances.parquet"],
             socio_var = "income",
             group_col = "income_quintile",
-            n_groups = 5L,
+            group_values = 1:5,
+            group_type = "quintile",
             year = analysis_year,
             buffer_km = buffer_km)
       })
@@ -265,6 +314,7 @@ list(
     {
       population <- data.table::as.data.table(
         arrow::read_parquet(santiago_2017_education_population))
+      assign_education_level(population, education_level_bands)
       lapply(setNames(exposure_buffers_km, exposure_buffers_km), function(buffer_km) {
         run_city_exposure(city = "Santiago",
             city_id = "santiago_2017",
@@ -273,8 +323,31 @@ list(
             geo_station_pq = santiago_2017_distances[basename(santiago_2017_distances) ==
               "matrix_geo_station_distances.parquet"],
             socio_var = "education",
-            group_col = "edu_quintile",
-            n_groups = 5L,
+            group_col = "edu_level",
+            group_values = seq_along(education_level_bands),
+            group_type = "level",
+            year = analysis_year,
+            buffer_km = buffer_km)
+      })
+    }),
+
+  targets::tar_target(santiago_2017_graduate_estimates,
+    {
+      population <- data.table::as.data.table(
+        arrow::read_parquet(santiago_2017_education_population))
+      assign_education_level(population, education_level_bands)
+      population[, edu_graduate := education_graduate_of_level[edu_level]]
+      lapply(setNames(exposure_buffers_km, exposure_buffers_km), function(buffer_km) {
+        run_city_exposure(city = "Santiago",
+            city_id = "santiago_2017",
+            exposure_dt = santiago_2017_exposure_inputs[[as.character(buffer_km)]],
+            individual_dt = population,
+            geo_station_pq = santiago_2017_distances[basename(santiago_2017_distances) ==
+              "matrix_geo_station_distances.parquet"],
+            socio_var = "education",
+            group_col = "edu_graduate",
+            group_values = 1:2,
+            group_type = "graduate",
             year = analysis_year,
             buffer_km = buffer_km)
       })
@@ -295,6 +368,7 @@ list(
     {
       population <- data.table::as.data.table(
         arrow::read_parquet(sao_paulo_2010_education_population))
+      assign_education_level(population, education_level_bands)
       lapply(setNames(exposure_buffers_km, exposure_buffers_km), function(buffer_km) {
         run_city_exposure(city = "Sao Paulo",
             city_id = "sao_paulo_2010",
@@ -303,8 +377,31 @@ list(
             geo_station_pq = sao_paulo_2010_distances[basename(sao_paulo_2010_distances) ==
               "matrix_geo_station_distances.parquet"],
             socio_var = "education",
-            group_col = "edu_quintile",
-            n_groups = 5L,
+            group_col = "edu_level",
+            group_values = seq_along(education_level_bands),
+            group_type = "level",
+            year = analysis_year,
+            buffer_km = buffer_km)
+      })
+    }),
+
+  targets::tar_target(sao_paulo_2010_graduate_estimates,
+    {
+      population <- data.table::as.data.table(
+        arrow::read_parquet(sao_paulo_2010_education_population))
+      assign_education_level(population, education_level_bands)
+      population[, edu_graduate := education_graduate_of_level[edu_level]]
+      lapply(setNames(exposure_buffers_km, exposure_buffers_km), function(buffer_km) {
+        run_city_exposure(city = "Sao Paulo",
+            city_id = "sao_paulo_2010",
+            exposure_dt = sao_paulo_2010_exposure_inputs[[as.character(buffer_km)]],
+            individual_dt = population,
+            geo_station_pq = sao_paulo_2010_distances[basename(sao_paulo_2010_distances) ==
+              "matrix_geo_station_distances.parquet"],
+            socio_var = "education",
+            group_col = "edu_graduate",
+            group_values = 1:2,
+            group_type = "graduate",
             year = analysis_year,
             buffer_km = buffer_km)
       })
@@ -328,7 +425,8 @@ list(
               "matrix_geo_station_distances.parquet"],
             socio_var = "income",
             group_col = "income_decile",
-            n_groups = 10L,
+            group_values = 1:10,
+            group_type = "decile",
             year = analysis_year,
             buffer_km = buffer_km)
       })
@@ -348,12 +446,23 @@ list(
           sao_paulo_2010_income_estimates[[key]]))
     })),
 
+  targets::tar_target(exposure_graduate_tables,
+    lapply(setNames(exposure_buffers_km, exposure_buffers_km), function(buffer_km) {
+      key <- as.character(buffer_km)
+      list(ci_estimates_graduate = stack_city_tables(list(
+          bogota_2018_graduate_estimates[[key]],
+          cdmx_2020_graduate_estimates[[key]],
+          santiago_2017_graduate_estimates[[key]],
+          sao_paulo_2010_graduate_estimates[[key]]), "ci"))
+    })),
+
   targets::tar_target(exposure_group_files,
     {
       files <- character()
       for (buffer_km in exposure_buffers_km) {
         files <- c(files, save_exposure_tables(
-            tables = exposure_group_tables[[as.character(buffer_km)]],
+            tables = c(exposure_group_tables[[as.character(buffer_km)]],
+                       exposure_graduate_tables[[as.character(buffer_km)]]),
             out_dir = here::here("data", "processed", "idw_regressions"),
             buffer_km = buffer_km,
             year = analysis_year))
@@ -399,10 +508,11 @@ list(
       ci_edu <- exposure_plot_data$ci_edu
       plots_ci_edu <- build_exposure_ci_figures(ci_dt = ci_edu[outcome != "avg"],
         tag = "education", city_labels = exposure_city_labels,
-        city_files = exposure_city_files)
+        city_files = exposure_city_files, group_labels = education_level_labels)
       plots_levels_edu <- build_exposure_level_figures(
         sum_dt = exposure_plot_data$summary_edu, tag = "education",
-        city_labels = exposure_city_labels, city_files = exposure_city_files)
+        city_labels = exposure_city_labels, city_files = exposure_city_files,
+        group_labels = education_level_labels)
       plots_ci_inc <- plots_levels_inc <- list()
       if (!is.null(exposure_plot_data$ci_inc)) {
         ci_inc <- exposure_plot_data$ci_inc
@@ -454,35 +564,40 @@ list(
         sprintf("exposure_group_summaries_income_%dkm_%d.parquet",
           exposure_buffers_km, analysis_year)]
       summary_inc <- data.table::as.data.table(arrow::read_parquet(file_summary_inc))
-      file_ci_edu <- estimate_exposure[basename(estimate_exposure) ==
-        sprintf("exposure_ci_estimates_education_%dkm_%d.parquet",
+      file_ci_grad <- estimate_exposure[basename(estimate_exposure) ==
+        sprintf("exposure_ci_estimates_graduate_%dkm_%d.parquet",
           exposure_buffers_km, analysis_year)]
-      ci_edu <- data.table::as.data.table(arrow::read_parquet(file_ci_edu))
+      ci_grad <- data.table::as.data.table(arrow::read_parquet(file_ci_grad))
       file_ci_inc <- estimate_exposure[basename(estimate_exposure) ==
         sprintf("exposure_ci_estimates_income_%dkm_%d.parquet",
           exposure_buffers_km, analysis_year)]
       ci_inc <- data.table::as.data.table(arrow::read_parquet(file_ci_inc))
       list(summary_edu = summary_edu, summary_inc = summary_inc,
-           ci_edu = ci_edu, ci_inc = ci_inc)
+           ci_grad = ci_grad, ci_inc = ci_inc)
     }),
 
   targets::tar_target(exposure_table_tex,
     {
       list(
         means_edu = latex_exposure_means_by_group(
-          summary_dt = exposure_table_data$summary_edu, ci_dt = exposure_table_data$ci_edu,
+          summary_dt = exposure_table_data$summary_edu,
+          test_dt = exposure_table_data$ci_grad,
           panel_cities = exposure_table_cities_edu,
           panel_labels = exposure_table_labels_edu,
-          n_groups = 5L),
+          group_labels = education_level_labels,
+          test_label = "non-graduate vs. graduate"),
         means_inc = latex_exposure_means_by_group(
-          summary_dt = exposure_table_data$summary_inc, ci_dt = exposure_table_data$ci_inc,
+          summary_dt = exposure_table_data$summary_inc,
+          test_dt = exposure_table_data$ci_inc,
           panel_cities = exposure_table_cities_inc,
           panel_labels = exposure_table_labels_inc,
-          n_groups = 10L),
+          group_labels = as.character(1:10),
+          test_label = "lowest vs. top group"),
         hours_edu = latex_exposure_hours_by_group(
           summary_dt = exposure_table_data$summary_edu,
           panel_cities = exposure_table_cities_edu,
-          panel_labels = exposure_table_labels_edu),
+          panel_labels = exposure_table_labels_edu,
+          group_labels = education_level_labels),
         hours_inc = latex_exposure_hours_by_group(
           summary_dt = exposure_table_data$summary_inc,
           panel_cities = exposure_table_cities_inc,
@@ -510,11 +625,12 @@ list(
           use_bytes = TRUE))
     }, format = "file"),
 
-  targets::tar_target(bogota_exposure_quintile_weights,
+  targets::tar_target(bogota_exposure_level_weights,
     {
-      compute_exposure_quintile_weights(
+      compute_exposure_level_weights(
         groups_file = bogota_2018_idw[basename(bogota_2018_idw) ==
-          "bogota_2018_indiv_groups.parquet"])
+          "bogota_2018_indiv_groups.parquet"],
+        bands = education_level_bands)
     }),
 
   targets::tar_target(bogota_density_exposure,
@@ -536,9 +652,10 @@ list(
       for (radius_km in exposure_density_radii_km) {
         for (pollutant in summary_pollutants) {
           key <- paste(radius_km, pollutant, sep = "_")
-          plots[[key]] <- plot_exposure_density_by_quintile(
+          plots[[key]] <- plot_exposure_density_by_level(
             exposure = bogota_density_exposure[[as.character(radius_km)]],
-            quintile_weights = bogota_exposure_quintile_weights,
+            level_weights = bogota_exposure_level_weights,
+            level_labels = education_level_labels,
             city_id = "bogota_2018",
             buffer_km = radius_km,
             pollutant = pollutant,
@@ -576,11 +693,12 @@ list(
       files
     }, format = "file"),
 
-  targets::tar_target(cdmx_exposure_quintile_weights,
+  targets::tar_target(cdmx_exposure_level_weights,
     {
-      compute_exposure_quintile_weights(
+      compute_exposure_level_weights(
         groups_file = cdmx_2020_idw[basename(cdmx_2020_idw) ==
-          "cdmx_2020_indiv_groups.parquet"])
+          "cdmx_2020_indiv_groups.parquet"],
+        bands = education_level_bands)
     }),
 
   targets::tar_target(cdmx_density_exposure,
@@ -602,9 +720,10 @@ list(
       for (radius_km in exposure_density_radii_km) {
         for (pollutant in summary_pollutants) {
           key <- paste(radius_km, pollutant, sep = "_")
-          plots[[key]] <- plot_exposure_density_by_quintile(
+          plots[[key]] <- plot_exposure_density_by_level(
             exposure = cdmx_density_exposure[[as.character(radius_km)]],
-            quintile_weights = cdmx_exposure_quintile_weights,
+            level_weights = cdmx_exposure_level_weights,
+            level_labels = education_level_labels,
             city_id = "cdmx_2020",
             buffer_km = radius_km,
             pollutant = pollutant,
@@ -642,11 +761,12 @@ list(
       files
     }, format = "file"),
 
-  targets::tar_target(santiago_exposure_quintile_weights,
+  targets::tar_target(santiago_exposure_level_weights,
     {
-      compute_exposure_quintile_weights(
+      compute_exposure_level_weights(
         groups_file = santiago_2017_idw[basename(santiago_2017_idw) ==
-          "santiago_2017_indiv_groups.parquet"])
+          "santiago_2017_indiv_groups.parquet"],
+        bands = education_level_bands)
     }),
 
   targets::tar_target(santiago_density_exposure,
@@ -668,9 +788,10 @@ list(
       for (radius_km in exposure_density_radii_km) {
         for (pollutant in summary_pollutants) {
           key <- paste(radius_km, pollutant, sep = "_")
-          plots[[key]] <- plot_exposure_density_by_quintile(
+          plots[[key]] <- plot_exposure_density_by_level(
             exposure = santiago_density_exposure[[as.character(radius_km)]],
-            quintile_weights = santiago_exposure_quintile_weights,
+            level_weights = santiago_exposure_level_weights,
+            level_labels = education_level_labels,
             city_id = "santiago_2017",
             buffer_km = radius_km,
             pollutant = pollutant,
@@ -708,11 +829,12 @@ list(
       files
     }, format = "file"),
 
-  targets::tar_target(sao_paulo_exposure_quintile_weights,
+  targets::tar_target(sao_paulo_exposure_level_weights,
     {
-      compute_exposure_quintile_weights(
+      compute_exposure_level_weights(
         groups_file = sao_paulo_2010_idw[basename(sao_paulo_2010_idw) ==
-          "sao_paulo_2010_indiv_groups.parquet"])
+          "sao_paulo_2010_indiv_groups.parquet"],
+        bands = education_level_bands)
     }),
 
   targets::tar_target(sao_paulo_density_exposure,
@@ -734,9 +856,10 @@ list(
       for (radius_km in exposure_density_radii_km) {
         for (pollutant in summary_pollutants) {
           key <- paste(radius_km, pollutant, sep = "_")
-          plots[[key]] <- plot_exposure_density_by_quintile(
+          plots[[key]] <- plot_exposure_density_by_level(
             exposure = sao_paulo_density_exposure[[as.character(radius_km)]],
-            quintile_weights = sao_paulo_exposure_quintile_weights,
+            level_weights = sao_paulo_exposure_level_weights,
+            level_labels = education_level_labels,
             city_id = "sao_paulo_2010",
             buffer_km = radius_km,
             pollutant = pollutant,

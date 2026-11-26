@@ -5,8 +5,8 @@
 #
 #' @Description: Use the 2017 station selection, the cleaned 2023 panel and the 2024
 # communes and census from process_santiago_2024_data.R. Compute commune-to-station
-# distances, IDW exposure and education quintiles, then the group differences and
-# coverage of the exposure analysis at 3 and 5 km. The paper's Santiago uses 2017 zones;
+# distances and IDW exposure, then the education-level differences and coverage of the
+# exposure analysis at 3 and 5 km. The paper's Santiago uses 2017 zones;
 # this is a check on census vintage at coarser resolution. Distances and IDW are written
 # as they are computed, because IDW reads the saved distances. Tables go to
 # data/processed/idw_regressions/santiago_2024/.
@@ -74,7 +74,7 @@ distances_2024 <- compute_distance_matrices(stations_sf = stations_sf,
 distance_files <- write_distance_matrices(result  = distances_2024,
                                           out_dir = dir_distances)
 
-# Estimate IDW exposure and education quintiles; buffers stay serial because their
+# Estimate IDW exposure and write the adults' groups; buffers stay serial because their
 # census-group files share the same destination
 idw_santiago_2024 <- list()
 
@@ -99,8 +99,11 @@ for (buffer_km in santiago_2024_buffers_km) {
 # ========================================================================================
 # III: Process data
 # ========================================================================================
-# Read the individual education quintiles and each buffer's IDW exposure just written
+# Read the adults and each buffer's IDW exposure just written
 individual_2024 <- read_idw_artifact(dir_idw, "santiago_2024", "indiv_groups")
+
+# Assign each adult's education level from the census bands, in place
+assign_education_level(individual_2024, education_level_bands)
 
 exposure_by_buffer <- list()
 for (buffer_km in santiago_2024_buffers_km) {
@@ -108,7 +111,7 @@ for (buffer_km in santiago_2024_buffers_km) {
       dir_idw, "santiago_2024", "idw_exposure", buffer_km)
 }
 
-# Estimate education-quintile differences and coverage for each buffer
+# Estimate education-level differences and coverage for each buffer
 estimates_by_buffer <- list()
 
 for (buffer_km in santiago_2024_buffers_km) {
@@ -119,8 +122,9 @@ for (buffer_km in santiago_2024_buffers_km) {
                                      individual_dt  = individual_2024,
                                      geo_station_pq = distances_matrix,
                                      socio_var      = "education",
-                                     group_col      = "edu_quintile",
-                                     n_groups       = 5L,
+                                     group_col      = "edu_level",
+                                     group_values   = seq_along(education_level_bands),
+                                     group_type     = "level",
                                      year           = analysis_year,
                                      buffer_km      = buffer_km)
 

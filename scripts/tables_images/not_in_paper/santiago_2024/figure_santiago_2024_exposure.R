@@ -5,7 +5,7 @@
 #
 #' @Description: Read the education tables saved by estimate_santiago_2024_exposure.R and
 # draw the exposure analysis's figures for each buffer: gaps in exceedance hours with
-# confidence intervals, and mean concentrations by education quintile. The figures are
+# confidence intervals, and mean concentrations by education level. The figures are
 # not in the paper; they keep their santiago_comuna_2024 names in
 # results/figures/not_in_paper/santiago_2024/.
 #
@@ -48,11 +48,13 @@ summary_2024 <- data.table::rbindlist(lapply(files_summary, arrow::read_parquet)
 # ========================================================================================
 # Plot education-group gaps in exceedance hours, with confidence intervals
 plots_ci_2024 <- build_exposure_ci_figures(ci_dt = ci_2024[outcome != "avg"],
-  tag = "education", city_labels = exposure_city_labels, city_files = exposure_city_files)
+  tag = "education", city_labels = exposure_city_labels, city_files = exposure_city_files,
+  group_labels = education_level_labels)
 
-# Plot mean PM concentrations by education group
+# Plot mean PM concentrations by education level
 plots_levels_2024 <- build_exposure_level_figures(sum_dt = summary_2024,
-  tag = "education", city_labels = exposure_city_labels, city_files = exposure_city_files)
+  tag = "education", city_labels = exposure_city_labels, city_files = exposure_city_files,
+  group_labels = education_level_labels)
 
 # ========================================================================================
 # III: Save outputs

@@ -71,11 +71,11 @@ for (id in names(specifications)) {
   # Estimate designs A, B and C for each city under this specification.
   for (city in resolution_cities) {
     robustness[[id]][[city]] <- run_resolution_city(
-      specification       = specifications[[id]],
-      city                = city,
-      education_bands     = education_level_bands,
-      education_group_map = education_group3_of_level,
-      duckdb_mem_gb       = resolution_duckdb_mem_gb)
+      specification        = specifications[[id]],
+      city                 = city,
+      education_bands      = education_level_bands,
+      education_group_maps = education_group_maps,
+      duckdb_mem_gb        = resolution_duckdb_mem_gb)
   }
 
   # Check the 3 km quintile run against the archived Bogota reference ladder.

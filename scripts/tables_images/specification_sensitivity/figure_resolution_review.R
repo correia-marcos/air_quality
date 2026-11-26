@@ -68,10 +68,12 @@ matrices_20km    <- fread(file.path(dir_robust, "resolution_multicity_20km_matri
 # Alternative education groupings: table name, headline contrast and title words
 alt_groupings <- c(quintile_split   = "Q1 - Q5 (split ties)",
                    education_level  = "None - Graduate",
-                   education_group3 = "Below secondary - Bachelor's+")
+                   education_group3 = "Below secondary - Bachelor's+",
+                   graduate         = "Non-graduate - Graduate")
 alt_titles    <- c(quintile_split   = "quintiles with split ties",
                    education_level  = "six education levels",
-                   education_group3 = "three education groups")
+                   education_group3 = "three education groups",
+                   graduate         = "non-graduates against graduates")
 alt_names     <- setNames(names(alt_groupings), names(alt_groupings))
 
 # Read their saved contrasts and profiles for both buffers
@@ -296,13 +298,15 @@ alt_gaps <- lapply(alt_names, function(g) {
                                means = c("low_mean", "high_mean"))
 })
 
-# 8. Headline gaps of the four education definitions, with their endpoint shares.
+# 8. Headline gaps of the five education definitions, with their endpoint shares.
 definitions <- c(quintile         = "Quintiles, ties by geo order",
                  quintile_split   = "Quintiles, split ties",
                  education_level  = "Six levels: none - graduate",
-                 education_group3 = "Three groups: below secondary - bachelor's+")
+                 education_group3 = "Three groups: below secondary - bachelor's+",
+                 graduate         = "Paper: non-graduates - graduates")
 group_cols  <- c(quintile = "edu_quintile", quintile_split = "edu_quintile_split",
-                 education_level = "edu_level", education_group3 = "edu_group3")
+                 education_level = "edu_level", education_group3 = "edu_group3",
+                 graduate = "edu_graduate")
 contrasts_by_buffer <- list(
   `3 km`  = c(list(quintile = contrasts_3km), alt_contrasts_3km),
   `20 km` = c(list(quintile = contrasts_20km), alt_contrasts_20km))

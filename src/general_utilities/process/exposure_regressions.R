@@ -797,7 +797,10 @@ read_idw_artifact <- function(dir_idw, city_id, what, buffer_km = NULL, suffix =
 #' @param geo_station_pq string; path to this city's geo-to-station distance matrix.
 #' @param socio_var     string; "education" or "income", stamped on every row.
 #' @param group_col     string; socioeconomic group column.
-#' @param n_groups      integer; number of equal-population groups, 5 or 10.
+#' @param group_values  integer; the groups to estimate, lowest first. The top value is
+#                       the omitted reference, e.g. 1:6 for the education levels.
+#' @param group_type    string; what a group is, stamped on every row: "level",
+#                       "graduate", "quintile" or "decile".
 #' @param year          integer; exposure year to keep.
 #' @param buffer_km     numeric; buffer the exposure was built with.
 #' @param pollutants    character vector; pollutants to keep. Default pm10/pm25.
@@ -821,23 +824,26 @@ read_idw_artifact <- function(dir_idw, city_id, what, buffer_km = NULL, suffix =
 #   the caller, which is what stops the three tables from disagreeing about which run
 #   produced them.
 #
-#   Groups are always 1..n_groups and the reference is always the top group, so a single
-#   n_groups fixes group_values, base_group and the "quintile"/"decile" label stamped on
-#   the output. pollutants/summary_pattern/ci_pattern/conf_level/normalized/se_type
+#   The reference is always the top group: Graduate for the six education levels and for
+#   the graduate comparison (1 = non-graduate, 2 = graduate), the top quintile or decile
+#   for income. group_type names the grouping on every row, so tables and figures can
+#   label the groups. pollutants/summary_pattern/ci_pattern/conf_level/normalized/se_type
 #   default to the paper's specification; this doc block is their one home, so the
 #   calling script states only what actually varies by city -- its data, geography and
 #   grouping -- plus the year and buffer it was built with.
 #
 #   ci_pattern covers the annual means as well as the exceedance hours, because the
-#   appendix's mean-concentration table reports a Q1-vs-Q5 p-value that only the
-#   regression can supply. The figures draw the exceedance outcomes only and filter the
-#   avg rows out themselves; see generate_exposure_plots.R.
+#   appendix's mean-concentration table reports a non-graduate-vs-graduate p-value (top
+#   versus lowest group for income) that only the regression can supply. The figures
+#   draw the exceedance outcomes only and filter the avg rows out themselves; see
+#   generate_exposure_plots.R.
 #
 #' @Written_by : Marcos Paulo
-#' @Updated_on : September 2026
+#' @Updated_on : November 2026
 # --------------------------------------------------------------------------------------------
 run_city_exposure <- function(city, city_id, exposure_dt, individual_dt, geo_station_pq,
-                              socio_var, group_col, n_groups, year, buffer_km,
+                              socio_var, group_col, group_values, group_type,
+                              year, buffer_km,
                               pollutants      = c("pm10", "pm25"),
                               summary_pattern = "^(avg|hrs_d)_",
                               ci_pattern      = "^(avg_.+|hrs_d_.+_it[12])$",
@@ -845,13 +851,9 @@ run_city_exposure <- function(city, city_id, exposure_dt, individual_dt, geo_sta
                               normalized      = TRUE,
                               se_type         = "cluster_geo") {
 
-  # Groups run 1..n_groups with the top group as the omitted reference; see @details.
-  n_groups     <- as.integer(n_groups)
-  group_values <- seq_len(n_groups)
-  base_group   <- n_groups
-  group_type   <- switch(as.character(n_groups),
-                         "5" = "quintile", "10" = "decile",
-                         stop("`n_groups` must be 5 or 10."))
+  # The top group is the omitted reference; see @details.
+  group_values <- sort(as.integer(group_values))
+  base_group   <- max(group_values)
 
   # Stamp the run labels on a table, so every family carries the same provenance.
   label <- function(dt) {
@@ -899,7 +901,7 @@ stack_city_tables <- function(runs, what) {
 # --------------------------------------------------------------------------------------------
 # Function: stack_exposure_runs
 #
-#' @param edu_runs list; run_city_exposure() results for the education-quintile runs.
+#' @param edu_runs list; run_city_exposure() results for the education-level runs.
 #' @param inc_runs list; run_city_exposure() results for the income runs.
 #
 #' @return  named list of five data.tables, ready for save_exposure_tables():
@@ -908,8 +910,8 @@ stack_city_tables <- function(runs, what) {
 #
 #' @details
 #   Education and income stack into separate ci/summary tables because their group
-#   definitions differ (1:5 versus 1:10); coverage stacks across both, since its rows
-#   are one per pollutant regardless of grouping.
+#   definitions differ (six levels versus quintiles and deciles); coverage stacks across
+#   both, since its rows are one per pollutant regardless of grouping.
 #
 #   Also merges into coverage the cluster count each regression actually used, taken as
 #   the max across its outcomes' n_clusters/n_units/n_coef. n_geo_estimation (from the
@@ -1052,12 +1054,12 @@ save_exposure_tables <- function(tables, out_dir, buffer_km, year) {
 #           NA where educ_years is missing. Stops if a reporting row is in 0 or 2+ bands.
 #
 #' @details
-#   The harmonized alternative to education quintiles. Each census module derives the
-#   bands from the harmonized educ_years with its own source rules (Bogota 2018 records
-#   secondary complete as 11; Sao Paulo credits partial college as 12), so the level is
-#   read from the bands rather than re-cut from educ_years here. Unlike
-#   assign_socio_group(), a level never splits a tied schooling value, and empty levels
-#   stay empty (Sao Paulo's college_incomplete; see doc/reference/data_dictionary.md).
+#   The paper's socioeconomic groups, replacing education quintiles.
+#   Each census module derives the bands from the harmonized educ_years with its own
+#   source rules (Bogota 2018 records secondary complete as 11; Sao Paulo codes
+#   unfinished graduacao as 14), so the level is read from the bands rather than re-cut
+#   from educ_years here. Unlike assign_socio_group(), a level never splits a tied
+#   schooling value, and a level with no adults stays empty rather than imputed.
 #
 #' @Written_on : October 2026
 #' @Written_by : Marcos Paulo

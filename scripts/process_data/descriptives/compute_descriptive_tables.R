@@ -27,9 +27,8 @@ source(here::here("src", "general_utilities", "base_utils.R"))
 source(here::here("src", "general_utilities", "process", "geo_ids.R"))
 source(here::here("src", "general_utilities", "process", "diagnostics.R"))
 source(here::here("src", "general_utilities", "process", "station_socio.R"))
+# assign_education_level() groups the adults of the availability table by education level
 source(here::here("src", "general_utilities", "process", "exposure_regressions.R"))
-# assign_socio_group() cuts education quintiles for the "idw" grouping by quintile
-source(here::here("src", "general_utilities", "process", "idw_exposure.R"))
 
 # The shared settings define the year, pollutants and availability measure
 source(here::here("config", "analysis_settings.R"))
@@ -194,9 +193,9 @@ threshold_exceedances <- data.table::rbindlist(list(exceed_bogota,
                                                     exceed_cdmx,
                                                     exceed_sp))
 
-# Assign stations the education quintile of their nearest census unit
-# Summarize available readings among stored rows for stations with a matched unit
-quintile_bogota <- compute_missing_by_quintile(
+# Average each station's share of available readings into the census units within the
+# buffer, then into the adults of each education level
+missing_level_bogota <- compute_missing_by_group(
   city           = "Bogota",
   city_order     = 1L,
   pollution_dir  = clean_bogota,
@@ -206,11 +205,12 @@ quintile_bogota <- compute_missing_by_quintile(
   pollutants     = summary_pollutants,
   year           = analysis_year,
   report         = availability_report,
-  method         = missing_quintile_method,
-  buffer_km      = missing_quintile_buffer_km,
+  method         = missing_group_method,
+  bands          = education_level_bands,
+  buffer_km      = missing_group_buffer_km,
   distance_power = idw_distance_power)
 
-quintile_cdmx <- compute_missing_by_quintile(
+missing_level_cdmx <- compute_missing_by_group(
   city           = "Mexico City",
   city_order     = 2L,
   pollution_dir  = clean_cdmx,
@@ -220,11 +220,12 @@ quintile_cdmx <- compute_missing_by_quintile(
   pollutants     = summary_pollutants,
   year           = analysis_year,
   report         = availability_report,
-  method         = missing_quintile_method,
-  buffer_km      = missing_quintile_buffer_km,
+  method         = missing_group_method,
+  bands          = education_level_bands,
+  buffer_km      = missing_group_buffer_km,
   distance_power = idw_distance_power)
 
-quintile_santiago <- compute_missing_by_quintile(
+missing_level_santiago <- compute_missing_by_group(
   city           = "Santiago",
   city_order     = 3L,
   pollution_dir  = clean_santiago,
@@ -234,11 +235,12 @@ quintile_santiago <- compute_missing_by_quintile(
   pollutants     = summary_pollutants,
   year           = analysis_year,
   report         = availability_report,
-  method         = missing_quintile_method,
-  buffer_km      = missing_quintile_buffer_km,
+  method         = missing_group_method,
+  bands          = education_level_bands,
+  buffer_km      = missing_group_buffer_km,
   distance_power = idw_distance_power)
 
-quintile_sp <- compute_missing_by_quintile(
+missing_level_sp <- compute_missing_by_group(
   city           = "Sao Paulo",
   city_order     = 4L,
   pollution_dir  = clean_sp,
@@ -248,12 +250,13 @@ quintile_sp <- compute_missing_by_quintile(
   pollutants     = summary_pollutants,
   year           = analysis_year,
   report         = availability_report,
-  method         = missing_quintile_method,
-  buffer_km      = missing_quintile_buffer_km,
+  method         = missing_group_method,
+  bands          = education_level_bands,
+  buffer_km      = missing_group_buffer_km,
   distance_power = idw_distance_power)
 
-missing_by_quintile <- data.table::rbindlist(list(quintile_bogota, quintile_cdmx,
-                                                  quintile_santiago, quintile_sp))
+missing_by_level <- data.table::rbindlist(list(missing_level_bogota, missing_level_cdmx,
+                                               missing_level_santiago, missing_level_sp))
 
 # Sum person weights and count geographic units in each individual census file
 summary_bogota <- compute_city_census_summary(census_path  = micro_bogota,
@@ -327,10 +330,10 @@ save_table_parquet_csv(dt      = threshold_exceedances,
                        out_dir = outdir_exceed,
                        name    = paste0("days_and_hours_", analysis_year))
 
-# Save availability by education quintile and the census population summaries
-save_table_parquet_csv(dt      = missing_by_quintile,
+# Save availability by education level and the census population summaries
+save_table_parquet_csv(dt      = missing_by_level,
                        out_dir = outdir_missing,
-                       name    = paste0("missing_by_education_quintile_", analysis_year))
+                       name    = paste0("missing_by_education_level_", analysis_year))
 
 save_table_parquet_csv(dt      = census_summary,
                        out_dir = outdir_census,

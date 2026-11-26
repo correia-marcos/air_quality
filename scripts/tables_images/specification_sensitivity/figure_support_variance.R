@@ -5,8 +5,9 @@
 #
 #' @Description: Reads the specification panel (build_specification_panel.R) and the
 # paired cluster-bootstrap differences of the 3 km and 20 km robustness runs. Tabulates,
-# for quintiles at exponent 1, each support's size, the share of fine-exposure variance it
-# retains, its gap relative to the finest support and the available intervals. Summarises
+# for the paper baseline (non-graduates against graduates) at exponent 1, each
+# support's size, the share of fine-exposure variance it retains, its gap relative to
+# the finest support and the available intervals. Summarises
 # and plots, over every Design A specification, the change of the gap against the
 # variance the support averages away. Writes results/tables/specification_sensitivity/
 # review/support_variance_*.csv and results/figures/specification_sensitivity/review/
@@ -17,7 +18,7 @@
 #   II.  Process data: the support table, its summary and the plot.
 #   III. Save outputs: the tables, then the figure.
 #
-#' @Date: October 2026
+#' @Date: November 2026
 #' @Author: Marcos Paulo
 # ========================================================================================
 
@@ -43,21 +44,24 @@ dir_robust  <- here::here("results", "tables", "specification_sensitivity",
 dir_tables  <- here::here("results", "tables", "specification_sensitivity", "review")
 dir_figures <- here::here("results", "figures", "specification_sensitivity", "review")
 
-# Read the specification panel and the paired differences from the finest support
+# Read the specification panel and the baseline's paired differences from the finest
+# support
 panel       <- as.data.table(arrow::read_parquet(file.path(dir_panel,
                                                            "specification_panel.parquet")))
 differences <- rbind(
-  fread(file.path(dir_robust, "resolution_multicity_differences.csv"))[, buffer_km := 3],
-  fread(file.path(dir_robust, "resolution_multicity_20km_differences.csv"))[
+  fread(file.path(dir_robust, "resolution_multicity_graduate_differences.csv"))[
+    , buffer_km := 3],
+  fread(file.path(dir_robust, "resolution_multicity_graduate_20km_differences.csv"))[
     , buffer_km := 20])
 
 # ========================================================================================
 # II: Process data
 # ========================================================================================
-# 1. Support table: quintiles, exponent 1, 3 and 20 km; size, variance retained, gap
+# 1. Support table: the baseline grouping, exponent 1, 3 and 20 km; size, variance
+#    retained, gap
 #    relative to the finest support, level HC1 intervals and paired bootstrap intervals
 #    of the difference from the finest support where the clusters allow them
-support_table <- panel[grouping == "edu_quintile" & distance_power == 1 &
+support_table <- panel[grouping == "edu_graduate" & distance_power == 1 &
                          buffer_km %in% c(3, 20),
   .(city_id, outcome, buffer_km, level, level_label, level_rank, n_clusters,
     pw_unit_area_km2, pw_unit_population, share_variance_retained, gap,
@@ -92,7 +96,7 @@ support_summary <- merge(support_summary, support_points[, .(
 # 3. Plot the change of the gap against the variance lost
 plot_support <- plot_support_variance(x = support_points,
   title   = "Design A: change of the gap at coarser supports against the variance lost",
-  caption = paste("Every coarser support of the Design A grid: four groupings, all",
+  caption = paste("Every coarser support of the Design A grid: five groupings, all",
     "buffers, exponents 1 and 2. Change: gap at the support minus the finest gap, in",
     "\nstandard deviations of fine exposure. Variance lost: 1 minus the share of the",
     "fine-exposure variance that the support means retain."))

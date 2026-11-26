@@ -8,7 +8,8 @@
 # lowest-minus-highest education gap against the IDW buffer by exponent and by support,
 # the exponent difference, the samples and station weights behind each buffer, the
 # fixed-sample decomposition of the change from 3 km, and the variance shares of each
-# choice. Quintiles only; other groupings are in the tables. Writes PDFs to
+# choice. The paper baseline only (non-graduates against graduates); other groupings
+# are in the tables. Writes PDFs to
 # results/figures/specification_sensitivity/design_a/. Estimates nothing.
 #
 #' @Summary:
@@ -16,7 +17,7 @@
 #   II.  Process data: plotting tables and named plot objects.
 #   III. Save outputs: the figures in the same order.
 #
-#' @Date: October 2026
+#' @Date: November 2026
 #' @Author: Marcos Paulo
 # ========================================================================================
 
@@ -77,11 +78,12 @@ names(pdf_decomposition) <- names(pollutant_names)
 # ========================================================================================
 # II: Process data
 # ========================================================================================
-# 1. Quintile gaps with panel labels; supports numbered from the finest (1)
-quintile_gaps <- design_a_panel_labels(contrasts[grouping == "edu_quintile"], city_labels)
-quintile_gaps <- merge(quintile_gaps, ladders[, .(city_id, level, fine_to_coarse)],
+# 1. Baseline gaps (non-graduates against graduates) with panel labels; supports
+#    numbered from the finest (1)
+baseline_gaps <- design_a_panel_labels(contrasts[grouping == "edu_graduate"], city_labels)
+baseline_gaps <- merge(baseline_gaps, ladders[, .(city_id, level, fine_to_coarse)],
                        by = c("city_id", "level"))
-quintile_gaps[, `:=`(
+baseline_gaps[, `:=`(
   pollutant = fifelse(grepl("pm25", outcome), "pm25", "pm10"),
   exponent  = factor(paste("Exponent", distance_power)),
   support   = factor(fifelse(fine_to_coarse == 1, "1 (finest)",
@@ -94,16 +96,16 @@ support_caption <- paste("Supports, finest (1) to coarsest:",
 
 plots_finest <- lapply(names(pollutant_names), function(poll) {
   plot_design_a_gap_by_buffer(
-    x         = quintile_gaps[pollutant == poll & fine_to_coarse == 1],
+    x         = baseline_gaps[pollutant == poll & fine_to_coarse == 1],
     series    = "exponent",
     title     = paste0(pollutant_names[[poll]],
                        ": Design A gap at the finest support, by IDW buffer and exponent"),
-    caption   = paste("Finest support, education quintiles. Each buffer has its own",
-                      "sample, which does not depend on the exponent."))
+    caption   = paste("Finest support, non-graduates against graduates. Each buffer",
+                      "has its own sample, which does not depend on the exponent."))
 })
 plots_supports <- lapply(names(pollutant_names), function(poll) {
   plot_design_a_gap_by_buffer(
-    x       = quintile_gaps[pollutant == poll & distance_power == 1],
+    x       = baseline_gaps[pollutant == poll & distance_power == 1],
     series  = "support",
     title   = paste0(pollutant_names[[poll]], ": Design A gap by IDW buffer and support"),
     legend  = "Support",
@@ -111,7 +113,7 @@ plots_supports <- lapply(names(pollutant_names), function(poll) {
 })
 
 # 2. Exponent effect: gap at exponent 2 minus exponent 1, same people
-power_effect <- dcast(quintile_gaps[pollutant %in% names(pollutant_names)],
+power_effect <- dcast(baseline_gaps[pollutant %in% names(pollutant_names)],
   city_id + outcome + panel + pollutant + support + buffer_km ~ distance_power,
   value.var = "gap")
 power_effect[, gap := `2` - `1`]
@@ -149,7 +151,7 @@ plot_samples <- plot_design_a_samples(
   title = "Design A samples and station weights by IDW buffer")
 
 # 4. Fixed-sample decomposition of the change from 3 km (finest support, exponent 1)
-parts <- decomposition[grouping == "edu_quintile" & level == "fine" & distance_power == 1]
+parts <- decomposition[grouping == "edu_graduate" & level == "fine" & distance_power == 1]
 parts <- melt(parts[, .(city_id, outcome, buffer_km, `Total change` = total_change,
   `Exposure change, same people` = exposure_change,
   `Sample change` = sample_expansion - sample_contraction)],

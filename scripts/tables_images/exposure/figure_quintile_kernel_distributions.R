@@ -1,19 +1,20 @@
 # ========================================================================================
 # IDB: Air monitoring
 # ========================================================================================
-#' @Goal: Plot population-weighted exposure densities by education quintile.
+#' @Goal: Plot population-weighted exposure densities by education level.
 #
-#' @Description: Use the interpolation stage's adult education groups and geographic
-# exposure estimates at 3 and 20 km. Sum each group's population within geographic units,
-# then plot weighted densities with the existing upper-tail trimming rule. Individual
-# group records stay on disk; retain the smaller weight tables and plots in memory.
+#' @Description: Use the interpolation stage's adults, grouped into the six education
+# levels, and geographic exposure estimates at 3 and 20 km. Sum each level's population
+# within geographic units, then plot weighted densities with the existing upper-tail
+# trimming rule. Individual records stay on disk; retain the smaller weight tables and
+# plots in memory. The file names keep the manuscript's.
 #
 #' @Summary:
 #   I.   Import data: source functions and settings, set paths and read inputs.
 #   II.  Process data: sum group weights and build exposure-density plots.
 #   III. Save outputs: save the results in the same order.
 #
-#' @Date: September 2026
+#' @Date: November 2026
 #' @Author: Marcos
 # ========================================================================================
 
@@ -23,6 +24,7 @@
 # Source the scientific functions and their shared helpers
 source(here::here("src", "general_utilities", "base_utils.R"))
 source(here::here("src", "general_utilities", "process", "geo_ids.R"))
+source(here::here("src", "general_utilities", "process", "exposure_regressions.R"))
 source(here::here("src", "general_utilities", "plot", "exposure_figures.R"))
 source(here::here("src", "general_utilities", "theme_paper.R"))
 source(here::here("config", "analysis_settings.R"))
@@ -61,11 +63,15 @@ for (radius_km in exposure_density_radii_km) {
 # ========================================================================================
 # II: Process data
 # ========================================================================================
-# Sum adult population weights within each geographic unit and education group
-weights_bogota   <- compute_exposure_quintile_weights(groups_file = groups_bogota)
-weights_cdmx     <- compute_exposure_quintile_weights(groups_file = groups_cdmx)
-weights_santiago <- compute_exposure_quintile_weights(groups_file = groups_santiago)
-weights_sp       <- compute_exposure_quintile_weights(groups_file = groups_sp)
+# Assign education levels and sum adult weights within each geographic unit and level
+weights_bogota   <- compute_exposure_level_weights(groups_file = groups_bogota,
+                                                   bands       = education_level_bands)
+weights_cdmx     <- compute_exposure_level_weights(groups_file = groups_cdmx,
+                                                   bands       = education_level_bands)
+weights_santiago <- compute_exposure_level_weights(groups_file = groups_santiago,
+                                                   bands       = education_level_bands)
+weights_sp       <- compute_exposure_level_weights(groups_file = groups_sp,
+                                                   bands       = education_level_bands)
 
 # Keep each radius and pollutant in a named plot collection
 density_bogota   <- list()
@@ -76,36 +82,40 @@ for (radius_km in exposure_density_radii_km) {
   for (pollutant in summary_pollutants) {
     key <- paste(radius_km, pollutant, sep = "_")
 
-    density_bogota[[key]] <- plot_exposure_density_by_quintile(
+    density_bogota[[key]] <- plot_exposure_density_by_level(
       exposure         = exposure_bogota[[as.character(radius_km)]],
-      quintile_weights = weights_bogota,
+      level_weights    = weights_bogota,
+      level_labels     = education_level_labels,
       city_id          = "bogota_2018",
       buffer_km        = radius_km,
       pollutant        = pollutant,
       city_label       = "Bogotá",
       year_filter      = analysis_year)
 
-    density_cdmx[[key]] <- plot_exposure_density_by_quintile(
+    density_cdmx[[key]] <- plot_exposure_density_by_level(
       exposure         = exposure_cdmx[[as.character(radius_km)]],
-      quintile_weights = weights_cdmx,
+      level_weights    = weights_cdmx,
+      level_labels     = education_level_labels,
       city_id          = "cdmx_2020",
       buffer_km        = radius_km,
       pollutant        = pollutant,
       city_label       = "Mexico City",
       year_filter      = analysis_year)
 
-    density_santiago[[key]] <- plot_exposure_density_by_quintile(
+    density_santiago[[key]] <- plot_exposure_density_by_level(
       exposure         = exposure_santiago[[as.character(radius_km)]],
-      quintile_weights = weights_santiago,
+      level_weights    = weights_santiago,
+      level_labels     = education_level_labels,
       city_id          = "santiago_2017",
       buffer_km        = radius_km,
       pollutant        = pollutant,
       city_label       = "Santiago",
       year_filter      = analysis_year)
 
-    density_sp[[key]] <- plot_exposure_density_by_quintile(
+    density_sp[[key]] <- plot_exposure_density_by_level(
       exposure         = exposure_sp[[as.character(radius_km)]],
-      quintile_weights = weights_sp,
+      level_weights    = weights_sp,
+      level_labels     = education_level_labels,
       city_id          = "sao_paulo_2010",
       buffer_km        = radius_km,
       pollutant        = pollutant,

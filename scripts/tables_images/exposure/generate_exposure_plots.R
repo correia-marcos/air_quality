@@ -4,16 +4,17 @@
 #' @Goal: Plot exposure levels and gaps between socioeconomic groups.
 #
 #' @Description: Read the saved observed exposure results and build named plot lists for
-# education and income. Saving keeps the manuscript names. The imputed-reading figures are
-# drawn by scripts/tables_images/imputation/figure_exposure_imputed.R and the 5 km figures
-# by scripts/tables_images/robustness/buffer_5km/figure_exposure_5km.R.
+# the six education levels and for income. Saving keeps the manuscript names. The
+# imputed-reading figures are drawn by
+# scripts/tables_images/imputation/figure_exposure_imputed.R and the 5 km figures by
+# scripts/tables_images/robustness/buffer_5km/figure_exposure_5km.R.
 #
 #' @Summary:
 #   I.   Import data: source functions, set paths and read saved summaries.
 #   II.  Process data: plot group differences and levels for education and income.
 #   III. Save outputs: write the education figures, then the income figures.
 #
-#' @Date: September 2026
+#' @Date: November 2026
 #' @Author: Marcos
 # ========================================================================================
 
@@ -62,13 +63,15 @@ if (has_income) {
 # ========================================================================================
 # II: Process data
 # ========================================================================================
-# Plot education-group gaps in exceedance hours, with confidence intervals
+# Plot education-level gaps in exceedance hours relative to graduates, with intervals
 plots_ci_edu <- build_exposure_ci_figures(ci_dt = ci_edu[outcome != "avg"],
-  tag = "education", city_labels = exposure_city_labels, city_files = exposure_city_files)
+  tag = "education", city_labels = exposure_city_labels, city_files = exposure_city_files,
+  group_labels = education_level_labels)
 
-# Plot mean PM concentrations by education group
+# Plot mean PM concentrations by education level
 plots_levels_edu <- build_exposure_level_figures(sum_dt = summary_edu,
-  tag = "education", city_labels = exposure_city_labels, city_files = exposure_city_files)
+  tag = "education", city_labels = exposure_city_labels, city_files = exposure_city_files,
+  group_labels = education_level_labels)
 
 # Plot the same outcomes by income group for cities with income data
 plots_ci_inc <- plots_levels_inc <- list()

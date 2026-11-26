@@ -25,26 +25,36 @@ test_that("exposure densities consume explicit weights without changing their in
   e <- new.env(parent = globalenv())
   sys.source(here::here("src/general_utilities/base_utils.R"), e)
   sys.source(here::here("src/general_utilities/process/geo_ids.R"), e)
+  sys.source(here::here("src/general_utilities/process/exposure_regressions.R"), e)
   sys.source(here::here("src/general_utilities/plot/exposure_figures.R"), e)
-  root <- tempfile("quintile-weights-"); dir.create(root)
+  root <- tempfile("level-weights-"); dir.create(root)
   on.exit(unlink(root, recursive = TRUE), add = TRUE)
   path <- file.path(root, "alternate-groups.parquet")
+  # Levels 1 and 2 from the bands; the sixth adult reports no schooling.
+  bands <- c("no_education", "high_school_incomplete", "high_school_complete",
+             "college_incomplete", "college_complete", "graduate_educ")
+  level <- c(1L, 1L, 1L, 2L, 2L, NA, 1L)
   groups <- data.frame(geo_id = c("a", "a", "b", "b", "c", "c", "d"),
-    edu_quintile = c(1L, 1L, 1L, 2L, 2L, NA, 1L),
+    educ_years = c(0, 0, 0, 5, 5, NA, 0),
     person_weight = c(2, 3, 4, 0, NA, 8, 1))
+  for (k in seq_along(bands)) groups[[bands[k]]] <- as.numeric(level %in% k)
   arrow::write_parquet(groups, path)
-  weights <- e$compute_exposure_quintile_weights(path)
+  weights <- e$compute_exposure_level_weights(path, bands)
   expect_equal(as.data.frame(weights), data.frame(geo_id = c("a", "b", "d"),
-    edu_quintile = rep(1L, 3), quintile_population = c(5, 4, 1)))
+    edu_level = rep(1L, 3), level_population = c(5, 4, 1)))
   exposure <- data.table::data.table(geo_id = c("a", "b", "d", "a"),
     year = c(2023L, 2023L, 2023L, 2022L), avg_pm25 = c(10, 20, 100, 999))
   before_exposure <- data.table::copy(exposure)
   before_weights <- data.table::copy(weights)
   # Nine of ten weighted people have exposure <=20, so the 90th percentile is 20.
-  plot <- e$plot_exposure_density_by_quintile(exposure, weights, city_id = "toy",
-    buffer_km = 3, pollutant = "pm25", year_filter = 2023L, x_trim_q = 0.9)
+  plot <- e$plot_exposure_density_by_level(exposure, weights,
+    level_labels = c("None", "Below secondary", "Secondary", "Some tertiary",
+                     "Bachelor's", "Graduate"),
+    city_id = "toy", buffer_km = 3, pollutant = "pm25", year_filter = 2023L,
+    x_trim_q = 0.9)
   expect_equal(plot$data$avg_pm25, c(10, 20))
-  expect_equal(plot$data$quintile_population, c(5, 4))
+  expect_equal(plot$data$level_population, c(5, 4))
+  expect_identical(as.character(plot$data$level), c("None", "None"))
   expect_equal(exposure, before_exposure)
   expect_equal(weights, before_weights)
   expect_identical(list.files(root), basename(path))

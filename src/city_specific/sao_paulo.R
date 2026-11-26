@@ -58,8 +58,8 @@ sao_paulo_cfg <- list(
     # The collapse already emits pop_total and n_records, so only the id needs renaming.
     census_geo   = c(code_weighting = "geo_id"),
     # IBGE's own variables, kept so each derived column can be checked against its source.
-    raw          = c("V0010", "V1004", "V0601", "V0606", "V0633", "V0634", "V0648",
-                     "V6036", "V6400"),
+    raw          = c("V0010", "V1004", "V0601", "V0606", "V0628", "V0629", "V0631",
+                     "V0632", "V0633", "V0634", "V0648", "V6036", "V6400"),
     stations     = c(station = "station_id"))
 )
 
@@ -1543,10 +1543,27 @@ sp_process_stations_data_to_parquet <- function(
 #' @details    The collapse aggregates adults 25+ with the IBGE person weight. Every
 #              education statistic is taken over pop_educ_known, the weight of adults who
 #              reported schooling, so the six shares sum to 1; income_mean uses the same
-#              rule for reported income. 15.4% of Sao Paulo adults have no education
-#              recorded, and we removed them from the harmonized variable. The unit 
-#              total is named pop_total and the per-person factor stays `weight`, 
-#              two names that cannot collide inside one summarise().
+#              rule for reported income. The unit total is named pop_total and the
+#              per-person factor stays `weight`, two names that cannot collide inside one
+#              summarise().
+#
+#              Education skip pattern. IBGE asks V0628 (attends school: 1-2 yes,
+#              3 attended before, 4 never) of everyone, then the current course V0629 of
+#              current students, and the highest course V0633 with its completion V0634
+#              only of former students. years_schooling therefore reads three branches:
+#              never attended is 0; a current student is coded like the same course left
+#              unfinished (adult literacy 0; fundamental 4.5, the stage being unknown;
+#              medio 9; graduacao 14; especializacao or mestrado 17; doutorado 19); and
+#              former students keep the V0633 x V0634 table. Two exceptions follow IBGE's
+#              own level V6400: the fourth year of medio is medio completo (12), and a
+#              graduacao student who already holds a degree (V0632 = 1) is 17.
+#              Unfinished graduacao, attended or left, is 14: tertiary without a degree,
+#              the band college_incomplete (13-16), as Bogota codes tecnica. Reading the
+#              current students and the never-schooled lowered metro-wide adult
+#              non-response from 15.8% (weighted) to none in November 2026. The two new
+#              branches apply to adults (25+), the population of the education groups;
+#              under-25s in school or never schooled stay missing as before, so infants
+#              do not enter the all-ages schooling descriptives as "no education".
 #
 #' @Written_on : 19/02/2026
 #' @Written_by : Marcos Paulo
@@ -1610,6 +1627,7 @@ sp_process_census_2010 <- function(
   raw_db <- arrow::open_dataset(source_file) |>
     dplyr::select(dplyr::all_of(c(
       "V0011", "V0010", "V1004", "V0601", "V0606",
+      "V0628", "V0629", "V0631", "V0632",
       "V0633", "V0634", "V0648", "V6036", "V6400", "V6525")))
 
   # Filter and harmonize variables
@@ -1640,7 +1658,19 @@ sp_process_census_2010 <- function(
       ),
       informal_emp = dplyr::if_else(V0648 %in% c("4", "5"), 1, 0),
       
+      # Never attended, then current students, then the highest course attended;
+      # see @details: education skip pattern.
       years_schooling = dplyr::case_when(
+        adult == 0 & V0628 %in% c("1", "2", "4") ~ NA_real_,
+        V0628 == "4" ~ 0,
+        V0629 == "04" ~ 0,
+        V0629 %in% c("05", "06") ~ 4.5,
+        V0629 == "07" & V0631 == "4" ~ 12,
+        V0629 %in% c("07", "08") ~ 9,
+        V0629 == "09" & V0632 == "1" ~ 17,
+        V0629 == "09" ~ 14,
+        V0629 %in% c("10", "11") ~ 17,
+        V0629 == "12" ~ 19,
         V0633 == "01" ~ 0,
         V0633 == "02" & V0634 == "2" ~ 0,
         V0633 == "02" & V0634 == "1" ~ 2,
@@ -1662,7 +1692,7 @@ sp_process_census_2010 <- function(
         V0633 == "09" & V0634 == "1" ~ 12,
         V0633 == "10" & V0634 == "2" ~ 9,
         V0633 == "10" & V0634 == "1" ~ 12,
-        V0633 == "11" & V0634 == "2" ~ 12,
+        V0633 == "11" & V0634 == "2" ~ 14,
         V0633 == "11" & V0634 == "1" ~ 17,
         V0633 == "12" & V0634 == "2" ~ 17,
         V0633 == "12" & V0634 == "1" ~ 19,

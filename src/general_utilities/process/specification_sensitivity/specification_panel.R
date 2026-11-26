@@ -95,27 +95,30 @@ specification_panel <- function(contrasts, profiles, samples, support_sizes,
 # Function: specification_add_baselines
 #
 #' @param panel data.table; the output of specification_panel().
+#' @param baseline_grouping string; the paper's grouping, "edu_graduate" (non-graduates
+#                  against graduates) since November 2026.
 #
 #' @return  the panel with the paper-baseline and finest-support references added.
 #
 #' @details
-#   The paper baseline of a city and outcome is quintiles, the finest support, 3 km and
-#   exponent 1: the manuscript estimate. delta_vs_paper is the total departure from it,
+#   The paper baseline of a city and outcome is baseline_grouping, the finest support,
+#   3 km and exponent 1: the manuscript estimate. delta_vs_paper is the total
+#   departure from it,
 #   and n_choices_vs_paper counts the choices that differ (grouping, buffer, exponent,
 #   support), so rows with one change give the one-at-a-time view. gap_paper_sd divides
 #   every gap by the paper baseline's all-adult SD of fine exposure: one fixed scale per
 #   city and outcome. Groupings change the estimand, so their deltas compare different
 #   contrasts. The finest-support reference holds the people fixed (Design A).
 # ------------------------------------------------------------------------------------------
-specification_add_baselines <- function(panel) {
+specification_add_baselines <- function(panel, baseline_grouping) {
   x <- copy(panel)
-  paper <- x[grouping == "edu_quintile" & level_rank == 1 & buffer_km == 3 &
+  paper <- x[grouping == baseline_grouping & level_rank == 1 & buffer_km == 3 &
                distance_power == 1, .(city_id, outcome, gap_paper = gap, sd_paper = sd0)]
   stopifnot(!anyDuplicated(paper[, .(city_id, outcome)]))
   x <- merge(x, paper, by = c("city_id", "outcome"))
   x[, `:=`(
     delta_vs_paper       = gap - gap_paper,
-    n_choices_vs_paper   = (grouping != "edu_quintile") + (buffer_km != 3) +
+    n_choices_vs_paper   = (grouping != baseline_grouping) + (buffer_km != 3) +
                            (distance_power != 1) + (level_rank != 1),
     sign_change_vs_paper = sign(gap) != sign(gap_paper),
     gap_paper_sd         = gap / sd_paper)]

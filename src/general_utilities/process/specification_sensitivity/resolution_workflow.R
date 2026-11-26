@@ -30,7 +30,8 @@
 #
 #' @param buffer_km IDW eligibility distance of the run.
 #' @param grouping  "edu_quintile" (frozen quintiles), "edu_quintile_split", "edu_level"
-#   (six bands) or "edu_group3" (three groups).
+#   (six bands), "edu_group3" (three groups) or "edu_graduate" (non-graduates against
+#   graduates, the paper baseline).
 #' @param root      Project root that holds data/; the canonical root by default.
 #
 #' @return  the processed folder of the run: the 3 km quintile root, a grouping folder
@@ -43,7 +44,8 @@
 resolution_buffer_root <- function(buffer_km, grouping = "edu_quintile",
                                    root = here::here()) {
   folders <- c(edu_quintile = "", edu_quintile_split = "quintile_split",
-               edu_level = "education_level", edu_group3 = "education_group3")
+               edu_level = "education_level", edu_group3 = "education_group3",
+               edu_graduate = "graduate")
   grouping <- match.arg(grouping, names(folders))
   out <- file.path(root, "data", "processed", "resolution_sensitivity")
   if (nzchar(folders[[grouping]])) out <- file.path(out, folders[[grouping]])
@@ -477,15 +479,18 @@ resolution_support_matrices <- function(city, supports, paths, population, cells
 #
 #' @param groups_path    string; the frozen individual groups file (manifest "groups").
 #' @param quintile_cells data.table; frozen fine-unit quintile cells of the same adults.
-#' @param grouping       string; "edu_quintile_split", "edu_level" or "edu_group3".
+#' @param grouping       string; "edu_quintile_split", "edu_level", "edu_group3" or
+#                        "edu_graduate".
 #' @param bands          character; six education-band columns, lowest level first.
-#' @param group_of_level integer; three-group number of each band (edu_group3 only).
+#' @param group_of_level integer; group number of each band (edu_group3 and
+#                        edu_graduate only), e.g. education_group3_of_level.
 #
 #' @return  list: cells (fine geo_id x group person weights of reporting adults) and
 #   max_error, the largest relative difference from the quintile unit totals.
 #
 #' @details
-#   Levels come from assign_education_level() and three groups merge them; split
+#   Levels come from assign_education_level(); three groups and the graduate comparison
+#   merge them with group_of_level; split
 #   quintiles come from split_socio_group_cells(). Each unit's education-reporting
 #   weight must match its frozen quintile total: same people and weights, only the
 #   group labels change. The tolerance absorbs summation order.
@@ -500,7 +505,9 @@ resolution_group_cells <- function(groups_path, quintile_cells, grouping, bands,
                                      grouping)[person_weight > 0]
   } else {
     assign_education_level(individual, bands)
-    if (grouping == "edu_group3") individual[, edu_group3 := group_of_level[edu_level]]
+    if (grouping %in% c("edu_group3", "edu_graduate")) {
+      individual[, (grouping) := group_of_level[edu_level]]
+    }
     cells <- individual[!is.na(get(grouping)) & is.finite(person_weight) &
       person_weight > 0, .(person_weight = sum(person_weight)), by = c("geo_id", grouping)]
   }
@@ -517,8 +524,9 @@ resolution_group_cells <- function(groups_path, quintile_cells, grouping, bands,
 #
 #' @param specification list; from resolution_specification().
 #' @param city          string; city id.
-#' @param education_bands     character; band columns of the attainment groupings.
-#' @param education_group_map integer; band-to-group map of edu_group3.
+#' @param education_bands      character; band columns of the attainment groupings.
+#' @param education_group_maps named list; band-to-group map of each merged grouping
+#                             (education_group_maps: edu_group3, edu_graduate).
 #
 #' @return  list; the city's frozen inputs for this specification: keys (crosswalk),
 #   population, cells of the specification's grouping (group_col, groups), census,
@@ -532,7 +540,7 @@ resolution_group_cells <- function(groups_path, quintile_cells, grouping, bands,
 #   Marks the city run incomplete in STATUS.txt until resolution_verify_city().
 # ------------------------------------------------------------------------------------------
 resolution_city_inputs <- function(specification, city, education_bands = NULL,
-                                   education_group_map = NULL) {
+                                   education_group_maps = NULL) {
   buffer_km <- specification$buffer_km
   grouping <- specification$grouping
   message("Estimating resolution sensitivity: ", city, ", ", buffer_km, " km, ",
@@ -562,7 +570,7 @@ resolution_city_inputs <- function(specification, city, education_bands = NULL,
   checks <- list()
   if (grouping != "edu_quintile") {
     group_cells <- resolution_group_cells(paths["groups"], cells, grouping,
-      education_bands, education_group_map)
+      education_bands, education_group_maps[[grouping]])
     cells <- group_cells$cells
     resolution_write(cells, file.path(out, "individual_group_cells"))
     checks[[1L]] <- data.table(check = "group_cells_match_quintile_totals",
@@ -1035,8 +1043,9 @@ resolution_verify_city <- function(inputs, tables, movements) {
 #
 #' @param specification       list; from resolution_specification().
 #' @param city                string; city id.
-#' @param education_bands     character; band columns of the attainment groupings.
-#' @param education_group_map integer; band-to-group map of edu_group3.
+#' @param education_bands      character; band columns of the attainment groupings.
+#' @param education_group_maps named list; band-to-group map of each merged grouping
+#                             (education_group_maps: edu_group3, edu_graduate).
 #' @param duckdb_mem_gb       numeric; DuckDB memory limit of the B rebuild.
 #' @param reuse_b             logical; reuse a matching quintile B rebuild.
 #
@@ -1054,10 +1063,10 @@ resolution_verify_city <- function(inputs, tables, movements) {
 #   processed folder (data/processed/resolution_sensitivity/...) under the city id.
 # ------------------------------------------------------------------------------------------
 run_resolution_city <- function(specification, city, education_bands = NULL,
-                                education_group_map = NULL, duckdb_mem_gb = 4,
+                                education_group_maps = NULL, duckdb_mem_gb = 4,
                                 reuse_b = FALSE) {
   inputs <- resolution_city_inputs(specification, city, education_bands,
-                                   education_group_map)
+                                   education_group_maps)
   c_map <- resolution_area_classification(inputs)
   table_names <- c("profiles", "contrasts", "variances", "composition", "differences",
                    "bootstraps", "transitions", "matrices", "reconciliations", "checks",

@@ -18,7 +18,9 @@ test_that("declared variants keep the saved folders and file prefixes", {
     education_group3_3km = file.path(root, "education_group3"),
     education_group3_20km = file.path(root, "education_group3", "buffer_20km"),
     education_level_3km = file.path(root, "education_level"),
-    education_level_20km = file.path(root, "education_level", "buffer_20km"))
+    education_level_20km = file.path(root, "education_level", "buffer_20km"),
+    graduate_3km = file.path(root, "graduate"),
+    graduate_20km = file.path(root, "graduate", "buffer_20km"))
   expect_identical(vapply(specs, `[[`, "", "processed_root"), expected)
   expect_identical(unname(vapply(specs, `[[`, "", "prefix")),
     c("resolution_multicity_", "resolution_multicity_20km_",
@@ -26,7 +28,8 @@ test_that("declared variants keep the saved folders and file prefixes", {
       "resolution_multicity_education_group3_",
       "resolution_multicity_education_group3_20km_",
       "resolution_multicity_education_level_",
-      "resolution_multicity_education_level_20km_"))
+      "resolution_multicity_education_level_20km_",
+      "resolution_multicity_graduate_", "resolution_multicity_graduate_20km_"))
   expect_identical(names(which(vapply(specs, `[[`, TRUE, "reference_anchor"))),
                    "quintile_3km")
   # Every grouping reuses the quintile B exposure of its own buffer.

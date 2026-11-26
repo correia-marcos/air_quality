@@ -32,7 +32,8 @@ source(here::here("config", "analysis_settings.R"))
 
 # Settings: cities, education groupings, outcomes and the reference specification
 cities     <- c("bogota_2018", "santiago_2017", "sao_paulo_2010")
-groupings  <- c("edu_quintile", "edu_quintile_split", "edu_level", "edu_group3")
+groupings  <- c("edu_quintile", "edu_quintile_split", "edu_level", "edu_group3",
+                "edu_graduate")
 outcomes   <- c("avg_pm10", "hrs_d_pm10_it1", "hrs_d_pm10_it2",
                 "avg_pm25", "hrs_d_pm25_it1", "hrs_d_pm25_it2")
 reference  <- c(buffer_km = 3, distance_power = 1)
@@ -112,7 +113,7 @@ exposures <- lapply(setNames(cities, cities), function(city) {
 # ========================================================================================
 # II: Process data
 # ========================================================================================
-# 1. Individual groups: frozen quintiles, and three alternatives with the same adults
+# 1. Individual groups: frozen quintiles, and four alternatives with the same adults
 cells <- lapply(setNames(cities, cities), function(city) {
   alternatives <- lapply(setNames(groupings[-1], groupings[-1]), function(g) {
     resolution_group_cells(groups_path = here::here(manifests[[city]][input == "groups",
@@ -120,7 +121,7 @@ cells <- lapply(setNames(cities, cities), function(city) {
                            quintile_cells = quintiles[[city]],
                            grouping       = g,
                            bands          = education_level_bands,
-                           group_of_level = education_group3_of_level)$cells
+                           group_of_level = education_group_maps[[g]])$cells
   })
   c(list(edu_quintile = quintiles[[city]]), alternatives)
 })

@@ -57,7 +57,10 @@ test_that("descriptive targets track city inputs and regenerate individual check
     year = c(2023L, 2023L, 2023L, 2022L),
     pm10 = c(10, NA, 40, 90), pm25 = c(NA, 5, 8, 10))
   census <- data.frame(geo_id = c("a", "b"), person_weight = c(2, 1),
-                       educ_years = c(5, 15))
+                       educ_years = c(5, 15), adult = 1,
+                       no_education = 0, high_school_incomplete = c(1, 0),
+                       high_school_complete = 0, college_incomplete = c(0, 1),
+                       college_complete = 0, graduate_educ = 0)
   distances <- data.frame(geo_id = c("a", "b"), station = c("A", "B"),
                            distance_km = c(1, 2))
   quote_text <- function(x) encodeString(x, quote = '"')
@@ -87,11 +90,11 @@ test_that("descriptive targets track city inputs and regenerate individual check
     envir = new.env(parent = globalenv()))
   city_summaries <- paste0("^(bogota|cdmx|santiago|sao_paulo)_(missing_(raw|clean)",
     "(_files)?|station_counts|who_exceedances|threshold_exceedances|",
-    "quintile_availability|census_summary)$")
+    "education_availability|census_summary)$")
   combined <- c("station_counts_summary", "who_exceedance_summary",
-    "threshold_exceedance_summary", "quintile_availability_summary", "census_summary",
+    "threshold_exceedance_summary", "education_availability_summary", "census_summary",
     "station_counts_files", "who_exceedance_file", "threshold_exceedance_files",
-    "quintile_availability_files", "census_summary_files", "missing_dimension_files",
+    "education_availability_files", "census_summary_files", "missing_dimension_files",
     "compute_descriptive_tables")
   stages <- manifest$name[grepl(city_summaries, manifest$name) |
                             manifest$name %in% combined]

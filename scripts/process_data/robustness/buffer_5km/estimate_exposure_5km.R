@@ -3,10 +3,11 @@
 # ========================================================================================
 #' @Goal: Estimate exposure differences and coverage at the 5 km robustness buffer.
 #
-#' @Description: Read the 5 km IDW estimates of estimate_idw_5km.R and the individual
-# socioeconomic groups. run_city_exposure() returns the weighted summaries, regression
-# estimates and coverage of scripts/process_data/exposure/estimate_exposure.R for the
-# same city/group models. Save the combined tables to data/processed/idw_regressions/.
+#' @Description: Read the 5 km IDW estimates of estimate_idw_5km.R and the adults, then
+# assign the six education levels. run_city_exposure() returns the weighted summaries,
+# regression estimates and coverage of scripts/process_data/exposure/estimate_exposure.R
+# for the same city/group models. Save the combined tables to
+# data/processed/idw_regressions/.
 #
 #' @Summary:
 #   I.   Import data: source functions, set paths and read estimates and populations.
@@ -64,51 +65,61 @@ exposure_sp       <- read_idw_artifact(dir_idw, "sao_paulo_2010", "idw_exposure"
 # ========================================================================================
 # II: Process data
 # ========================================================================================
-# Bogotá: education quintiles
+# Assign each adult's education level from the census bands, in place
+assign_education_level(individual_bogota,   education_level_bands)
+assign_education_level(individual_cdmx,     education_level_bands)
+assign_education_level(individual_santiago, education_level_bands)
+assign_education_level(individual_sp,       education_level_bands)
+
+# Bogotá: six education levels
 bogota_5km <- run_city_exposure(city           = "Bogota",
                                 city_id        = "bogota_2018",
                                 exposure_dt    = exposure_bogota,
                                 individual_dt  = individual_bogota,
                                 geo_station_pq = dist_bogota,
                                 socio_var      = "education",
-                                group_col      = "edu_quintile",
-                                n_groups       = 5L,
+                                group_col      = "edu_level",
+                                group_values   = seq_along(education_level_bands),
+                                group_type     = "level",
                                 year           = analysis_year,
                                 buffer_km      = robustness_buffer_km)
 
-# CDMX: education quintiles
+# CDMX: six education levels
 cdmx_5km <- run_city_exposure(city           = "CDMX",
                               city_id        = "cdmx_2020",
                               exposure_dt    = exposure_cdmx,
                               individual_dt  = individual_cdmx,
                               geo_station_pq = dist_cdmx,
                               socio_var      = "education",
-                              group_col      = "edu_quintile",
-                              n_groups       = 5L,
+                              group_col      = "edu_level",
+                              group_values   = seq_along(education_level_bands),
+                              group_type     = "level",
                               year           = analysis_year,
                               buffer_km      = robustness_buffer_km)
 
-# Santiago: education quintiles, zonas censales 2017
+# Santiago: six education levels, zonas censales 2017
 santiago_5km <- run_city_exposure(city           = "Santiago",
                                   city_id        = "santiago_2017",
                                   exposure_dt    = exposure_santiago,
                                   individual_dt  = individual_santiago,
                                   geo_station_pq = dist_santiago,
                                   socio_var      = "education",
-                                  group_col      = "edu_quintile",
-                                  n_groups       = 5L,
+                                  group_col      = "edu_level",
+                                  group_values   = seq_along(education_level_bands),
+                                  group_type     = "level",
                                   year           = analysis_year,
                                   buffer_km      = robustness_buffer_km)
 
-# São Paulo: education quintiles
+# São Paulo: six education levels
 sao_paulo_5km <- run_city_exposure(city           = "Sao Paulo",
                                    city_id        = "sao_paulo_2010",
                                    exposure_dt    = exposure_sp,
                                    individual_dt  = individual_sp,
                                    geo_station_pq = dist_sp,
                                    socio_var      = "education",
-                                   group_col      = "edu_quintile",
-                                   n_groups       = 5L,
+                                   group_col      = "edu_level",
+                                   group_values   = seq_along(education_level_bands),
+                                   group_type     = "level",
                                    year           = analysis_year,
                                    buffer_km      = robustness_buffer_km)
 
@@ -120,7 +131,8 @@ cdmx_inc_5km <- run_city_exposure(city           = "CDMX",
                                   geo_station_pq = dist_cdmx,
                                   socio_var      = "income",
                                   group_col      = "income_quintile",
-                                  n_groups       = 5L,
+                                  group_values   = 1:5,
+                                  group_type     = "quintile",
                                   year           = analysis_year,
                                   buffer_km      = robustness_buffer_km)
 
@@ -132,7 +144,8 @@ sao_paulo_inc_5km <- run_city_exposure(city           = "Sao Paulo",
                                        geo_station_pq = dist_sp,
                                        socio_var      = "income",
                                        group_col      = "income_decile",
-                                       n_groups       = 10L,
+                                       group_values   = 1:10,
+                                       group_type     = "decile",
                                        year           = analysis_year,
                                        buffer_km      = robustness_buffer_km)
 
