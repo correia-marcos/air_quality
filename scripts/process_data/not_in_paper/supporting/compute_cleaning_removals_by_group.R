@@ -1,11 +1,11 @@
 # ========================================================================================
 # IDB: Air monitoring
 # ========================================================================================
-#' @Goal: Measure the share of reported readings removed by cleaning, by education level.
+#' @Goal: Measure the share of reported readings removed by cleaning, by education group.
 #
 #' @Description: Read the cleaned station panels, the distance matrices and the individual
 # census files. For each city, count the reported PM readings that the gross-value screen
-# and the outlier procedure set to missing, grouped by education level with the method
+# and the outlier procedure set to missing, grouped by education group with the method
 # of the availability table (missing_group_method). A supplement to that table: it asks
 # whether cleaning, rather than reporting, removes more readings in some groups.
 # Save the stacked table to data/processed/missing_proportions/.
@@ -26,8 +26,6 @@
 source(here::here("src", "general_utilities", "base_utils.R"))
 source(here::here("src", "general_utilities", "process", "geo_ids.R"))
 source(here::here("src", "general_utilities", "process", "diagnostics.R"))
-# assign_education_level() groups the adults by education level
-source(here::here("src", "general_utilities", "process", "exposure_regressions.R"))
 
 # The shared settings define the year, pollutants and grouping method
 source(here::here("config", "analysis_settings.R"))
@@ -63,7 +61,7 @@ micro_sp       <- here::here(dir_census, "sao_paulo_2010",
 # ========================================================================================
 # II: Process data
 # ========================================================================================
-# Share of reported readings removed by cleaning, by education level
+# Share of reported readings removed by cleaning, by education group
 removals_bogota <- compute_cleaning_removals_by_group(
   city           = "Bogota",
   city_order     = 1L,
@@ -74,7 +72,7 @@ removals_bogota <- compute_cleaning_removals_by_group(
   pollutants     = summary_pollutants,
   year           = analysis_year,
   method         = missing_group_method,
-  bands          = education_level_bands,
+  group_of_level = education_group5_of_level,
   buffer_km      = missing_group_buffer_km,
   distance_power = idw_distance_power)
 
@@ -88,7 +86,7 @@ removals_cdmx <- compute_cleaning_removals_by_group(
   pollutants     = summary_pollutants,
   year           = analysis_year,
   method         = missing_group_method,
-  bands          = education_level_bands,
+  group_of_level = education_group5_of_level,
   buffer_km      = missing_group_buffer_km,
   distance_power = idw_distance_power)
 
@@ -102,7 +100,7 @@ removals_santiago <- compute_cleaning_removals_by_group(
   pollutants     = summary_pollutants,
   year           = analysis_year,
   method         = missing_group_method,
-  bands          = education_level_bands,
+  group_of_level = education_group5_of_level,
   buffer_km      = missing_group_buffer_km,
   distance_power = idw_distance_power)
 
@@ -116,12 +114,12 @@ removals_sp <- compute_cleaning_removals_by_group(
   pollutants     = summary_pollutants,
   year           = analysis_year,
   method         = missing_group_method,
-  bands          = education_level_bands,
+  group_of_level = education_group5_of_level,
   buffer_km      = missing_group_buffer_km,
   distance_power = idw_distance_power)
 
 # Stack the four cities in table order
-removals_by_level <- data.table::rbindlist(list(removals_bogota, removals_cdmx,
+removals_by_group <- data.table::rbindlist(list(removals_bogota, removals_cdmx,
                                                 removals_santiago, removals_sp))
 
 # ========================================================================================
@@ -129,6 +127,6 @@ removals_by_level <- data.table::rbindlist(list(removals_bogota, removals_cdmx,
 # ========================================================================================
 # Save the stacked table for render_cleaning_removals_table.R
 removals_files <- save_table_parquet_csv(
-  dt      = removals_by_level,
+  dt      = removals_by_group,
   out_dir = outdir,
-  name    = paste0("cleaning_removals_by_education_level_", analysis_year))
+  name    = paste0("cleaning_removals_by_education_group_", analysis_year))
