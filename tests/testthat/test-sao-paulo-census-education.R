@@ -35,6 +35,8 @@ test_that("São Paulo education reads the never-schooled and current students", 
                c(0, 0, 4.5, 12, 9, 17, 14, 17, 19, 14, 17, 12, NA, NA))
   expect_equal(micro$no_education[1:12], c(1, 1, rep(0, 10)))
   expect_equal(micro$college_incomplete[1:12], c(0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0))
+  expect_identical(micro$edu_level,
+                   c(1L, 1L, 2L, 3L, 2L, 5L, 4L, 5L, 6L, 4L, 5L, 3L, NA, NA))
 
   # Every adult now reports schooling and lands in exactly one band.
   expect_equal(out$collapsed$pop_educ_known, 12)

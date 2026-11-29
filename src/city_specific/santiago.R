@@ -62,7 +62,8 @@ santiago_cfg <- list(
         zona_id = "geo_id",
         weight  = "pop_total",
         n       = "n_records"),           # the one file where n is a genuine count
-      raw          = c("hogar_ref_id", "p07", "p08", "p09", "p14", "p15", "p16", "p17")),
+      raw          = c("hogar_ref_id", "p07", "p08", "p09", "p14", "p15", "p15a", "p16",
+                       "p17")),
     # 2024: the analysis unit is the comuna itself, spelled `comuna` in the individual
     # file and `CUT` in the collapsed one. Both become geo_id.
     comuna_2024 = list(
@@ -73,7 +74,8 @@ santiago_cfg <- list(
       census_geo   = c(
         CUT    = "geo_id",
         weight = "pop_total"),
-      raw          = c("parentesco", "sexo", "sit_fuerza_trabajo", "p28_autoid_pueblo")),
+      raw          = c("escolaridad", "cine11", "parentesco", "sexo",
+                       "sit_fuerza_trabajo", "p28_autoid_pueblo")),
     stations = c(station = "station_id"))
 )
 
@@ -2170,7 +2172,22 @@ dt <- tryCatch(
 #              3. Harmonizes 'escolaridad' and injects fe=1 for schema parity.
 #              4. Collapses data to the zona censal level.
 #
-#' @details    `geocodigo` is CUT(5) + distrito(2) + area(1) + zona(3), e.g.
+#' @details    Education. INE's escolaridad counts the years of the highest course
+#              approved (p14) in its level (p15) and caps profesional at 17, so a
+#              four-year degree is 16 and an unfinished one of five years is 17. p15a
+#              records whether the level was completed. The paper's rule codes the
+#              tertiary levels by completion: profesional 17 when completed, otherwise
+#              INE's years up to 16; magister 19 when completed, otherwise 17 (a
+#              bachelor's); doctorado 23 when completed, otherwise 19. A missing p15a
+#              (0.3% of adults) counts as not completed. Attendance (p13) is not read:
+#              p15a already records completion, and p13 does not say which level is
+#              attended (1.2% of adults hold a completed profesional degree and attend).
+#              Levels up to tecnico superior keep INE's escolaridad (0-15); 99 is
+#              missing. Until November 2026 the years were INE's, with p14/p15
+#              overrides above 19. assign_education_levels() derives the six bands and
+#              edu_level after the collect.
+#
+#              `geocodigo` is CUT(5) + distrito(2) + area(1) + zona(3), e.g.
 #              "13101211002", and equals `zona_id` in the metro-area layer, so the
 #              sample is exactly the population of the mapped zones and every zone
 #              in the output has a polygon. Filtering by commune instead would add
@@ -2225,7 +2242,7 @@ santiago_process_census_2017 <- function(
   # questions); it lives in `zonas`, via the household and dwelling keys.
   personas_db <- dplyr::tbl(con, "personas") %>%
     dplyr::select(
-      hogar_ref_id, escolaridad, p14, p15, p17, p08, p09, p07, p16
+      hogar_ref_id, escolaridad, p14, p15, p15a, p17, p08, p09, p07, p16
     )
 
   geo_db <- dplyr::tbl(con, "hogares") %>%
@@ -2250,31 +2267,22 @@ santiago_process_census_2017 <- function(
     dplyr::mutate(comuna = as.integer(substr(zona_id, 1L, 5L))) %>%
     dplyr::mutate(
       
-      # Education harmonization: Specific rules must precede general mappings
+      # Completed years: tertiary levels by completion (p15a), the rest INE's
+      # escolaridad; see @details: education.
       educ_years = dplyr::case_when(
-        escolaridad == 21 & p15 == 14 & p14 == 4 ~ 23,
-        escolaridad == 21 & p15 == 14 & p14 == 3 ~ 22,
-        escolaridad == 21 ~ 21,
-        
-        escolaridad == 20 & p15 == 13 ~ 19,
-        escolaridad == 20 ~ 20,
-        
-        escolaridad >= 18 & escolaridad <= 19 ~ escolaridad,
-        escolaridad >= 13 & escolaridad <= 17 ~ escolaridad,
-        escolaridad >= 0  & escolaridad <= 12 ~ escolaridad,
+        p15 == 14 & p15a == 1         ~ 23,
+        p15 == 14                     ~ 19,
+        p15 == 13 & p15a == 1         ~ 19,
+        p15 == 13                     ~ 17,
+        p15 == 12 & p15a == 1         ~ 17,
+        p15 == 12 & escolaridad <= 16 ~ escolaridad,
+        p15 == 12 & escolaridad <= 21 ~ 16,
+        escolaridad >= 0 & escolaridad <= 21 ~ escolaridad,
         TRUE ~ NA_real_
       ),
       
       # Inject unit expansion factor for cross-city schema parity
       fe = 1,
-      
-      # Education dummies
-      no_education           = if_else(educ_years == 0, 1, 0),
-      high_school_incomplete = if_else(educ_years >= 1 & educ_years <= 11, 1, 0),
-      high_school_complete   = if_else(educ_years == 12, 1, 0),
-      college_incomplete     = if_else(educ_years >= 13 & educ_years <= 16, 1, 0),
-      college_complete       = if_else(educ_years == 17, 1, 0),
-      graduate_educ          = if_else(educ_years >= 18, 1, 0),
       
       # Labor, demographics, and indigenous status
       employed      = if_else(p17 == 1 | p17 == 3, 1, 0),
@@ -2294,6 +2302,9 @@ santiago_process_census_2017 <- function(
   
   individual_df <- processed_db %>% 
     dplyr::collect()
+
+  # Derive the six education bands and edu_level from the completed years.
+  individual_df <- assign_education_levels(individual_df, years_col = "educ_years")
   
   if (!quiet) message("[santiago_2017] Collapsing to zona censal (Adults 25+)...")
 
@@ -2392,8 +2403,23 @@ santiago_process_census_2017 <- function(
 #   Extracts the 2024 Census CSV, filters communes, harmonizes variables,
 #   adds unit weights, and collapses adults aged 25+ to commune level.
 #
+#' @details
+#   Education. The public 2024 file has INE's years of schooling (escolaridad) and
+#   cine11, the highest level completed on the ISCED 2011 scale, but not the course,
+#   level and completion questions. Read from the data (INE's dictionary was not
+#   available): cine11 8 holds 13-15 years (short-cycle tertiary), 9 holds 16-19
+#   (bachelor's or equivalent), 10 holds 18-23 (master's) and 11 holds 22-24
+#   (doctorate). The paper's rule codes a completed bachelor's, master's and doctorate
+#   at 17, 19 and 23; other adults keep INE's years, capped at 16 above 12 because they
+#   completed no degree. Attendance (p33_edu_asiste) is not read: cine11 already records
+#   completion, and 1.3% of adults attend while holding a bachelor's (cine11 9), all
+#   with 16 or more years, which fits cine11 as the level completed rather than attended.
+#   asistencia_superior covers ages 18-24 only. Until November 2026 the years were INE's
+#   escolaridad as shipped, so long first degrees (18-19 years) fell in Graduate.
+#   assign_education_levels() derives the six bands and edu_level.
+#
 #' @Written_by : Marcos Paulo
-#' @Updated_on : April 2026
+#' @Updated_on : November 2026
 # --------------------------------------------------------------------------------------------
 santiago_process_census_2024 <- function(
     census_dir = here::here("data", "downloads", "santiago", "census", "2024"),
@@ -2473,6 +2499,7 @@ santiago_process_census_2024 <- function(
       sexo,
       edad,
       escolaridad,
+      cine11,
       sit_fuerza_trabajo,
       p28_autoid_pueblo
     ),
@@ -2492,19 +2519,15 @@ santiago_process_census_2024 <- function(
   
   df_harm <- raw_data %>%
     dplyr::mutate(
-      educ_years = as.numeric(escolaridad),
+      # Completed degrees by cine11, other years capped at 16; see @details.
+      educ_years = dplyr::case_when(
+        cine11 == 11     ~ 23,
+        cine11 == 10     ~ 19,
+        cine11 == 9      ~ 17,
+        escolaridad > 12 ~ pmin(as.numeric(escolaridad), 16),
+        TRUE             ~ as.numeric(escolaridad)
+      ),
       fe = 1L,
-      
-      no_education = as.numeric(educ_years == 0),
-      high_school_incomplete = as.numeric(
-        educ_years >= 1 & educ_years <= 11
-      ),
-      high_school_complete = as.numeric(educ_years == 12),
-      college_incomplete = as.numeric(
-        educ_years >= 13 & educ_years <= 16
-      ),
-      college_complete = as.numeric(educ_years == 17),
-      graduate_educ = as.numeric(educ_years >= 18),
       
       employed = as.numeric(sit_fuerza_trabajo == 1),
       women = as.numeric(sexo == 2),
@@ -2520,6 +2543,9 @@ santiago_process_census_2024 <- function(
       edad_num = as.numeric(edad),
       adult = as.numeric(edad_num >= 25)
     )
+
+  # Derive the six education bands and edu_level from the completed years.
+  df_harm <- assign_education_levels(df_harm, years_col = "educ_years")
   
   # Collapse adults to commune level
   if (!quiet) {
@@ -2568,9 +2594,7 @@ santiago_process_census_2024 <- function(
     dplyr::rename(CUT = comuna)
 
   # INE names -> canonical schema; the mapping lives in santiago_cfg$schema$comuna_2024.
-  # `escolaridad` is dropped: it is a verified duplicate of educ_years at this vintage.
   sch <- santiago_cfg$schema$comuna_2024
-  df_harm <- df_harm[, setdiff(names(df_harm), "escolaridad"), drop = FALSE]
   df_harm     <- apply_canonical_names(df_harm, sch$census_micro,
                                        sch$geo_level, sch$raw, quiet = quiet)
   df_collapse <- apply_canonical_names(df_collapse, sch$census_geo,

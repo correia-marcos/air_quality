@@ -64,8 +64,8 @@ bogota_cfg <- list(
       GEO_ID = "geo_id",
       weight = "pop_total"),
     # DANE's own variables, kept so each derived column can be checked against its source.
-    raw          = c("COD_ENCUESTAS", "P_SEXO", "P_EDADR", "P_NIVEL_ANOSR", "P_TRABAJO",
-                     "COD_DANE_ANM"),
+    raw          = c("COD_ENCUESTAS", "P_SEXO", "P_EDADR", "P_NIVEL_ANOSR",
+                     "PA_ASISTENCIA", "P_TRABAJO", "COD_DANE_ANM"),
     stations     = c(station = "station_id"))
   )
 
@@ -3433,19 +3433,20 @@ bogota_filter_census_2018 <- function(
 #   harmonizes education and demographic variables, and collapses adults
 #   aged 25+ to the block level.
 #
-#' @details    Education bands. The 2018 CNPV ships P_NIVEL_ANOSR, a level-only recode
-#              with no completion flag, so map_education_2018() assigns one year value
-#              per level and emits exactly {0, 5, 9, 11, 13, 14, 17, 19}. The six
-#              indicators partition that set: 0 no_education; 1-10 high_school_incomplete
-#              (basica primaria 5, basica secundaria 9); 11-12 high_school_complete
-#              (media academica and media tecnica both map to 11, which is why the band
-#              is 11:12 here and 12 alone elsewhere); 13-16 college_incomplete
-#              (normalista 13, tecnica profesional/tecnologica 14); 17 college_complete;
-#              >=18 graduate_educ. Every share therefore sums to 1. Before the two
-#              "incomplete" bands were added, 42.4% of adults fell into no category at
-#              all -- see doc/reference/data_dictionary.md.
+#' @details    Education. The public 2018 CNPV ships P_NIVEL_ANOSR, the highest level
+#              reached without its last grade, and PA_ASISTENCIA (1 = attends school).
+#              map_education_2018() codes each level at its completion under the paper's
+#              rule, and an adult still attending a level one step below it, as Sao
+#              Paulo codes current students: ninguno or preescolar 0; basica primaria 5;
+#              basica secundaria 9; media academica or tecnica 12 (attending 11);
+#              normalista 13; tecnica profesional or tecnologica 14 (attending 13);
+#              universitario 17 (attending 14); especializacion, maestria or doctorado
+#              19 (attending 17, a bachelor's). Codes 12 (no aplica) and 99 (no informa)
+#              are missing; attendance 4 or 9 counts as not attending. Adults who left a
+#              level unfinished cannot be told apart and keep its completion value.
+#              assign_education_levels() then derives the six bands and edu_level.
 #
-#   Person files are read in chunks, with only the five required source columns. Filtered
+#   Person files are read in chunks, with only the six required source columns. Filtered
 #   geography retains every matching row, including duplicate survey keys. The existing
 #   COD_ENCUESTAS join, source-row order, all ages, unit weights and missing values remain.
 #   Chunks are written to one individual Parquet; Arrow aggregates its adults by the
@@ -3484,11 +3485,18 @@ bogota_harmonize_census_2018_data <- function(
     if (!is.null(sink)) sink$close()
   }, add = TRUE)
 
-  map_education_2018 <- function(x) {
+  # Level reached to completed years; a current student has not completed it.
+  # See @details: education.
+  map_education_2018 <- function(level, attends) {
+    student <- attends %in% "1"
     dplyr::case_when(
-      x == 10 ~ 0, x == 1 ~ 0, x == 2 ~ 5, x == 3 ~ 9,
-      x == 4 ~ 11, x == 5 ~ 11, x == 6 ~ 13, x == 7 ~ 14,
-      x == 8 ~ 17, x == 9 ~ 19, TRUE ~ NA_real_)
+      level %in% c(1, 10) ~ 0, level == 2 ~ 5, level == 3 ~ 9,
+      level %in% 4:5 & student ~ 11, level %in% 4:5 ~ 12,
+      level == 6 ~ 13,
+      level == 7 & student ~ 13, level == 7 ~ 14,
+      level == 8 & student ~ 14, level == 8 ~ 17,
+      level == 9 & student ~ 17, level == 9 ~ 19,
+      TRUE ~ NA_real_)
   }
 
   process_dept_files <- function(folder) {
@@ -3510,7 +3518,8 @@ bogota_harmonize_census_2018_data <- function(
     df_mgn <- dplyr::filter(df_mgn, MUNI_CODE %in% metro_codes)
     df_mgn <- data.table::as.data.table(df_mgn)
     data.table::setindexv(df_mgn, "COD_ENCUESTAS")
-    person_cols <- c("COD_ENCUESTAS", "P_SEXO", "P_EDADR", "P_NIVEL_ANOSR", "P_TRABAJO")
+    person_cols <- c("COD_ENCUESTAS", "P_SEXO", "P_EDADR", "P_NIVEL_ANOSR",
+      "PA_ASISTENCIA", "P_TRABAJO")
     header <- vroom::vroom(f_per, n_max = 0L, col_types = vroom::cols(.default = "c"),
       show_col_types = FALSE, progress = FALSE)
     delimiter <- attr(header, "spec")$delim
@@ -3526,15 +3535,10 @@ bogota_harmonize_census_2018_data <- function(
         GEO_ID = COD_DANE_ANM, women = as.numeric(P_SEXO == "2"),
         raw_group = as.numeric(P_EDADR), edad = (raw_group - 1) * 5 + 2.5,
         adult = as.numeric(raw_group >= 6),
-        escolaridad = map_education_2018(as.numeric(P_NIVEL_ANOSR)),
-        no_education = as.numeric(escolaridad == 0),
-        high_school_incomplete = as.numeric(escolaridad >= 1 & escolaridad <= 10),
-        high_school_complete = as.numeric(escolaridad %in% 11:12),
-        college_incomplete = as.numeric(escolaridad >= 13 & escolaridad <= 16),
-        college_complete = as.numeric(escolaridad == 17),
-        graduate_educ = as.numeric(escolaridad >= 18),
+        escolaridad = map_education_2018(as.numeric(P_NIVEL_ANOSR), PA_ASISTENCIA),
         employed = as.numeric(ifelse(adult == 1,
           as.numeric(P_TRABAJO %in% c("1", "2")), NA_real_)), fe = 1)
+      joined <- assign_education_levels(joined, years_col = "escolaridad")
       canonical <- apply_canonical_names(joined, bogota_cfg$schema$census_micro,
         bogota_cfg$schema$geo_level, bogota_cfg$schema$raw, quiet = TRUE)
       if (!nrow(canonical)) canonical[, employed := logical()]

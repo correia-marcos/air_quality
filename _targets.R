@@ -4,6 +4,8 @@ source(here::here("src", "general_utilities", "base_utils.R"), local = TRUE)
 source(here::here("src", "general_utilities", "reproducibility.R"), local = TRUE)
 source(here::here("src", "general_utilities", "theme_paper.R"), local = TRUE)
 source(here::here("src", "general_utilities", "process", "geo_ids.R"), local = TRUE)
+source(here::here("src", "general_utilities", "process", "education_levels.R"),
+       local = TRUE)
 source(here::here("src", "general_utilities", "process", "station_temporal.R"),
        local = TRUE)
 source(here::here("src", "general_utilities", "process", "distances.R"), local = TRUE)

@@ -49,12 +49,7 @@ sao_paulo_cfg <- list(
       code_weighting  = "geo_id",        # IBGE Area de Ponderacao, census V0011
       weight          = "person_weight", # IBGE person expansion factor
       years_schooling = "educ_years",
-      V6525           = "income_raw",
-      # Sao Paulo abbreviates the education indicators the other three spell out.
-      hs_incomplete   = "high_school_incomplete",
-      hs_complete     = "high_school_complete",
-      col_incomplete  = "college_incomplete",
-      col_complete    = "college_complete"),
+      V6525           = "income_raw"),
     # The collapse already emits pop_total and n_records, so only the id needs renaming.
     census_geo   = c(code_weighting = "geo_id"),
     # IBGE's own variables, kept so each derived column can be checked against its source.
@@ -1564,6 +1559,8 @@ sp_process_stations_data_to_parquet <- function(
 #              branches apply to adults (25+), the population of the education groups;
 #              under-25s in school or never schooled stay missing as before, so infants
 #              do not enter the all-ages schooling descriptives as "no education".
+#              assign_education_levels() derives the six bands and edu_level from
+#              years_schooling after the collect.
 #
 #' @Written_on : 19/02/2026
 #' @Written_by : Marcos Paulo
@@ -1701,18 +1698,7 @@ sp_process_census_2010 <- function(
         V0633 == "14" & V0634 == "2" ~ 19,
         V0633 == "14" & V0634 == "1" ~ 23,
         TRUE ~ NA_real_
-      ),
-      
-      no_education = dplyr::if_else(years_schooling == 0, 1, 0),
-      hs_incomplete = dplyr::if_else(
-        years_schooling >= 1 & years_schooling <= 11, 1, 0
-      ),
-      hs_complete = dplyr::if_else(years_schooling == 12, 1, 0),
-      col_incomplete = dplyr::if_else(
-        years_schooling >= 13 & years_schooling <= 16, 1, 0
-      ),
-      col_complete  = dplyr::if_else(years_schooling == 17, 1, 0),
-      graduate_educ = dplyr::if_else(years_schooling >= 18, 1, 0)
+      )
     )
   
   # Collect individual records
@@ -1723,6 +1709,9 @@ sp_process_census_2010 <- function(
   indiv_df <- processed_db |>
     dplyr::collect() |>
     dplyr::rename(code_weighting = V0011)
+
+  # Derive the six education bands and edu_level from the completed years.
+  indiv_df <- assign_education_levels(indiv_df, years_col = "years_schooling")
   
   # Winsorize income on the individual file before saving and collapsing.
   indiv_df <- indiv_df |>
@@ -1751,10 +1740,10 @@ sp_process_census_2010 <- function(
         sum(weight * (!is.na(income)), na.rm = TRUE),
 
       count_no_ed   = sum(no_education * weight, na.rm = TRUE),
-      count_hs_inc  = sum(hs_incomplete * weight, na.rm = TRUE),
-      count_hs_com  = sum(hs_complete * weight, na.rm = TRUE),
-      count_col_inc = sum(col_incomplete * weight, na.rm = TRUE),
-      count_col_com = sum(col_complete * weight, na.rm = TRUE),
+      count_hs_inc  = sum(high_school_incomplete * weight, na.rm = TRUE),
+      count_hs_com  = sum(high_school_complete * weight, na.rm = TRUE),
+      count_col_inc = sum(college_incomplete * weight, na.rm = TRUE),
+      count_col_com = sum(college_complete * weight, na.rm = TRUE),
       count_grad    = sum(graduate_educ * weight, na.rm = TRUE),
 
       count_employed = sum(employed * weight, na.rm = TRUE),

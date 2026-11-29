@@ -22,6 +22,7 @@
 # idw_exposure.R calls (safe_chr, normalize_station, reconcile_geo_ids).
 source(here::here("src", "general_utilities", "base_utils.R"))
 source(here::here("src", "general_utilities", "process", "geo_ids.R"))
+source(here::here("src", "general_utilities", "process", "education_levels.R"))
 source(here::here("src", "general_utilities", "process", "idw_exposure.R"))
 source(here::here("src", "general_utilities", "process", "exposure_regressions.R"))
 

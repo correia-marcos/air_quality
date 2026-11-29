@@ -25,14 +25,24 @@ One row per person. Path: `data/interim/census/<city_id>/census_*_individual*.pa
 | `geo_id` | character | Code of the geographic unit of analysis. Character always, so leading zeros survive a CSV round trip. |
 | `geo_level` | character | What kind of unit `geo_id` is: `manzana_censal`, `municipio`, `zona_censal`, `comuna`, `area_ponderacao`. |
 | `person_weight` | double | Census expansion factor for this person. `1` where the census ships no factor (Bogotá 2018, Santiago 2017, Santiago 2024) — those are full enumerations, not samples. |
-| `educ_years` | double | Completed years of schooling, harmonised to a common scale across cities. |
+| `educ_years` | double | Completed years of schooling, harmonised by completed level: 12 secondary, 17 bachelor's, 19 master's or specialization, 23 doctorate (§7). |
 | `income` | double | Monthly income, winsorised. `NA` where the census does not collect it (Bogotá, Santiago). |
 | `income_raw` | double | Income as the census shipped it, before winsorising. |
 | `adult` | double | 1 if the person is in the adult population used by every aggregation. |
 | `women`, `employed`, `indigena`, `hh_head`, `hh_head_women` | double | Indicator variables, 0/1. |
-| `no_education`, `high_school_incomplete`, `high_school_complete`, `college_incomplete`, `college_complete`, `graduate_educ` | double | Education-category indicators derived from `educ_years`. |
+| `no_education`, `high_school_incomplete`, `high_school_complete`, `college_incomplete`, `college_complete`, `graduate_educ` | double | 0/1 indicators of the six education levels, derived from `educ_years` by `assign_education_levels()`; `NA` where `educ_years` is missing. |
+| `edu_level` | integer | The education level, 1 None (0 years), 2 Below secondary (under 12), 3 Secondary (12), 4 Some tertiary (13–16), 5 Bachelor's (17), 6 Graduate (18 or more); `NA` where `educ_years` is missing. The paper's five groups and the other groupings map it (`education_group5_of_level` in `config/analysis_settings.R`). |
 | `comuna_id` | character | **Santiago 2017 only.** The commune — a *coarser* unit than `geo_id` (which is the zona censal). Named distinctly so it cannot be mistaken for the analysis unit. |
 | `raw_*` | varies | Provider-native columns kept for auditability. Each is an input to a derived column above, so the derivation is checkable. |
+
+The IDW stage's `*_indiv_groups.parquet` files carry every column above for the adults
+(25+), in census order, and add no group. The exposure recipes map `edu_level` to the
+paper's groupings and rank income with `assign_socio_group()`: `income_quintile` in Mexico
+City, `income_decile` in São Paulo. The legacy validation and the specification exercise
+cut the schooling quintile `edu_quintile` the same way: weighted quintiles of `educ_years`,
+tied values split by geographic code, then census order. Until 29 November 2026 the IDW
+stage wrote that quintile itself, a second copy of the adults with the income groups, and
+a unit-level file (`*_geo_idw_exposure.parquet`) that no analysis read.
 
 ## 2. Census geo
 
@@ -75,10 +85,10 @@ dictionary stands alone.
 |---|---|---|---|
 | `GEO_ID` | `geo_id` | both | DANE MGN área/manzana censal code, 22 chars |
 | `fe` | `person_weight` | micro | injected as `1`; the 2018 CNPV is a full enumeration |
-| `escolaridad` | `educ_years` | micro | already years, not a raw code |
+| `escolaridad` | `educ_years` | micro | completed years from `P_NIVEL_ANOSR` and `PA_ASISTENCIA` (§7) |
 | `weight` | `pop_total` | geo | |
 | `n` | *dropped* | geo | was identical to `weight` |
-| `COD_DANE_ANM`, `MUNI_CODE`, `COD_ENCUESTAS`, `P_SEXO`, `P_EDADR`, `P_NIVEL_ANOSR`, `P_TRABAJO`, `raw_group` | `raw_*` | micro | DANE source variables |
+| `COD_DANE_ANM`, `MUNI_CODE`, `COD_ENCUESTAS`, `P_SEXO`, `P_EDADR`, `P_NIVEL_ANOSR`, `PA_ASISTENCIA`, `P_TRABAJO`, `raw_group` | `raw_*` | micro | DANE source variables |
 
 ### CDMX 2020 — `geo_level = "municipio"`
 
@@ -86,7 +96,8 @@ dictionary stands alone.
 |---|---|---|---|
 | `CVE_MUN` | `geo_id` | both | INEGI key, 2-digit state + 3-digit municipality; **stored as double today**, becomes zero-padded character |
 | `FACTOR` | `person_weight` | micro | INEGI expansion factor; a real sample weight |
-| `escolaridad` | `educ_years` | micro | |
+| `escolaridad` | `educ_years` | micro | completed years from `NIVACAD`, `ESCOLARI` and `ESCOACUM` (§7) |
+| `NIVACAD`, `ESCOLARI`, `ESCOACUM` | `raw_*` | micro | INEGI level, last grade approved and accumulated years |
 | `ingtrmen` | `income_raw` | micro & geo | |
 | `weight` | `pop_total` | geo | |
 | `n` | *dropped* | geo | identical to `weight` |
@@ -100,7 +111,7 @@ dictionary stands alone.
 | `fe` | `person_weight` | micro | injected as `1` |
 | `educ_years` | `educ_years` | micro | unchanged |
 | `escolaridad` | `raw_escolaridad` | micro | the raw census code — **differs from `educ_years` for 24,967 records**, so both are kept |
-| `p07`, `p08`, `p09`, `p14`, `p15`, `p16`, `p17`, `hogar_ref_id` | `raw_*` | micro | |
+| `p07`, `p08`, `p09`, `p14`, `p15`, `p15a`, `p16`, `p17`, `hogar_ref_id` | `raw_*` | micro | `p14` course, `p15` level, `p15a` level completed |
 | `weight` | `pop_total` | geo | |
 | `n` | `n_records` | geo | the one city where `n` was a genuine `dplyr::n()` count |
 
@@ -111,8 +122,8 @@ dictionary stands alone.
 | `comuna` | `geo_id` | micro | the analysis unit at this vintage |
 | `CUT` | `geo_id` | geo | Código Único Territorial — the same unit as `comuna`, renamed at `santiago.R:2528`. **Unifying these removes the only case that forced `run_idw_city()` to take two id parameters.** |
 | `fe` | `person_weight` | micro | injected as `1` |
-| `educ_years` | `educ_years` | micro | |
-| `escolaridad` | *dropped* | micro | verified identical to `educ_years` |
+| `educ_years` | `educ_years` | micro | completed years from `escolaridad` and `cine11` (§7) |
+| `escolaridad`, `cine11` | `raw_*` | micro | INE years of schooling and ISCED 2011 attainment |
 | `parentesco`, `sexo`, `sit_fuerza_trabajo`, `p28_autoid_pueblo`, `edad_num` | `raw_*` | micro | |
 | `weight` | `pop_total` | geo | |
 | `n` | *dropped* | geo | identical to `weight` |
@@ -174,7 +185,7 @@ source, and the canonical schema keeps one name per group:
 | `santiago_2017` collapsed | `n == weight`; `education_mean == avg_escolaridad` | 2 |
 | `santiago_2024` collapsed | `weight == n`; `education_mean == educ_years == avg_escolaridad`; `share_grad_pop == share_grad_educ_pop` | 4 |
 | `sao_paulo_2010` collapsed | `weight == n == total_adult_pop`; `education_mean == years_schooling == avg_escolaridad`; `income_mean == income`; `share_employed_pop == share_employed`; `share_women_pop == share_female`; `share_black_pop == share_black` | 8 |
-| `santiago_2024` micro | `escolaridad == educ_years` | 1 |
+| `santiago_2024` micro | `escolaridad == educ_years` (until 26 November 2026; now `raw_escolaridad`, which differs from the completed-level `educ_years`) | 1 |
 
 A twin column carries no checkable information — there is nothing to verify, only an invariant
 nobody enforces. That is different from a `raw_*` column, which differs from its derived
@@ -212,86 +223,75 @@ How this denominator came to be settled, what it changed in each city, and how t
 handles the same question are in
 [`audits/census_processing/education_mean_weight_shadowing.md`](../audits/census_processing/education_mean_weight_shadowing.md).
 
-### The education-category indicators do not partition the population
+### Education levels by completed schooling
 
-The `count_*` / `share_*` education columns are, as of this writing, **written by the four city
-modules and read by nothing else in the repo.**
+Since 26 November 2026 every census codes its education variables into completed years under
+the paper's rule: "12 years of education to high school completion, 17 years to a Bachelor's
+degree, 19 years to a Master's degree, and 23 years to a PhD degree." One function,
+`assign_education_levels()` (`src/general_utilities/process/education_levels.R`), then cuts the
+years into the six levels with the same cut points for every city: 0; under 12; 12; 13–16; 17;
+18 or more. The census files carry `edu_level` and the six bands, so every later stage reads
+them. Codes were checked against the codebooks: DANE CNPV 2018 (catalog 643), INEGI Censo 2020
+cuestionario ampliado (catalog 632), INE 2017 (the `variables_codificacion` table of the census
+database) and IBGE 2010 (Anexo 17.6). The full crosswalks are in
+`doc/paper/appendix_education_tables.tex`.
 
-The harmonised `educ_years` scale is anchored at 12 = secondary complete, 17 = bachelor's complete,
-19 = master's complete, 23 = doctorate (`doc/paper/old_appendix.tex:83-86`, stated identically for
-all four cities). The indicator bands were written against a source that records the *last year
-approved within a level*; they misfire on sources that record only *level + completed?*.
+| City | Source | Rule |
+|---|---|---|
+| Bogotá 2018 | `P_NIVEL_ANOSR` (level reached, no grade), `PA_ASISTENCIA` | ninguno or preescolar 0; básica primaria 5; básica secundaria 9; media 12; normalista 13; técnica or tecnológica 14; universitario 17; posgrado 19. An adult still attending (`PA_ASISTENCIA` 1) is one step below: media 11, técnica 13, universitario 14, posgrado 17 |
+| Mexico City 2020 | `NIVACAD`, `ESCOLARI`, `ESCOACUM` | `ESCOACUM` up to secundaria; preparatoria and technical or normal studies after secundaria capped at 12; technical studies after preparatoria 12 + grade; licenciatura and normal de licenciatura 12 + grade for 1–3 grades, 17 from 4; especialidad 19; maestría 17 after one grade, 19 from two; doctorado 19 for 1–3 grades, 23 from 4 |
+| Santiago 2017 | `escolaridad`, `p15`, `p15a` | INE years up to técnico superior; profesional 17 when completed, else INE years up to 16; magíster 19 or 17; doctorado 23 or 19; a missing `p15a` counts as not completed |
+| Santiago 2024 | `escolaridad`, `cine11` | completed bachelor's, master's and doctorate (`cine11` 9, 10, 11) 17, 19, 23; other INE years capped at 16 |
+| São Paulo 2010 | `V0628`, `V0629`, `V0631`–`V0634` | unchanged (see the São Paulo paragraph below) |
 
-**Bogotá 2018 — fixed.** `map_education_2018()` (`bogota.R:3439-3453`) emits
-{0, 5, 9, 11, 13, 14, 17, 19} from the recoded DANE variable `P_NIVEL_ANOSR`, but only four
-indicators were built: `no_education` (= 0), `high_school_complete` (11:12), `college_complete`
-(17), `graduate_educ` (≥ 18). Nothing covered 5, 9, 13 or 14, leaving **2,366,636 of 5,575,652
-adults (42.4%) in no category** and the four `share_*` columns summing to 0.576:
+Attendance sets the level only in Bogotá, whose file records neither a grade nor
+completion; São Paulo reads it to find the course of current students, whom `V0633` skips.
+Mexico City counts approved grades and Santiago records completion (`p15a` in 2017,
+`cine11` in 2024), so their attendance questions (`ASISTEN`, `p13`, `p33_edu_asiste`) add
+nothing, and none says which level a person attends.
 
-| `escolaridad` | DANE level | Adults | Share | Was | Now |
-|---|---|---|---|---|---|
-| 0 | Ninguno / Preescolar | 129,187 | 2.3% | `no_education` | `no_education` |
-| 5 | Básica primaria | 1,052,612 | 18.9% | *none* | `high_school_incomplete` |
-| 9 | Básica secundaria | 574,567 | 10.3% | *none* | `high_school_incomplete` |
-| 11 | Media académica / técnica | 1,576,962 | 28.3% | `high_school_complete` | `high_school_complete` |
-| 13 | Normalista | 26,064 | 0.5% | *none* | `college_incomplete` |
-| 14 | Técnica profesional / Tecnológica | 713,393 | 12.8% | *none* | `college_incomplete` |
-| 17 | Universitario | 1,050,158 | 18.8% | `college_complete` | `college_complete` |
-| 19 | Especialización / maestría / doctorado | 452,709 | 8.1% | `graduate_educ` | `graduate_educ` |
+What changed, as shares of adults 25+ who report schooling, weighted, whole metro area,
+simulated from the sources on 26 November 2026 (the rebuilt census files replace them):
 
-`high_school_incomplete` (1–10) and `college_incomplete` (13–16) were added, together with the
-matching `count_hs_inc` / `count_col_inc` and `share_hs_inc_pop` / `share_col_inc_pop`. Verified on
-the current micro file: every one of the 5,575,652 adults now falls in exactly one band and the six
-shares sum to 1. Note the `high_school_complete` band is `11:12` for Bogotá, not `12` alone —
-*media académica* and *media técnica* both map to 11 in the 2018 recode. The 2005 Bogotá function
-(`bogota.R:3184-3193`) already carried all six.
+| Level | CDMX before | CDMX after | Santiago 2017 before | Santiago 2017 after |
+|---|---|---|---|---|
+| None | 3.2% | 3.2% | 1.8% | 1.8% |
+| Below secondary | 47.8% | 47.8% | 30.9% | 30.9% |
+| Secondary | 20.8% | 21.0% | 30.4% | 30.3% |
+| Some tertiary | 18.5% | 7.3% | 18.3% | 14.5% |
+| Bachelor's | 6.8% | 17.3% | 15.1% | 19.2% |
+| Graduate | 3.0% | 3.4% | 3.5% | 3.3% |
 
-**São Paulo `college_incomplete` is populated.** The recode of
-`doc/paper/old_appendix.tex:372-398` mapped *Superior de graduação incompleto*
-(`V0633 == "11" & V0634 == "2"`) to **12**, crediting completed secondary, so the `[13, 16]`
-band was unreachable and the "Some tertiary" education level was empty. The paper's groups are
-now the six education levels (`education_level_bands` in `config/analysis_settings.R`), so
-unfinished graduação, left or still attended, is coded **14**: tertiary without a degree, the
-value Bogotá gives *técnica*. A graduação student who already holds a degree (`V0632 == "1"`, which
-IBGE's own level `V6400` counts as *superior completo*) is coded 17. *Doutorado incompleto* still
-maps to 19. With these rules the six São Paulo levels hold 10.2, 44.4, 23.0, 5.3, 14.2 and 3.0%
-of adults (weighted), and every level agrees with `V6400` except the 0.67% that IBGE leaves
-undetermined (médio students without a grade, coded below secondary).
+In Mexico City four approved grades of licenciatura were 16 (Some tertiary) and only five or more
+reached 17; especialidad was 17; one grade of maestría was 18; and a later rule overwrote the cap
+at 12 for technical and normal studies after secundaria (4–5 grades were 13, against
+`tab1_mexico`). In Santiago INE's `escolaridad` caps profesional at 17 years, so a completed
+four-year degree was 16 and an unfinished degree of five years was 17; no first degree reached
+18–19 in 2017. In Bogotá the levels do not move except for current students (149,000 adults in
+Bogotá D.C. at universitario still attend); media moves from 11 to 12 within the Secondary level.
+Unfinished postgraduate studies now follow São Paulo in every city: an unfinished master's or
+specialization is a bachelor's (17), an unfinished doctorate a master's (19).
 
-The code additions beyond the appendix are the attendance branches of `sp_process_census_2010()`
-and two blank-handling branches, `V0633 == "05" & is.na(V0634) ~ 2` and
-`V0633 == "06" & is.na(V0634) ~ 4.5`; 4.5 is the only non-integer the scale produces.
+Until August 2026 the Bogotá bands left 42.4% of adults in no category (5, 9, 13 and 14 years had
+none); until November 2026 Bogotá's secondary band was 11–12 and every module wrote its own cut
+points. Bogotá adults who left a level unfinished still count as completing it: the public file
+has no grade.
+
+**São Paulo.** IBGE asks the highest course (`V0633`) only of former students, so adults who never
+attended school (4.8% of adults, weighted) and adults still in school (11.0%) had no value until
+November 2026. `sp_process_census_2010()` reads attendance (`V0628`) and the current course
+(`V0629`, with `V0631` and `V0632`) for adults 25+; see its `@details` and
+`doc/paper/appendix_sao_paulo_education.tex`. Unfinished graduação, left or still attended, is
+**14**: tertiary without a degree. A graduação student who already holds a degree
+(`V0632 == "1"`, which IBGE's own level `V6400` counts as *superior completo*) is 17. With these
+rules the six São Paulo levels held 10.2, 44.4, 23.0, 5.3, 14.2 and 3.0% of adults (weighted) on
+19 November 2026, and every level agrees with `V6400` except the 0.67% that IBGE leaves
+undetermined (médio students without a grade, coded below secondary). Tecnólogo degrees are
+completed graduação (17); the census cannot separate them.
 
 Some tertiary still means different attainment in each city: técnica, tecnológica and normalista
-in Bogotá; 13–16 years in CDMX and Santiago; unfinished graduação in São Paulo, where tecnólogo
-degrees are completed graduação.
-
-**CDMX and Santiago record years, not completion.** Their six levels are ranges of
-`educ_years`, with the cut points every module uses. The recodes are in
-`mexico_harmonize_census_data()` (`cdmx.R`: accumulated years `ESCOACUM`, overridden by the
-level `NIVACAD` and grade `ESCOLARI` for technical, normal and postgraduate courses) and
-`santiago_process_census_2017()` (`santiago.R`: `escolaridad`, overridden by `p14`/`p15` for
-master's and doctorate). Shares of adults 25+ who report schooling, weighted, whole metro area,
-from the interim micro files of 25 November 2026:
-
-| Level | `educ_years` | CDMX 2020 | Santiago 2017 |
-|---|---|---|---|
-| None | 0 | 3.2% | 1.8% |
-| Below secondary | 1–11 | 47.8% | 30.9% |
-| Secondary | 12 | 20.8% | 30.4% |
-| Some tertiary | 13–16 | 18.5% | 18.3% |
-| Bachelor's | 17 | 6.8% | 15.1% |
-| Graduate | ≥ 18 | 3.0% | 3.5% |
-
-Adults without a schooling value: 50,173 in CDMX (0.4%) and 106,962 in Santiago (2.7%).
-
-**Open: four approved years of profesional.** In the CDMX recode, 16 years is four approved
-grades of profesional (table `tab1_mexico` of the data appendix); only five to eight grades
-reach 17. Adults who completed a four-year licenciatura therefore fall in Some tertiary:
-11.0% of reporting adults are at 16 years and 6.8% at 17. Santiago has 5.5% at 16 and 15.1%
-at 17. Bogotá and São Paulo code a completed degree as 17 whatever its length. This shapes
-the Bachelor's level and any reference group built on it; the coding is a scientific
-decision not yet taken.
+in Bogotá; technical studies after preparatoria and unfinished licenciatura in CDMX; técnico
+superior and unfinished profesional in Santiago; unfinished graduação in São Paulo.
 - **The 2005 Bogotá vintages** (`bogota_basic_2005`, `bogota_extended_2005`) are validation-track
   inputs whose structure deliberately mirrors the legacy pipeline. They are **not** converted to
   this schema.

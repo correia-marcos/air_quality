@@ -68,8 +68,8 @@ cdmx_cfg <- list(
       CVE_MUN  = "geo_id",
       weight   = "pop_total",
       ingtrmen = "income_raw"),
-    # INEGI's ENT/MUN source columns are consumed when CVE_MUN is built, so none survive.
-    raw          = character(0),
+    # INEGI's ENT/MUN are consumed when CVE_MUN is built; the schooling sources stay.
+    raw          = c("NIVACAD", "ESCOLARI", "ESCOACUM"),
     stations     = c(station = "station_id"))
   )
 
@@ -5160,7 +5160,25 @@ mexico_filter_census <- function(
 #   before harmonizing them. Filtering does not materialize unused census columns.
 #   Retain all ages in the individual file. Income cutoffs pool all retained files and ages:
 #   the first percentile uses positive income, and the 99th uses all nonmissing income.
-#   Retain the R type-7 quantiles, schooling replacements, weights and adult collapse.
+#   Retain the R type-7 quantiles, weights and adult collapse.
+#
+#   Education. NIVACAD is the highest level with an approved grade, ESCOLARI the last
+#   grade approved in it and ESCOACUM INEGI's accumulated years, which count a
+#   licenciatura as four years. harmonize_education_mx() codes completed years under
+#   the paper's rule: ESCOACUM up to secundaria (0-9); preparatoria, bachillerato
+#   tecnologico, technical studies after secundaria and normal after primaria or
+#   secundaria 10-12, capped at 12 (tab1_mexico of the data appendix); technical
+#   studies after preparatoria 12 + grade (13-16); licenciatura and normal de
+#   licenciatura 12 + grade for one to three grades and 17 from four grades, the
+#   bachelor's; especialidad 19; maestria 17 after one grade (a bachelor's) and 19 from
+#   two; doctorado 19 for one to three grades and 23 from four. Grade or level 99 (no
+#   especificado) is missing. assign_education_levels() then derives the six bands and
+#   edu_level. Attendance (ASISTEN) is not read: only approved grades count, so a year in
+#   progress never does, and ASISTEN does not say which level is attended (a graduate
+#   starting a maestria looks like a fifth-year licenciatura student). Until November
+#   2026 four grades of licenciatura were 16 (Some tertiary), especialidad 17, one grade
+#   of maestria 18 and partial doctorates 20-22, and a later rule overwrote the cap at
+#   12 for technical and normal studies after secundaria.
 #
 #' @Written_on : 05/02/2026
 #' @Written_by : Marcos Paulo
@@ -5203,68 +5221,28 @@ mexico_harmonize_census_data <- function(
     ifelse(!is.na(x) & x > 0, pmin(pmax(x, lo), hi), x)
   }
   
-  # Harmonize Mexican schooling levels into years of education
+  # Code level and grade into completed years; see @details: education.
   harmonize_education_mx <- function(df) {
-    
-    # Convert inputs to numeric
-    df <- df %>%
-      dplyr::mutate(
-        ac = as.numeric(ESCOACUM),
-        na = as.numeric(NIVACAD),
-        es = as.numeric(ESCOLARI)
-      )
-    
-    # Sequential replacement vector
-    val <- rep(NA_real_, nrow(df))
-    
-    # Base and technical schooling rules
-    val <- ifelse(df$ac >= 0 & df$ac <= 12, df$ac, val)
-    
-    mask_tech_12 <- df$ac == 13 & df$na %in% c(7, 8, 9)
-    val[mask_tech_12] <- 12
-    
-    val[df$na == 8 & df$es == 1] <- 13
-    val[df$na == 8 & df$es == 2] <- 14
-    val[df$na == 8 & df$es == 3] <- 15
-    val[df$na == 8 & df$es == 4] <- 16
-    
-    val <- ifelse(df$ac >= 13 & df$ac <= 17, df$ac, val)
-    val <- ifelse(df$ac >= 18 & df$ac <= 19, df$ac, val)
-    
-    val[df$na == 12] <- 17
-    
-    val[df$na == 13 & df$es == 1] <- 18
-    val[df$na == 13 & df$es %in% 2:6] <- 19
-    
-    val[df$na == 11 & df$es %in% 6:8] <- 17
-    val[df$na == 10 & df$es == 6] <- 17
-    
-    val[df$na == 14 & df$es == 1] <- 20
-    val[df$na == 14 & df$es == 2] <- 21
-    val[df$na == 14 & df$es == 3] <- 22
-    val[df$na == 14 & df$es >= 4] <- 23
-    
-    # Missing-value cleanup
-    val[df$es == 99] <- NA_real_
-    val[df$ac == 99] <- NA_real_
-    val[df$ac == 0]  <- 0
-    
-    # Add schooling and education indicators
-    df %>%
-      dplyr::mutate(
-        escolaridad = val,
-        no_education = as.numeric(escolaridad == 0),
-        high_school_incomplete = as.numeric(
-          escolaridad >= 1 & escolaridad <= 11
-        ),
-        high_school_complete = as.numeric(escolaridad == 12),
-        college_incomplete = as.numeric(
-          escolaridad >= 13 & escolaridad <= 16
-        ),
-        college_complete = as.numeric(escolaridad == 17),
-        graduate_educ = as.numeric(escolaridad >= 18)
-      ) %>%
-      dplyr::select(-ac, -na, -es)
+    level       <- as.numeric(df$NIVACAD)
+    grade       <- as.numeric(df$ESCOLARI)
+    accumulated <- as.numeric(df$ESCOACUM)
+
+    df$escolaridad <- dplyr::case_when(
+      accumulated == 0                             ~ 0,
+      level == 99 | grade == 99 | accumulated == 99 ~ NA_real_,
+      level %in% c(2, 3, 6)                        ~ accumulated,
+      level %in% c(4, 5, 7, 9)                     ~ pmin(accumulated, 12),
+      level == 8                                   ~ 12 + pmin(grade, 4),
+      level %in% c(10, 11) & grade >= 4            ~ 17,
+      level %in% c(10, 11)                         ~ 12 + grade,
+      level == 12                                  ~ 19,
+      level == 13 & grade >= 2                     ~ 19,
+      level == 13                                  ~ 17,
+      level == 14 & grade >= 4                     ~ 23,
+      level == 14                                  ~ 19,
+      TRUE                                         ~ NA_real_)
+
+    assign_education_levels(df, years_col = "escolaridad")
   }
   
   # Process one census file
@@ -5331,6 +5309,9 @@ mexico_harmonize_census_data <- function(
       dplyr::select(
         CVE_MUN,
         FACTOR = factor,
+        NIVACAD,
+        ESCOLARI,
+        ESCOACUM,
         escolaridad,
         no_education,
         high_school_incomplete,
@@ -5338,6 +5319,7 @@ mexico_harmonize_census_data <- function(
         college_incomplete,
         college_complete,
         graduate_educ,
+        edu_level,
         employed,
         ingtrmen,
         edad = edad_num,
