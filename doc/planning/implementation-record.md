@@ -8,7 +8,53 @@ retains that implementation's checks and limits.
 The dated records below retain earlier implementation and validation evidence; they are
 not the current execution specification.
 
-<<<<<<< Updated upstream
+## The IDW stage writes exposure and adults only — 29 November 2026
+
+The IDW stage no longer assigns groups (evidence E16). `run_idw_city()` writes two files per
+city and buffer, the exposure of each unit and the census adults in census order, and lost
+`geo_census`, `socio_var`, `n_groups`, `group_name`, `out_suffix` and `reuse_exposure`. The
+paper's groups are mapped from `edu_level` and income is ranked where each result is
+estimated, so a reader sees every grouping in the recipe that uses it.
+
+| Change | Where |
+|---|---|
+| No education quintile, no income calls, no unit-level file `*_geo_idw_exposure.parquet` | `run_idw_city()`; `estimate_idw.R`, `estimate_idw_5km.R`, `estimate_exposure_imputed.R`, `estimate_santiago_2024_exposure.R`; IDW targets in `config/targets/{exposure,robustness,imputation}.R` |
+| Groups only on request in `aggregate_idw_exposure()` (`group_name = NULL` by default); the reuse branch for a second grouping removed | `src/general_utilities/process/idw_exposure.R` |
+| Income ranked in the exposure recipes with `assign_socio_group()` before any reordering | `estimate_exposure.R`, `estimate_exposure_5km.R`; targets `*_income_estimates*`, which read the renamed file targets `<city>_adults` |
+| Schooling quintile `edu_quintile` (the name before 26 November) cut by its readers | `resolution_population_cells()`, `figure_resolution_review.R`, legacy Step 4 of `progression.R`; `compare_results.R` back to its committed state |
+| `suffix` argument dropped from `idw_artifact_path()` and `read_idw_artifact()`; 24 registry rows for the dropped files removed | `exposure_regressions.R`; `config/verification_comparisons.csv` |
+| Groups cut from the written adults equal the cut the IDW stage made, including a tie at a cut | `test-idw-exposure-golden.R`; the tables on a toy city in `doc/reference/idw_golden_test.md` §7 |
+
+This file also carried the markers of an unresolved stash merge (committed before
+26 November); both sides were separate entries and both are kept.
+
+## Completed-level education, five groups and raincloud figures — 26 November 2026
+
+After the coauthors' review of the six-level update, education is harmonized by completed
+level and the paper's groups are five (evidence E16). One function,
+`assign_education_levels()` in `src/general_utilities/process/education_levels.R`, cuts the
+completed years into the six levels with the same cut points for every city; each census
+function calls it, so `edu_level` and its bands sit in every census file and travel with the
+adults into the IDW files and the frozen specification inputs. The function that read the
+level from the bands, `assign_education_level()`, and its calls in about twenty recipes and
+targets are gone; the recipes map `edu_level` in one line per city.
+
+| Change | Where |
+|---|---|
+| City recodes by completed level, checked against the DANE, INEGI, INE and IBGE codebooks | `map_education_2018()` (Bogotá, with `PA_ASISTENCIA`), `harmonize_education_mx()`, `santiago_process_census_2017()` (`p15a`), `santiago_process_census_2024()` (`cine11`), `sp_process_census_2010()`; tests `test-{bogota,cdmx,santiago,sao-paulo}-census-education.R` |
+| Five groups in every exposure regression (Bachelor's or more the reference) and a below-bachelor's test with group shares in the tables | `education_group5_of_level`, `education_bachelor_of_level`; `exposure_ci_estimates_bachelor_*`; `latex_exposure_means_by_group(share_rows =)` |
+| Availability and cleaning-removal tables by the five groups | `education_group_shares(group_of_level =)`; `missing_by_education_group_2023`, `cleaning_removals_by_education_group_2023` |
+| Six levels at 3 km as a robustness check, not exported | `scripts/{process_data,tables_images}/robustness/education_level6/`, targets `estimate_exposure_level6`, `figure_exposure_level6` |
+| Specification baseline `edu_bachelor`, five-group variant, graduate variants dropped; design letters paired with their names | `resolution_specifications`, `education_group_maps`, `resolution_group_cells()`; captions and titles of the specification figures, `doc/RESOLUTION_SENSITIVITY.md` |
+| Raincloud exposure figures of the five groups, no unit points; 20 km files renamed `distribution_20km_*` | `plot_exposure_raincloud()`, `compute_exposure_group_weights()`, `weighted_quantile()`, `exposure_group_colours`; target `figure_exposure_distributions`; `config/paper_artifacts.csv` |
+| Santiago 2024 stations from the 2024 communes (the same 14 stations) | `process_santiago_2024_data.R`, `gran_santiago_stations_buffer_2024.gpkg` |
+| Stale `group_col = "edu_quintile"` defaults removed | four signatures in `exposure_regressions.R` |
+
+The unused `education_bands` argument of the specification city runs was removed, which also
+fixes `tools/explore/run_resolution_sensitivity.R`: it passed one three-group vector where a
+named list of maps was expected. No production output was rebuilt; the shares in
+`doc/reference/data_dictionary.md` §7 are simulated from the sources.
+
 ## Reviewed baseline, 32 GB runs and export from a run — 19–24 November 2026
 
 Both runs below are revision `0c8c1e2`, with Docker Desktop at 32 GB (31.3 GB reported),
@@ -25,7 +71,6 @@ Desktop is set to 32 GB; 16 GB failed on 17 November and 24 GB is untested.
 `export_paper.R` gained `--source`, which exports the paper's artifacts from a verified run
 folder instead of the local `results/` (`export_paper_artifacts(code_root =)` checks the
 producer scripts in the repository).
-=======
 ## Education levels as the paper's groups, with robustness and station sets — 19 November 2026
 
 On the coauthor's recommendation, every education result moved from education quintiles to
@@ -62,7 +107,6 @@ Added on 19 November (evidence E15):
 | Targets | 150 contract assertions passed; both graphs validate (371 and 21 targets) |
 | Tables A/B on current inputs (in memory, nothing written) | The six shares sum to 1 in every band; São Paulo's Some tertiary is 0 until its census is rebuilt with the recode |
 | Not run | `tar_make()` of the manuscript graph; the specification steps (São Paulo inputs must be re-frozen); the verification run and baselines |
->>>>>>> Stashed changes
 
 ## Every product registered, and the data each figure draws — 18 November 2026
 
