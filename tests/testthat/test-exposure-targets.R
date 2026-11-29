@@ -21,18 +21,20 @@ test_that("exposure checkpoints regenerate files without recomputing tables", {
     paste0("targets::tar_target(input, ", quote_text(input), ", format = 'file')"),
     paste0("targets::tar_target(exposure_group_tables, list('3' = list(ci = ",
            "readRDS(input))))"),
-    paste0("targets::tar_target(exposure_graduate_tables, list('3' = list(",
-           "ci_estimates_graduate = readRDS(input))))"),
+    paste0("targets::tar_target(exposure_bachelor_tables, list('3' = list(",
+           "ci_estimates_bachelor = readRDS(input))))"),
     "targets::tar_target(exposure_5km_group_tables, list(ci = readRDS(input)))",
     "targets::tar_target(exposure_individual_table, readRDS(input))",
-    "targets::tar_target(exposure_group3_tables, list(ci = readRDS(input)))")
-  # The main writers, then the robustness writers of the 5 km, individual and
-  # three-group tables.
+    "targets::tar_target(exposure_group3_tables, list(ci = readRDS(input)))",
+    "targets::tar_target(exposure_level6_tables, list(ci = readRDS(input)))")
+  # The main writers, then the robustness writers of the 5 km, individual,
+  # three-group and six-level tables.
   writers <- c("exposure_group_files", "estimate_exposure", "estimate_exposure_5km",
-               "estimate_exposure_individual", "estimate_exposure_group3")
-  computations <- c("exposure_group_tables", "exposure_graduate_tables",
+               "estimate_exposure_individual", "estimate_exposure_group3",
+               "estimate_exposure_level6")
+  computations <- c("exposure_group_tables", "exposure_bachelor_tables",
                     "exposure_5km_group_tables", "exposure_individual_table",
-                    "exposure_group3_tables")
+                    "exposure_group3_tables", "exposure_level6_tables")
   redirect <- function(command) {
     if (!is.call(command)) return(command)
     if (identical(command[[1]], quote(here::here))) return(output)
@@ -67,7 +69,7 @@ test_that("exposure checkpoints regenerate files without recomputing tables", {
   expect_length(files, 4L)
   expect_true(all(file.exists(files)))
   for (name in c("estimate_exposure_5km", "estimate_exposure_individual",
-                 "estimate_exposure_group3")) {
+                 "estimate_exposure_group3", "estimate_exposure_level6")) {
     robustness_files <- targets::tar_read_raw(name, store = store)
     expect_length(robustness_files, 2L)
     expect_true(all(file.exists(robustness_files)))
@@ -92,13 +94,13 @@ test_that("exposure checkpoints regenerate files without recomputing tables", {
   values <- arrow::read_parquet(files[endsWith(files, ".parquet")][1])
   expect_equal(values$estimate, 2)
 
-  # Microdata remain file-backed; estimates depend on their own city's files.
-  population <- manifest[grepl("_(education|income)_population$", manifest$name), ]
-  expect_equal(nrow(population), 6L)
+  # The adults remain file-backed, one file per city; estimates depend on their own city.
+  population <- manifest[grepl("_adults$", manifest$name), ]
+  expect_equal(nrow(population), 4L)
   expect_true(all(population$format == "file"))
   deps <- targets::tar_deps_raw(str2lang(manifest$command[
     manifest$name == "bogota_2018_education_estimates"]))
-  expect_true(all(c("bogota_2018_education_population", "bogota_2018_distances",
+  expect_true(all(c("bogota_2018_adults", "bogota_2018_distances",
                     "bogota_2018_exposure_inputs", "analysis_year") %in% deps))
   expect_false(any(grepl("cdmx|santiago|sao_paulo", deps)))
 })

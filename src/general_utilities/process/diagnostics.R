@@ -904,13 +904,13 @@ station_reading_counts <- function(pollution_dir, pollutants, year, mem_gb = 8) 
 #' @param dist_pq        string; geo-to-station distance matrix.
 #' @param census_file    string; individual census file for the city.
 #' @param geo_id_col     string; geographic identifier column in the census.
-#' @param bands          character; idw only: the six education band columns, lowest
-#                        level first (education_level_bands).
+#' @param group_of_level integer; idw only: the group of each education level, lowest
+#                        level first (education_group5_of_level).
 #' @param buffer_km      numeric; idw only: radius around each unit's representative point.
 #' @param distance_power numeric; idw only: weights are 1 / distance ^ distance_power.
 #
 #' @return data.table with pollutant, group, value and total_obs, ordered by pollutant
-#          (as first listed) and group. group is the education level for "idw" and the
+#          (as first listed) and group. group is the education group for "idw" and the
 #          unit education quintile for "nearest_unit". Reads files without writing them.
 #
 #' @details
@@ -923,8 +923,8 @@ station_reading_counts <- function(pollution_dir, pollutants, year, mem_gb = 8) 
 #   numerator / denominator. Each census unit averages the shares of the reporting
 #   stations within buffer_km, weighted by 1 / distance ^ distance_power; zero distances
 #   are excluded, as in aggregate_idw_exposure(). Every adult (25+) takes the share of
-#   the unit of residence and is grouped by education level with
-#   assign_education_level(), the grouping of the exposure analysis. value is the
+#   the unit of residence and is grouped by mapping the census edu_level through
+#   group_of_level, the grouping of the exposure analysis. value is the
 #   person-weighted mean share of the adults whose unit has a share, and total_obs is the
 #   number of those person records. Units with no reporting station within the buffer
 #   have no share.
@@ -939,7 +939,8 @@ station_reading_counts <- function(pollution_dir, pollutants, year, mem_gb = 8) 
 #' @Updated_on : November 2026
 # --------------------------------------------------------------------------------------------
 education_group_shares <- function(station_shares, method = c("idw", "nearest_unit"),
-                                   dist_pq, census_file, geo_id_col, bands = NULL,
+                                   dist_pq, census_file, geo_id_col,
+                                   group_of_level = NULL,
                                    buffer_km = 3, distance_power = 1) {
   method <- match.arg(method)
   pollutant_order <- unique(station_shares$pollutant)
@@ -964,14 +965,14 @@ education_group_shares <- function(station_shares, method = c("idw", "nearest_un
       find_col(dist, c("distance_km", "dist_km", "distance", "dist"), dist_pq)),
       c("station", "geo_id", "distance"))
 
-    # Adults with positive weights, grouped by education level.
+    # Adults with positive weights, grouped by education.
     census <- data.table::as.data.table(arrow::read_parquet(census_file,
       col_select = tidyselect::all_of(c(geo_id_col, "adult", "person_weight",
-                                        "educ_years", bands))))
+                                        "edu_level"))))
     data.table::setnames(census, geo_id_col, "geo_id")
     census <- census[adult == 1 & !is.na(person_weight) & person_weight > 0]
     census[, geo_id := as.character(geo_id)]
-    assign_education_level(census, bands, out_col = "group")
+    census[, group := group_of_level[edu_level]]
 
     # Inverse-distance weights for positive distances within the buffer.
     pairs <- dist[!is.na(distance) & distance > 0 & distance <= buffer_km,
@@ -1013,7 +1014,7 @@ education_group_shares <- function(station_shares, method = c("idw", "nearest_un
 #' @param year           integer; year to restrict to.
 #' @param report         string; "available" or "missing" shares.
 #' @param method         "idw" or "nearest_unit"; see education_group_shares().
-#' @param bands          character; idw only: the six education band columns.
+#' @param group_of_level integer; idw only: the group of each education level.
 #' @param buffer_km      numeric; idw only: radius around each unit's representative point.
 #' @param distance_power numeric; idw only: inverse-distance exponent.
 #' @param mem_gb         numeric; DuckDB memory ceiling in GB. Default 8.
@@ -1024,7 +1025,7 @@ education_group_shares <- function(station_shares, method = c("idw", "nearest_un
 #' @details
 #   Counts each station's stored and non-missing readings with station_reading_counts(),
 #   then groups them by education with education_group_shares(): by adult education
-#   level for "idw", the paper's method, and by unit education quintile for
+#   group for "idw", the paper's method, and by unit education quintile for
 #   "nearest_unit". This describes coverage, not exposure-estimate uncertainty.
 #
 #' @Written_by : Marcos Paulo
@@ -1032,7 +1033,7 @@ education_group_shares <- function(station_shares, method = c("idw", "nearest_un
 # --------------------------------------------------------------------------------------------
 compute_missing_by_group <- function(city, city_order, pollution_dir, dist_pq,
                                      census_file, geo_id_col, pollutants, year,
-                                     report, method = "idw", bands = NULL,
+                                     report, method = "idw", group_of_level = NULL,
                                      buffer_km = 3, distance_power = 1, mem_gb = 8) {
   counts <- station_reading_counts(pollution_dir = pollution_dir, pollutants = pollutants,
                                    year = year, mem_gb = mem_gb)
@@ -1043,7 +1044,8 @@ compute_missing_by_group <- function(city, city_order, pollution_dir, dist_pq,
 
   out <- education_group_shares(station_shares = counts, method = method,
                                 dist_pq = dist_pq, census_file = census_file,
-                                geo_id_col = geo_id_col, bands = bands,
+                                geo_id_col = geo_id_col,
+                                group_of_level = group_of_level,
                                 buffer_km = buffer_km, distance_power = distance_power)
   out[, `:=`(city = city, city_order = city_order, year = year, statistic = report)]
 
@@ -1057,7 +1059,8 @@ compute_missing_by_group <- function(city, city_order, pollution_dir, dist_pq,
 #
 #' @param city,city_order,pollution_dir,dist_pq,census_file,geo_id_col,pollutants,year
 #                        As in compute_missing_by_group().
-#' @param method,bands,buffer_km,distance_power As in compute_missing_by_group().
+#' @param method,group_of_level,buffer_km,distance_power As in
+#                        compute_missing_by_group().
 #' @param mem_gb         numeric; DuckDB memory ceiling in GB. Default 8.
 #
 #' @return Long data.table with the columns of compute_missing_by_group(); value is
@@ -1077,7 +1080,8 @@ compute_missing_by_group <- function(city, city_order, pollution_dir, dist_pq,
 # --------------------------------------------------------------------------------------------
 compute_cleaning_removals_by_group <- function(city, city_order, pollution_dir, dist_pq,
                                                census_file, geo_id_col, pollutants,
-                                               year, method = "idw", bands = NULL,
+                                               year, method = "idw",
+                                               group_of_level = NULL,
                                                buffer_km = 3, distance_power = 1,
                                                mem_gb = 8) {
   counts <- station_reading_counts(pollution_dir = pollution_dir, pollutants = pollutants,
@@ -1092,7 +1096,8 @@ compute_cleaning_removals_by_group <- function(city, city_order, pollution_dir, 
 
   out <- education_group_shares(station_shares = counts, method = method,
                                 dist_pq = dist_pq, census_file = census_file,
-                                geo_id_col = geo_id_col, bands = bands,
+                                geo_id_col = geo_id_col,
+                                group_of_level = group_of_level,
                                 buffer_km = buffer_km, distance_power = distance_power)
   out[, `:=`(city = city, city_order = city_order, year = year,
              statistic = "removed_by_cleaning")]

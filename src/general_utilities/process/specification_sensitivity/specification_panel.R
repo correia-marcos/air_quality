@@ -95,8 +95,8 @@ specification_panel <- function(contrasts, profiles, samples, support_sizes,
 # Function: specification_add_baselines
 #
 #' @param panel data.table; the output of specification_panel().
-#' @param baseline_grouping string; the paper's grouping, "edu_graduate" (non-graduates
-#                  against graduates) since November 2026.
+#' @param baseline_grouping string; the paper's grouping, "edu_bachelor" (adults below a
+#                  bachelor's degree against the rest) since 26 November 2026.
 #
 #' @return  the panel with the paper-baseline and finest-support references added.
 #

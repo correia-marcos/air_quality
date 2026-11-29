@@ -162,8 +162,10 @@ plot_resolution_buffer_gaps <- function(comparison, title, gap_label = "Q1 - Q5"
   if (design == "A") {
     comparison[, point_label := paste0("G=", format(n_clusters, big.mark = ",",
                                                     trim = TRUE))]
-    caption <- paste("Design A: fine exposure averaged over each support. The people of",
-      "each buffer are fixed across supports; the 20 km sample contains the 3 km sample.",
+    caption <- paste("Design A (exposure aggregation): fine exposure averaged over",
+      "each support.",
+      "The people of each buffer are fixed across supports; the 20 km sample contains",
+      "the 3 km sample.",
       "\nPoint labels (G): support units with sampled adults. Notes: each buffer's",
       "sample (education-reporting adults, fine units). The change between buffers is",
       "split\ninto exposure and sample parts in",
@@ -172,9 +174,9 @@ plot_resolution_buffer_gaps <- function(comparison, title, gap_label = "Q1 - Q5"
   } else {
     comparison[, point_label := paste0("N=", format(round(population / 1e6, 2),
                                                     nsmall = 2), "m")]
-    caption <- paste("Native Design B: exposure rebuilt at each support. Point labels",
-      "(N) are sample sizes, not gaps: millions of education-reporting adults in covered",
-      "units.",
+    caption <- paste("Design B (re-interpolation at the coarser support), native sample:",
+      "exposure rebuilt at each support. Point labels (N) are sample sizes, not gaps:",
+      "millions of education-reporting adults in covered units.",
       "\nAvg: concentration units; IT1/IT2: hours at or above the threshold in 2023.")
   }
   plot <- ggplot2::ggplot(comparison, ggplot2::aes(level_label, gap, colour = buffer,
@@ -229,7 +231,8 @@ plot_resolution_grouping_comparison <- function(comparison, title) {
     ggplot2::scale_y_continuous(expand = ggplot2::expansion(mult = c(.15, .2))) +
     ggplot2::labs(title = title, x = "Geographic support (coarse to fine)",
       y = "Lowest minus highest education group (outcome units)",
-      caption = paste("Design A: fixed people, exposure aggregated by support.",
+      caption = paste("Design A (exposure aggregation): fixed people, exposure",
+        "aggregated by support.",
         "Each definition compares a different share of adults; see the comparison table.",
         "\nAvg: concentration units; IT1/IT2: hours at or above the threshold in 2023.")) +
     ggplot2::guides(colour = ggplot2::guide_legend(nrow = 2)) +

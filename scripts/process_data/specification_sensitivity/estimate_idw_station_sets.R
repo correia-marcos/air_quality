@@ -183,6 +183,7 @@ for (set in names(resolution_station_sets)) for (city in cities) {
           group_var             = "edu_quintile",
           quintile_level        = "individual",
           precomputed_group_col = "edu_quintile",
+          group_name            = "edu_quintile",
           buffer_km             = b,
           distance_power        = 1,
           target_years          = analysis_year,

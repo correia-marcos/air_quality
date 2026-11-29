@@ -69,11 +69,13 @@ matrices_20km    <- fread(file.path(dir_robust, "resolution_multicity_20km_matri
 alt_groupings <- c(quintile_split   = "Q1 - Q5 (split ties)",
                    education_level  = "None - Graduate",
                    education_group3 = "Below secondary - Bachelor's+",
-                   graduate         = "Non-graduate - Graduate")
+                   education_group5 = "None - Bachelor's+",
+                   bachelor         = "Below bachelor's - Bachelor's+")
 alt_titles    <- c(quintile_split   = "quintiles with split ties",
                    education_level  = "six education levels",
                    education_group3 = "three education groups",
-                   graduate         = "non-graduates against graduates")
+                   education_group5 = "five education groups",
+                   bachelor         = "adults below a bachelor's degree against the rest")
 alt_names     <- setNames(names(alt_groupings), names(alt_groupings))
 
 # Read their saved contrasts and profiles for both buffers
@@ -127,7 +129,7 @@ assignment_comunas <- as.data.table(arrow::read_parquet(file.path(dir_processed,
 groups <- lapply(setNames(cities, cities), function(city) {
   manifest <- fread(file.path(dir_inputs, city, "input_manifest.csv"))
   as.data.table(arrow::read_parquet(here::here(manifest[input == "groups", path]),
-    col_select = c("geo_id", "educ_years", "person_weight", "adult", "edu_quintile")))
+    col_select = c("geo_id", "educ_years", "person_weight", "adult")))
 })
 
 # Mexico City: one support (municipality), read for the monitoring and tie tables
@@ -199,8 +201,12 @@ bogota_classes <- resolution_bogota_class_breakdown(
   keys       = keys$bogota_2018,
   population = population$bogota_2018)
 
-# 3. Quintile cuts inside tied schooling values, split by geo_id order (four cities).
+# 3. Cut the schooling quintiles as the freeze does, then report the cuts that fall
+# inside tied schooling values, split by geo_id order (four cities).
 groups$cdmx_2020 <- groups_cdmx
+groups <- lapply(groups, assign_socio_group, var = "educ_years", wcol = "person_weight",
+                 n = 5L, out_col = "edu_quintile")
+groups_cdmx <- groups$cdmx_2020
 quintile_ties <- rbindlist(lapply(names(groups), function(city) {
   resolution_tie_splits(groups[[city]])[, city_id := city]
 }))
@@ -298,15 +304,16 @@ alt_gaps <- lapply(alt_names, function(g) {
                                means = c("low_mean", "high_mean"))
 })
 
-# 8. Headline gaps of the five education definitions, with their endpoint shares.
+# 8. Headline gaps of the six education definitions, with their endpoint shares.
 definitions <- c(quintile         = "Quintiles, ties by geo order",
                  quintile_split   = "Quintiles, split ties",
                  education_level  = "Six levels: none - graduate",
                  education_group3 = "Three groups: below secondary - bachelor's+",
-                 graduate         = "Paper: non-graduates - graduates")
+                 education_group5 = "Five groups: none - bachelor's+",
+                 bachelor         = "Paper: below bachelor's - bachelor's+")
 group_cols  <- c(quintile = "edu_quintile", quintile_split = "edu_quintile_split",
                  education_level = "edu_level", education_group3 = "edu_group3",
-                 graduate = "edu_graduate")
+                 education_group5 = "edu_group5", bachelor = "edu_bachelor")
 contrasts_by_buffer <- list(
   `3 km`  = c(list(quintile = contrasts_3km), alt_contrasts_3km),
   `20 km` = c(list(quintile = contrasts_20km), alt_contrasts_20km))
@@ -346,10 +353,12 @@ buffer_plot_data <- resolution_buffer_plot_data(
   support_order = support_order)
 plot_buffer_pm10 <- plot_resolution_buffer_gaps(
   comparison = buffer_plot_data[pollutant == "pm10"],
-  title      = "PM10: native Design B gap at 3 km and 20 km")
+  title      = paste("PM10: Design B (re-interpolation at the coarser support) gap",
+                     "at 3 km and 20 km, native sample"))
 plot_buffer_pm25 <- plot_resolution_buffer_gaps(
   comparison = buffer_plot_data[pollutant == "pm25"],
-  title      = "PM2.5: native Design B gap at 3 km and 20 km")
+  title      = paste("PM2.5: Design B (re-interpolation at the coarser support) gap",
+                     "at 3 km and 20 km, native sample"))
 
 # The same buffer figures for each alternative grouping.
 pollutant_names <- c(pm10 = "PM10", pm25 = "PM2.5")
@@ -361,7 +370,9 @@ for (g in alt_names) for (poll in pollutants) {
   alt_buffer_plots[[paste(g, poll, sep = "_")]] <- plot_resolution_buffer_gaps(
     comparison = alt_plot_data[[g]][pollutant == poll],
     title      = paste0(pollutant_names[[poll]],
-      ": native Design B gap at 3 km and 20 km, ", alt_titles[[g]]),
+      ": Design B (re-interpolation at the coarser support) gap at 3 km and 20 km, ",
+      "native sample, ",
+      alt_titles[[g]]),
     gap_label  = alt_groupings[[g]])
 }
 
@@ -373,7 +384,8 @@ for (b in c("3 km", "20 km")) for (poll in pollutants) {
   definition_plots[[paste(sub(" ", "", b), poll, sep = "_")]] <-
     plot_resolution_grouping_comparison(
       comparison = definition_plot_data[buffer == b & pollutant == poll],
-      title      = paste0(pollutant_names[[poll]], ": Design A headline gap by ",
+      title      = paste0(pollutant_names[[poll]],
+                          ": Design A (exposure aggregation) headline gap by ",
                           "education definition, ", b, " buffer"))
 }
 
@@ -411,7 +423,8 @@ design_a_plot_data <- resolution_buffer_plot_data(
 plots_design_a <- lapply(setNames(pollutants, pollutants), function(poll) {
   plot_resolution_buffer_gaps(
     comparison = design_a_plot_data[pollutant == poll],
-    title      = paste0(pollutant_names[[poll]], ": Design A gap at 3 km and 20 km"),
+    title      = paste0(pollutant_names[[poll]],
+                        ": Design A (exposure aggregation) gap at 3 km and 20 km"),
     design     = "A",
     notes      = design_a_notes[pollutant == poll])
 })
@@ -424,7 +437,8 @@ for (g in alt_names) for (poll in pollutants) {
     support_order = support_order, design = "A")
   alt_design_a_plots[[paste(g, poll, sep = "_")]] <- plot_resolution_buffer_gaps(
     comparison = x[pollutant == poll & !(city_id == "bogota_2018" & level == "localidad")],
-    title      = paste0(pollutant_names[[poll]], ": Design A gap at 3 km and 20 km, ",
+    title      = paste0(pollutant_names[[poll]],
+                        ": Design A (exposure aggregation) gap at 3 km and 20 km, ",
                         alt_titles[[g]]),
     gap_label  = alt_groupings[[g]],
     design     = "A",

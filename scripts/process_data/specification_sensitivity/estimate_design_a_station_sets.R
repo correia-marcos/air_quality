@@ -36,7 +36,8 @@ source(here::here("config", "analysis_settings.R"))
 # Settings: cities, education groupings (frozen quintiles first, then the alternatives),
 # outcomes, the station sets, their buffers and the 3 km reference
 cities     <- c("bogota_2018", "santiago_2017", "sao_paulo_2010")
-groupings  <- c("edu_quintile", "edu_quintile_split", "edu_level", "edu_graduate")
+groupings  <- c("edu_quintile", "edu_quintile_split", "edu_level", "edu_group5",
+                "edu_bachelor")
 outcomes   <- c("avg_pm10", "hrs_d_pm10_it1", "hrs_d_pm10_it2",
                 "avg_pm25", "hrs_d_pm25_it1", "hrs_d_pm25_it2")
 sets       <- names(resolution_station_sets)
@@ -124,7 +125,6 @@ cells <- lapply(setNames(cities, cities), function(city) {
                                                                         path]),
                            quintile_cells = quintiles[[city]],
                            grouping       = g,
-                           bands          = education_level_bands,
                            group_of_level = education_group_maps[[g]])$cells
   })
   c(list(edu_quintile = quintiles[[city]]), alternatives)

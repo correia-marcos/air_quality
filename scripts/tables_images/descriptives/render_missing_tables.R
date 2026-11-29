@@ -5,7 +5,7 @@
 #
 #' @Description: Use the cleaned panels, which hold every calendar hour, for the station,
 # month and hour tables; their missing shares include readings removed by cleaning. The
-# education table reports the available readings of the adults in each education level,
+# education table reports the available readings of the adults in each education group,
 # grouped as set by missing_group_method in config/analysis_settings.R. The .tex keeps
 # the manuscript's file name.
 #
@@ -35,13 +35,13 @@ stems <- unlist(lapply(missing_table_dimensions, function(dimension) {
 }))
 files_missing <- here::here(dir_missing, paste0(stems, ".parquet"))
 out_missing   <- here::here(dir_tables, paste0(stems, ".tex"))
-file_level <- here::here(dir_missing,
-  sprintf("missing_by_education_level_%d.parquet", analysis_year))
-out_level  <- here::here(dir_tables,
+file_group <- here::here(dir_missing,
+  sprintf("missing_by_education_group_%d.parquet", analysis_year))
+out_group  <- here::here(dir_tables,
   sprintf("missing_by_education_quintile_%d.tex", analysis_year))
 
 missing_tables   <- setNames(lapply(files_missing, arrow::read_parquet), stems)
-missing_by_level <- arrow::read_parquet(file_level)
+missing_by_group <- arrow::read_parquet(file_group)
 
 # ========================================================================================
 # II: Process data
@@ -60,9 +60,9 @@ for (dimension in missing_table_dimensions) {
   }
 }
 
-# Format availability by education level, one column per level
-tex_level <- latex_missing_by_group(dt           = missing_by_level,
-                                    group_labels = education_level_labels)
+# Format availability by education group, one column per group
+tex_group <- latex_missing_by_group(dt           = missing_by_group,
+                                    group_labels = education_group5_labels)
 
 # ========================================================================================
 # III: Save outputs
@@ -70,4 +70,4 @@ tex_level <- latex_missing_by_group(dt           = missing_by_level,
 for (i in seq_along(stems)) {
   write_latex_table(tex_missing[[stems[i]]], out_missing[i])
 }
-write_latex_table(tex_level, out_level)
+write_latex_table(tex_group, out_group)

@@ -4,8 +4,8 @@
 #' @Goal: Estimate exposure differences by three education groups, a robustness check.
 #
 #' @Description: Read the 3 km IDW estimates and the adults written by
-# scripts/process_data/exposure/estimate_idw.R, assign the six education levels and merge
-# them into three attainment groups (below secondary; secondary to some tertiary;
+# scripts/process_data/exposure/estimate_idw.R and merge the six education levels
+# into three attainment groups (below secondary; secondary to some tertiary;
 # bachelor's or more). run_city_exposure() returns the weighted summaries and regression
 # estimates of estimate_exposure.R for these groups; coverage is that run's. Save the
 # combined tables to data/processed/idw_regressions/.
@@ -62,12 +62,6 @@ exposure_sp       <- read_idw_artifact(dir_idw, "sao_paulo_2010", "idw_exposure"
 # ========================================================================================
 # II: Process data
 # ========================================================================================
-# Assign each adult's education level from the census bands, in place
-assign_education_level(individual_bogota,   education_level_bands)
-assign_education_level(individual_cdmx,     education_level_bands)
-assign_education_level(individual_santiago, education_level_bands)
-assign_education_level(individual_sp,       education_level_bands)
-
 # Merge the six levels into the three groups: levels 1-2, 3-4 and 5-6
 individual_bogota[,   edu_group3 := education_group3_of_level[edu_level]]
 individual_cdmx[,     edu_group3 := education_group3_of_level[edu_level]]

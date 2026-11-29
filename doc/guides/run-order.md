@@ -77,7 +77,7 @@ Residents' exposure, estimated by inverse-distance weighting
 | 18 | [estimate_exposure.R](../../scripts/process_data/exposure/estimate_exposure.R) | Exposure levels and gaps between socioeconomic groups at 3 km |
 | 19 | [generate_exposure_plots.R](../../scripts/tables_images/exposure/generate_exposure_plots.R) | Exposure level and gap figures |
 | 20 | [render_exposure_tables.R](../../scripts/tables_images/exposure/render_exposure_tables.R) | Appendix exposure tables |
-| 21 | [figure_quintile_kernel_distributions.R](../../scripts/tables_images/exposure/figure_quintile_kernel_distributions.R) | Population-weighted exposure densities by education quintile |
+| 21 | [figure_exposure_distributions.R](../../scripts/tables_images/exposure/figure_exposure_distributions.R) | Population-weighted exposure distributions (rainclouds) by education group |
 
 ## Imputation
 
@@ -113,6 +113,8 @@ The exposure gaps with one choice changed
 | 32 | [estimate_exposure_individual.R](../../scripts/process_data/robustness/individual_regression/estimate_exposure_individual.R) | Education gaps estimated person by person at 3 km; reads step 17 |
 | 33 | [estimate_exposure_group3.R](../../scripts/process_data/robustness/education_group3/estimate_exposure_group3.R) | Exposure gaps between three education groups at 3 km; reads step 17 |
 | 34 | [figure_exposure_group3.R](../../scripts/tables_images/robustness/education_group3/figure_exposure_group3.R) | Exposure gap and level figures of the three education groups |
+| 35 | [estimate_exposure_level6.R](../../scripts/process_data/robustness/education_level6/estimate_exposure_level6.R) | Exposure gaps between the six education levels at 3 km, Graduate as the reference; reads step 17 |
+| 36 | [figure_exposure_level6.R](../../scripts/tables_images/robustness/education_level6/figure_exposure_level6.R) | Exposure gap and level figures of the six education levels |
 
 <!-- run-order:end -->
 

@@ -11,20 +11,27 @@ analysis_year <- 2023L
 manuscript_seed <- 20230901L
 summary_pollutants <- c("pm10", "pm25")
 
-# Socioeconomic groups: the six harmonized education levels of adults (25+), the bands
-# each census module derives from educ_years, lowest to highest. Bogota's "Some
-# tertiary" includes completed tecnica and normalista. Graduate is the reference group;
-# the tables test non-graduates (levels 1-5) against graduates (level 6).
+# Education levels: the six harmonized levels of adults (25+) by completed schooling,
+# lowest first. Each census file carries edu_level and its six 0/1 bands
+# (assign_education_levels(): 0; under 12; 12; 13-16; 17; 18 or more years).
 education_level_bands <- c("no_education", "high_school_incomplete",
                            "high_school_complete", "college_incomplete",
                            "college_complete", "graduate_educ")
 education_level_labels <- c("None", "Below secondary", "Secondary", "Some tertiary",
                             "Bachelor's", "Graduate")
-education_graduate_of_level <- c(1L, 1L, 1L, 1L, 1L, 2L)
-education_graduate_labels <- c("Non-graduate", "Graduate")
+
+# Socioeconomic groups of the paper: five groups that merge bachelor's and graduate
+# degrees, the group of each level. Bachelor's or more is the reference group; the
+# tables test adults below a bachelor's degree (levels 1-4) against the rest (5-6).
+education_group5_of_level <- c(1L, 2L, 3L, 4L, 5L, 5L)
+education_group5_labels <- c("None", "Below secondary", "Secondary", "Some tertiary",
+                             "Bachelor's or more")
+education_bachelor_of_level <- c(1L, 1L, 1L, 1L, 2L, 2L)
+education_bachelor_labels <- c("Below bachelor's", "Bachelor's or more")
 
 # The robustness groups: three attainment groups that merge the six levels, the group of
-# each level, lowest level first.
+# each level, lowest level first. The six levels themselves, Graduate as the reference,
+# are a second robustness check.
 education_group3_of_level <- c(1L, 1L, 2L, 2L, 3L, 3L)
 education_group3_labels <- c("Below secondary", "Secondary to some tertiary",
                              "Bachelor's or more")
@@ -134,6 +141,10 @@ idw_distance_power <- 1
 exposure_buffers_km <- 3L
 exposure_density_radii_km <- c(3, 20)
 
+# Fill of each education group in the exposure distribution figures, lowest first: one
+# blue hue from light to dark, so the order reads in colour and in greyscale.
+exposure_group_colours <- c("#84b9f3", "#519ced", "#257de0", "#1b64be", "#0e3d7e")
+
 # City labels, panel order and file names of the exposure figures and tables. The
 # Santiago (comuna, 2024) entries serve figure_santiago_2024_exposure.R.
 exposure_city_labels <- c(Bogota = "Bogotá", CDMX = "Mexico City", 
@@ -182,19 +193,22 @@ kernel_city_linetypes <- c("Bogotá" = "solid", "Mexico City" = "dashed",
 # ========================================================================================
 # The 5 km buffer repeats IDW and the group regressions. Individual-level regressions use
 # the exposure at individual_exposure_buffer_km. The three attainment groups
-# (education_group3_of_level) repeat the group regressions at group3_exposure_buffer_km.
+# (education_group3_of_level) and the six education levels repeat the group regressions
+# at group3_exposure_buffer_km and level6_exposure_buffer_km.
 robustness_buffer_km <- 5L
 individual_exposure_buffer_km <- 3L
 group3_exposure_buffer_km <- 3L
+level6_exposure_buffer_km <- 3L
 
 # ========================================================================================
 # Specification sensitivity
 # ========================================================================================
 # Designs A/B/C run for three cities on each declared variant: one IDW buffer and one
 # individual education grouping. Each id names its target and fixes its output folder
-# and file prefix (resolution_specification()). The paper baseline is the graduate
-# comparison (edu_graduate) at 3 km. Other groupings reuse the quintile run's Design B
-# exposure at the same buffer, so the quintile runs come first.
+# and file prefix (resolution_specification()). The paper baseline is the comparison of
+# adults below a bachelor's degree with the rest (edu_bachelor) at 3 km. Other groupings
+# reuse the quintile run's Design B exposure at the same buffer, so the quintile runs
+# come first.
 resolution_cities <- c("bogota_2018", "santiago_2017", "sao_paulo_2010")
 resolution_specifications <- list(
   quintile_3km          = list(buffer_km = 3,  grouping = "edu_quintile"),
@@ -203,14 +217,16 @@ resolution_specifications <- list(
   quintile_split_20km   = list(buffer_km = 20, grouping = "edu_quintile_split"),
   education_group3_3km  = list(buffer_km = 3,  grouping = "edu_group3"),
   education_group3_20km = list(buffer_km = 20, grouping = "edu_group3"),
+  education_group5_3km  = list(buffer_km = 3,  grouping = "edu_group5"),
+  education_group5_20km = list(buffer_km = 20, grouping = "edu_group5"),
   education_level_3km   = list(buffer_km = 3,  grouping = "edu_level"),
   education_level_20km  = list(buffer_km = 20, grouping = "edu_level"),
-  graduate_3km          = list(buffer_km = 3,  grouping = "edu_graduate"),
-  graduate_20km         = list(buffer_km = 20, grouping = "edu_graduate"))
+  bachelor_3km          = list(buffer_km = 3,  grouping = "edu_bachelor"),
+  bachelor_20km         = list(buffer_km = 20, grouping = "edu_bachelor"))
 # Review figures are drawn for the 3 km variants, the paper baseline first.
-resolution_figure_specifications <- c("graduate_3km", "education_level_3km",
-                                      "quintile_3km", "quintile_split_3km",
-                                      "education_group3_3km")
+resolution_figure_specifications <- c("bachelor_3km", "education_group5_3km",
+                                      "education_level_3km", "quintile_3km",
+                                      "quintile_split_3km", "education_group3_3km")
 # DuckDB memory limit (GB) of the Design B rebuild. Choose based on your machine's limits.
 resolution_duckdb_mem_gb <- 32
 
@@ -233,11 +249,12 @@ resolution_station_sets <- list(
   twelve_months   = list(require = character(),       min_months = 12L))
 resolution_station_set_buffers_km <- c(1, 2, 3, 5, 10, 20)
 
-# The six education levels, the graduate comparison and the three attainment groups are
-# set under Shared above.
-# Band-to-group maps of the merged groupings, passed to the Design runs by name.
+# The six education levels, the five groups, the bachelor's comparison and the three
+# attainment groups are set under Shared above.
+# Level-to-group maps of the merged groupings, passed to the Design runs by name.
 education_group_maps <- list(edu_group3   = education_group3_of_level,
-                             edu_graduate = education_graduate_of_level)
+                             edu_group5   = education_group5_of_level,
+                             edu_bachelor = education_bachelor_of_level)
 
 # Figure labels, headline contrast and caption for each grouping.
 resolution_grouping_labels <- list(
@@ -258,8 +275,15 @@ resolution_grouping_labels <- list(
     group_name   = "groups",
     gap_label    = "Below secondary - Bachelor's+",
     profile_note = paste("Three harmonized attainment groups; group means use person",
-                         "weights. Bogota codes the highest level attended, so its top",
-                         "group includes adults who did not complete a degree.")),
+                         "weights. Bogota records the level reached, so adults who left",
+                         "a level unfinished count as completing it.")),
+  edu_group5 = list(
+    group_labels = education_group5_labels,
+    group_name   = "groups",
+    gap_label    = "None - Bachelor's+",
+    profile_note = paste("The paper's five education groups; group means use existing",
+                         "person weights. Bogota's 'Some tertiary' includes completed",
+                         "tecnica and normalista.")),
   edu_level = list(
     group_labels = education_level_labels,
     group_name   = "levels",
@@ -267,12 +291,12 @@ resolution_grouping_labels <- list(
     profile_note = paste("Harmonized education levels; group means use existing person",
                          "weights. Bogota's 'Some tertiary' includes completed tecnica",
                          "and normalista.")),
-  edu_graduate = list(
-    group_labels = education_graduate_labels,
+  edu_bachelor = list(
+    group_labels = education_bachelor_labels,
     group_name   = "groups",
-    gap_label    = "Non-graduate - Graduate",
-    profile_note = paste("Adults without a postgraduate degree (education levels 1-5)",
-                         "against graduates; group means use existing person weights.")))
+    gap_label    = "Below bachelor's - Bachelor's+",
+    profile_note = paste("Adults without a bachelor's degree (education levels 1-4)",
+                         "against the rest; group means use existing person weights.")))
 
 # ========================================================================================
 # Not in the paper

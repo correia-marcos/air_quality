@@ -73,14 +73,11 @@ list(
       panel <- bogota_imputation[basename(bogota_imputation) == "bogota_imputed"]
       micro <- arrow::read_parquet(bogota_census[
         basename(bogota_census) == "census_2018_metro_individual.parquet"])
-      geo <- arrow::read_parquet(bogota_census[
-        basename(bogota_census) == "census_2018_metro_collapsed.parquet"])
       matrix <- bogota_2018_distances[basename(bogota_2018_distances) ==
         "matrix_geo_station_distances.parquet"]
       result <- run_idw_city(city_label = "Bogota", city_id = "bogota_2018",
         arrow_dir = here::here(panel, paste0("year=", imputation_year)),
-        geo_sta_pq = matrix, geo_census = geo, micro_census = micro,
-        socio_var = "education", n_groups = 5L, group_name = "edu_quintile",
+        geo_sta_pq = matrix, micro_census = micro,
         buffer_km = imputed_exposure_buffer_km, distance_power = idw_distance_power,
         mem_gb = idw_duckdb_mem_gb,
         outdir_exp = here::here("data", "processed", "idw_estimates_imputed"))
@@ -95,14 +92,14 @@ list(
         basename(bogota_2018_imputed_idw) == exposure_file])
       individual <- arrow::read_parquet(bogota_2018_imputed_idw[
         basename(bogota_2018_imputed_idw) == "bogota_2018_indiv_groups.parquet"])
-      individual <- assign_education_level(data.table::as.data.table(individual),
-        education_level_bands)
+      individual <- data.table::as.data.table(individual)
+      individual[, edu_group5 := education_group5_of_level[edu_level]]
       matrix <- bogota_2018_distances[basename(bogota_2018_distances) ==
         "matrix_geo_station_distances.parquet"]
       run_city_exposure(city = "Bogota", city_id = "bogota_2018",
         exposure_dt = exposure, individual_dt = individual, geo_station_pq = matrix,
-        socio_var = "education", group_col = "edu_level",
-        group_values = seq_along(education_level_bands), group_type = "level",
+        socio_var = "education", group_col = "edu_group5",
+        group_values = seq_along(education_group5_labels), group_type = "group",
         year = imputation_year, buffer_km = imputed_exposure_buffer_km)
     }),
 
@@ -111,14 +108,11 @@ list(
       panel <- cdmx_imputation[basename(cdmx_imputation) == "cdmx_imputed"]
       micro <- arrow::read_parquet(cdmx_census[
         basename(cdmx_census) == "census_metro_individual_2020.parquet"])
-      geo <- arrow::read_parquet(cdmx_census[
-        basename(cdmx_census) == "collapse_metro_area_2020.parquet"])
       matrix <- cdmx_2020_distances[basename(cdmx_2020_distances) ==
         "matrix_geo_station_distances.parquet"]
       result <- run_idw_city(city_label = "CDMX", city_id = "cdmx_2020",
         arrow_dir = here::here(panel, paste0("year=", imputation_year)),
-        geo_sta_pq = matrix, geo_census = geo, micro_census = micro,
-        socio_var = "education", n_groups = 5L, group_name = "edu_quintile",
+        geo_sta_pq = matrix, micro_census = micro,
         buffer_km = imputed_exposure_buffer_km, distance_power = idw_distance_power,
         mem_gb = idw_duckdb_mem_gb,
         outdir_exp = here::here("data", "processed", "idw_estimates_imputed"))
@@ -133,14 +127,14 @@ list(
         basename(cdmx_2020_imputed_idw) == exposure_file])
       individual <- arrow::read_parquet(cdmx_2020_imputed_idw[
         basename(cdmx_2020_imputed_idw) == "cdmx_2020_indiv_groups.parquet"])
-      individual <- assign_education_level(data.table::as.data.table(individual),
-        education_level_bands)
+      individual <- data.table::as.data.table(individual)
+      individual[, edu_group5 := education_group5_of_level[edu_level]]
       matrix <- cdmx_2020_distances[basename(cdmx_2020_distances) ==
         "matrix_geo_station_distances.parquet"]
       run_city_exposure(city = "CDMX", city_id = "cdmx_2020",
         exposure_dt = exposure, individual_dt = individual, geo_station_pq = matrix,
-        socio_var = "education", group_col = "edu_level",
-        group_values = seq_along(education_level_bands), group_type = "level",
+        socio_var = "education", group_col = "edu_group5",
+        group_values = seq_along(education_group5_labels), group_type = "group",
         year = imputation_year, buffer_km = imputed_exposure_buffer_km)
     }),
 
@@ -149,14 +143,11 @@ list(
       panel <- santiago_imputation[basename(santiago_imputation) == "santiago_imputed"]
       micro <- arrow::read_parquet(santiago_census[
         basename(santiago_census) == "census_individual_2017.parquet"])
-      geo <- arrow::read_parquet(santiago_census[
-        basename(santiago_census) == "census_collapsed_2017.parquet"])
       matrix <- santiago_2017_distances[basename(santiago_2017_distances) ==
         "matrix_geo_station_distances.parquet"]
       result <- run_idw_city(city_label = "Santiago", city_id = "santiago_2017",
         arrow_dir = here::here(panel, paste0("year=", imputation_year)),
-        geo_sta_pq = matrix, geo_census = geo, micro_census = micro,
-        socio_var = "education", n_groups = 5L, group_name = "edu_quintile",
+        geo_sta_pq = matrix, micro_census = micro,
         buffer_km = imputed_exposure_buffer_km, distance_power = idw_distance_power,
         mem_gb = idw_duckdb_mem_gb,
         outdir_exp = here::here("data", "processed", "idw_estimates_imputed"))
@@ -171,14 +162,14 @@ list(
         basename(santiago_2017_imputed_idw) == exposure_file])
       individual <- arrow::read_parquet(santiago_2017_imputed_idw[
         basename(santiago_2017_imputed_idw) == "santiago_2017_indiv_groups.parquet"])
-      individual <- assign_education_level(data.table::as.data.table(individual),
-        education_level_bands)
+      individual <- data.table::as.data.table(individual)
+      individual[, edu_group5 := education_group5_of_level[edu_level]]
       matrix <- santiago_2017_distances[basename(santiago_2017_distances) ==
         "matrix_geo_station_distances.parquet"]
       run_city_exposure(city = "Santiago", city_id = "santiago_2017",
         exposure_dt = exposure, individual_dt = individual, geo_station_pq = matrix,
-        socio_var = "education", group_col = "edu_level",
-        group_values = seq_along(education_level_bands), group_type = "level",
+        socio_var = "education", group_col = "edu_group5",
+        group_values = seq_along(education_group5_labels), group_type = "group",
         year = imputation_year, buffer_km = imputed_exposure_buffer_km)
     }),
 
@@ -188,14 +179,11 @@ list(
         basename(sao_paulo_imputation) == "sao_paulo_imputed"]
       micro <- arrow::read_parquet(sao_paulo_census[
         basename(sao_paulo_census) == "census_sp_individual_2010.parquet"])
-      geo <- arrow::read_parquet(sao_paulo_census[
-        basename(sao_paulo_census) == "census_sp_collapsed_2010.parquet"])
       matrix <- sao_paulo_2010_distances[basename(sao_paulo_2010_distances) ==
         "matrix_geo_station_distances.parquet"]
       result <- run_idw_city(city_label = "Sao Paulo", city_id = "sao_paulo_2010",
         arrow_dir = here::here(panel, paste0("year=", imputation_year)),
-        geo_sta_pq = matrix, geo_census = geo, micro_census = micro,
-        socio_var = "education", n_groups = 5L, group_name = "edu_quintile",
+        geo_sta_pq = matrix, micro_census = micro,
         buffer_km = imputed_exposure_buffer_km, distance_power = idw_distance_power,
         mem_gb = idw_duckdb_mem_gb,
         outdir_exp = here::here("data", "processed", "idw_estimates_imputed"))
@@ -210,14 +198,14 @@ list(
         basename(sao_paulo_2010_imputed_idw) == exposure_file])
       individual <- arrow::read_parquet(sao_paulo_2010_imputed_idw[
         basename(sao_paulo_2010_imputed_idw) == "sao_paulo_2010_indiv_groups.parquet"])
-      individual <- assign_education_level(data.table::as.data.table(individual),
-        education_level_bands)
+      individual <- data.table::as.data.table(individual)
+      individual[, edu_group5 := education_group5_of_level[edu_level]]
       matrix <- sao_paulo_2010_distances[basename(sao_paulo_2010_distances) ==
         "matrix_geo_station_distances.parquet"]
       run_city_exposure(city = "Sao Paulo", city_id = "sao_paulo_2010",
         exposure_dt = exposure, individual_dt = individual, geo_station_pq = matrix,
-        socio_var = "education", group_col = "edu_level",
-        group_values = seq_along(education_level_bands), group_type = "level",
+        socio_var = "education", group_col = "edu_group5",
+        group_values = seq_along(education_group5_labels), group_type = "group",
         year = imputation_year, buffer_km = imputed_exposure_buffer_km)
     }),
 
@@ -550,11 +538,11 @@ list(
       ci <- exposure_imputed_plot_data$ci
       list(
         ci = build_exposure_ci_figures(ci_dt = ci[outcome != "avg"],
-          group_labels = education_level_labels,
+          group_labels = education_group5_labels,
           tag = "education", city_labels = exposure_city_labels,
           city_files = exposure_city_files),
         levels = build_exposure_level_figures(
-          group_labels = education_level_labels,
+          group_labels = education_group5_labels,
           sum_dt = exposure_imputed_plot_data$summary, tag = "education",
           city_labels = exposure_city_labels, city_files = exposure_city_files))
     }),

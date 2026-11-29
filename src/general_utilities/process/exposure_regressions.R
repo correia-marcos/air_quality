@@ -25,8 +25,7 @@
 #   13. stack_exposure_runs
 #   14. set_meta_cols_first
 #   15. save_table_parquet_csv / save_exposure_tables
-#   16. assign_education_level
-#   17. split_socio_group_cells
+#   16. split_socio_group_cells
 #
 #' @Date: August 2026
 #' @Author: Marcos Paulo
@@ -38,7 +37,7 @@
 #' @param exposure_dt  data.table; geo-level IDW exposure (one row per geo unit-year).
 #' @param individual_dt data.table; individual census rows carrying geo_id,
 #                       person_weight and the group column.
-#' @param group_col    string; socioeconomic group column. Default "edu_quintile".
+#' @param group_col    string; socioeconomic group column, e.g. "edu_group5".
 #' @param group_values integer vector; valid groups, e.g. 1:5.
 #' @param pollutants   character vector; pollutants to keep, e.g. pm10/pm25.
 #' @param outcome_pattern string; regex selecting exposure outcome columns.
@@ -59,7 +58,7 @@
 # --------------------------------------------------------------------------------------------
 compute_exposure_summaries <- function(exposure_dt,
                                        individual_dt,
-                                       group_col       = "edu_quintile",
+                                       group_col,
                                        group_values    = 1:5,
                                        pollutants      = c("pm10", "pm25"),
                                        outcome_pattern = "^(avg|hrs_d)_",
@@ -142,7 +141,7 @@ compute_exposure_summaries <- function(exposure_dt,
 #                       person_weight and the group column.
 #' @param geo_station_pq string; path to the matrix_geo_station_distances.parquet used
 #                       to build this city's exposure.
-#' @param group_col     string; socioeconomic group column. Default "edu_quintile".
+#' @param group_col     string; socioeconomic group column, e.g. "edu_group5".
 #' @param group_values  integer vector; valid groups, e.g. 1:5.
 #' @param pollutants    character vector; pollutants to report.
 #' @param buffer_km     numeric; buffer used to build the exposure. Default 3.
@@ -167,7 +166,7 @@ compute_exposure_summaries <- function(exposure_dt,
 compute_exposure_coverage <- function(exposure_dt,
                                       individual_dt,
                                       geo_station_pq,
-                                      group_col    = "edu_quintile",
+                                      group_col,
                                       group_values = 1:5,
                                       pollutants   = c("pm10", "pm25"),
                                       buffer_km    = 3,
@@ -244,7 +243,7 @@ compute_exposure_coverage <- function(exposure_dt,
 #' @param exposure_dt  data.table; geo-level IDW exposure (one row per geo unit-year).
 #' @param individual_dt data.table or NULL; individual census rows carrying geo_id,
 #                       person_weight and the group column.
-#' @param group_col    string; socioeconomic group column. Default "edu_quintile".
+#' @param group_col    string; socioeconomic group column, e.g. "edu_group5".
 #' @param group_values integer vector; valid groups, e.g. 1:5.
 #' @param base_group   integer; omitted reference group. Default max(group_values).
 #' @param pollutants   character vector; pollutants to keep.
@@ -276,7 +275,7 @@ compute_exposure_coverage <- function(exposure_dt,
 # --------------------------------------------------------------------------------------------
 compute_exposure_regressions <- function(exposure_dt,
                                          individual_dt   = NULL,
-                                         group_col       = "edu_quintile",
+                                         group_col,
                                          group_values    = 1:5,
                                          base_group      = max(group_values),
                                          pollutants      = c("pm10", "pm25"),
@@ -385,7 +384,7 @@ compute_exposure_regressions <- function(exposure_dt,
 # --------------------------------------------------------------------------------------------
 compute_exposure_regressions_individual <- function(exposure_dt,
                                                     individual_dt   = NULL,
-                                                    group_col       = "edu_quintile",
+                                                    group_col,
                                                     group_values    = 1:5,
                                                     base_group      = max(group_values),
                                                     pollutants      = c("pm10", "pm25"),
@@ -734,7 +733,6 @@ compute_exposure_regressions_individual <- function(exposure_dt,
 #' @param what     string; artifact suffix, "idw_exposure" or "indiv_groups".
 #' @param buffer_km numeric or NULL; buffer the artifact was built with. NULL for the
 #                   artifacts that do not depend on it.
-#' @param suffix   string; optional grouping tag, e.g. "_income". Default "".
 #
 #' @return  string; full path to the requested Parquet file.
 #
@@ -743,20 +741,18 @@ compute_exposure_regressions_individual <- function(exposure_dt,
 #   place that spells the convention out for readers:
 #
 #     <city_id>_<buffer>km_idw_exposure.parquet   exposure: city x buffer
-#     <city_id>[_suffix]_indiv_groups.parquet     grouped census: city x grouping
+#     <city_id>_indiv_groups.parquet              the census adults: city
 #
-#   The interpolated exposure never sees a grouping, and the grouped census never sees a
-#   buffer, so neither name carries the dimension it does not depend on. Building the
-#   name in one place keeps the readers from drifting from the writer in run_idw_city().
+#   The adults carry no groups and do not depend on the buffer. Building the name in one
+#   place keeps the readers from drifting from the writer in run_idw_city().
 #
 #' @Written_by : Marcos Paulo
 #' @Updated_on : August 2026
 # --------------------------------------------------------------------------------------------
-idw_artifact_path <- function(dir_idw, city_id, what, buffer_km = NULL, suffix = "") {
+idw_artifact_path <- function(dir_idw, city_id, what, buffer_km = NULL) {
   buffer_tag <- if (is.null(buffer_km)) "" else sprintf("_%dkm", buffer_km)
 
-  here::here(dir_idw, city_id,
-             sprintf("%s%s%s_%s.parquet", city_id, buffer_tag, suffix, what))
+  here::here(dir_idw, city_id, sprintf("%s%s_%s.parquet", city_id, buffer_tag, what))
 }
 
 
@@ -768,15 +764,14 @@ idw_artifact_path <- function(dir_idw, city_id, what, buffer_km = NULL, suffix =
 #' @param what     string; "idw_exposure" or "indiv_groups".
 #' @param buffer_km numeric or NULL; buffer the artifact was built with. Pass NULL for
 #                   "indiv_groups", which does not depend on it.
-#' @param suffix   string; optional grouping tag, e.g. "_income". Default "".
 #
 #' @return  data.table with the artifact's contents.
 #
 #' @Written_by : Marcos Paulo
 #' @Updated_on : August 2026
 # --------------------------------------------------------------------------------------------
-read_idw_artifact <- function(dir_idw, city_id, what, buffer_km = NULL, suffix = "") {
-  path <- idw_artifact_path(dir_idw, city_id, what, buffer_km, suffix)
+read_idw_artifact <- function(dir_idw, city_id, what, buffer_km = NULL) {
+  path <- idw_artifact_path(dir_idw, city_id, what, buffer_km)
 
   if (!file.exists(path)) {
     stop("IDW artifact not found: ", path)
@@ -798,9 +793,9 @@ read_idw_artifact <- function(dir_idw, city_id, what, buffer_km = NULL, suffix =
 #' @param socio_var     string; "education" or "income", stamped on every row.
 #' @param group_col     string; socioeconomic group column.
 #' @param group_values  integer; the groups to estimate, lowest first. The top value is
-#                       the omitted reference, e.g. 1:6 for the education levels.
-#' @param group_type    string; what a group is, stamped on every row: "level",
-#                       "graduate", "quintile" or "decile".
+#                       the omitted reference, e.g. 1:5 for the education groups.
+#' @param group_type    string; what a group is, stamped on every row: "group",
+#                       "level", "bachelor", "quintile" or "decile".
 #' @param year          integer; exposure year to keep.
 #' @param buffer_km     numeric; buffer the exposure was built with.
 #' @param pollutants    character vector; pollutants to keep. Default pm10/pm25.
@@ -824,16 +819,17 @@ read_idw_artifact <- function(dir_idw, city_id, what, buffer_km = NULL, suffix =
 #   the caller, which is what stops the three tables from disagreeing about which run
 #   produced them.
 #
-#   The reference is always the top group: Graduate for the six education levels and for
-#   the graduate comparison (1 = non-graduate, 2 = graduate), the top quintile or decile
-#   for income. group_type names the grouping on every row, so tables and figures can
-#   label the groups. pollutants/summary_pattern/ci_pattern/conf_level/normalized/se_type
+#   The reference is always the top group: Bachelor's or more for the five education
+#   groups and for the bachelor's comparison (1 = below a bachelor's degree, 2 = the
+#   rest), Graduate for the six education levels, the top quintile or decile for income.
+#   group_type names the grouping on every row, so tables and figures can label the
+#   groups. pollutants/summary_pattern/ci_pattern/conf_level/normalized/se_type
 #   default to the paper's specification; this doc block is their one home, so the
 #   calling script states only what actually varies by city -- its data, geography and
 #   grouping -- plus the year and buffer it was built with.
 #
 #   ci_pattern covers the annual means as well as the exceedance hours, because the
-#   appendix's mean-concentration table reports a non-graduate-vs-graduate p-value (top
+#   appendix's mean-concentration table reports a below-bachelor's p-value (top
 #   versus lowest group for income) that only the regression can supply. The figures
 #   draw the exceedance outcomes only and filter the avg rows out themselves; see
 #   generate_exposure_plots.R.
@@ -1038,51 +1034,6 @@ save_exposure_tables <- function(tables, out_dir, buffer_km, year) {
   }
 
   invisible(files)
-}
-
-
-# --------------------------------------------------------------------------------------------
-# Function: assign_education_level
-#
-#' @param dt      data.table of individuals; modified in place. Must contain educ_years and
-#                 the band columns.
-#' @param bands   character; the six 0/1 education-band columns, lowest level first
-#                 (education_level_bands in config/analysis_settings.R).
-#' @param out_col string; name of the integer level column to create. Default "edu_level".
-#
-#' @return  the same data.table, invisibly, with `out_col` added: k where band k is 1,
-#           NA where educ_years is missing. Stops if a reporting row is in 0 or 2+ bands.
-#
-#' @details
-#   The paper's socioeconomic groups, replacing education quintiles.
-#   Each census module derives the bands from the harmonized educ_years with its own
-#   source rules (Bogota 2018 records secondary complete as 11; Sao Paulo codes
-#   unfinished graduacao as 14), so the level is read from the bands rather than re-cut
-#   from educ_years here. Unlike assign_socio_group(), a level never splits a tied
-#   schooling value, and a level with no adults stays empty rather than imputed.
-#
-#' @Written_on : October 2026
-#' @Written_by : Marcos Paulo
-# --------------------------------------------------------------------------------------------
-assign_education_level <- function(dt, bands, out_col = "edu_level") {
-
-  # Every adult reporting education must sit in exactly one band.
-  reporting <- !is.na(dt$educ_years)
-  n_bands   <- Reduce(`+`, lapply(bands, function(b) dt[[b]]))[reporting]
-
-  if (anyNA(n_bands) || any(n_bands != 1)) {
-    stop(sum(is.na(n_bands) | n_bands != 1),
-         " reporting row(s) are not in exactly one education band.")
-  }
-
-  # Level k marks band k; rows without education keep NA.
-  level <- rep(NA_integer_, nrow(dt))
-  for (k in seq_along(bands)) {
-    level[reporting & dt[[bands[k]]] %in% 1] <- k
-  }
-
-  dt[, (out_col) := level]
-  invisible(dt)
 }
 
 

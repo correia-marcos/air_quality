@@ -1,17 +1,25 @@
 # Specification sensitivity: geographic support, IDW buffer and exponent, education groups
 
-November 2026: the paper's groups are now the six education levels, and its headline
-test compares non-graduates (levels 1-5) with graduates. The paper baseline of this
-exercise is therefore the `edu_graduate` grouping (`graduate_3km`, `graduate_20km`);
-frozen quintiles remain a declared variant and stay first in declaration order because
-the other groupings reuse their Design B exposure. São Paulo's census recode of
-November 2026 changed its manuscript adult-groups file, so its inputs must be
-re-frozen before the next run; the results below predate both changes.
+26 November 2026: the censuses now code education by completed level, and the paper's
+groups are five: None, Below secondary, Secondary, Some tertiary and Bachelor's or more.
+Its headline test compares adults below a bachelor's degree (levels 1–4) with the rest
+(levels 5–6). The paper baseline of this exercise is therefore the `edu_bachelor`
+grouping (`bachelor_3km`, `bachelor_20km`); the five groups (`edu_group5`) and the six
+levels stay declared variants, and the graduate comparison of 19 November is dropped.
+Frozen quintiles remain first in declaration order because the other groupings reuse
+their Design B (re-interpolation at the coarser support) exposure. The recode changes
+the manuscript adult-groups files of Bogotá, Santiago and São Paulo, so all three cities
+must be re-frozen before the next run; the results below predate it.
+
+The three designs keep their letters, and each is named wherever it appears: Design A
+(exposure aggregation), Design B (re-interpolation at the coarser support) and Design C
+(reclassification by area education).
 
 October 2026: the exercise grew beyond geographic resolution and is now the
-specification-sensitivity analysis. **Design A is the primary design**, estimated on a grid
-of IDW buffers (1–20 km) and exponents (1 and 2); Designs B and C are robustness checks at
-3 and 20 km with exponent 1. Its scripts, functions and outputs moved to
+specification-sensitivity analysis. **Design A (exposure aggregation) is the primary
+design**, estimated on a grid of IDW buffers (1–20 km) and exponents (1 and 2); Design B
+(re-interpolation at the coarser support) and Design C (reclassification by area
+education) are robustness checks at 3 and 20 km with exponent 1. Its scripts, functions and outputs moved to
 `specification_sensitivity/` subfolders, the pilot of a subfolder layout; the
 [folder README](../scripts/process_data/specification_sensitivity/README.md) is the file
 map. Inputs were re-frozen on 14 October 2026 from the 13 October manuscript products; the
@@ -95,10 +103,10 @@ numerical thresholds: PM10 IT1/IT2 = 150/100 and PM2.5 IT1/IT2 = 75/50. These ar
 peak-exposure outcomes, not WHO daily-compliance statistics. Missing hourly estimates
 do not count as zero exposure. Report observed hours with threshold counts.
 
-Individual education quintiles are taken from the maintained adult-group products,
-formed before exposure selection. Their assignment is frozen: schooling ties depend
-on geographic ID and row order, so re-cutting after geographic aggregation would change
-the classification. Person weights remain unit weights for Bogotá/Santiago and existing
+Individual education quintiles are cut once, at the freeze, from the manuscript adults
+(`*_indiv_groups.parquet`, in census order) with `assign_socio_group()`, before exposure
+selection. Their assignment is then frozen: schooling ties depend on geographic ID and
+row order, so re-cutting after geographic aggregation would change the classification. Person weights remain unit weights for Bogotá/Santiago and existing
 IBGE expansion weights for São Paulo. Adults are 25 or older under existing processing.
 
 | City | Included supports | Specific qualification |
@@ -146,7 +154,7 @@ the aggregation weights and support. The between/within identity and non-increas
 variance are checked along each validated nested branch; no monotonicity is imposed on
 the inequality gap or across the sector/locality branches.
 
-## Design B: reconstructed exposure inputs
+## Design B: re-interpolation at the coarser support
 
 Dissolve finest polygons, construct new points, calculate new distances in the fixed city
 CRS, apply the original eligibility rule, and rerun the maintained IDW estimator. Geometry
@@ -170,7 +178,7 @@ Bogotá municipio, Santiago comuna, and São Paulo município remain visible eve
 coverage or few clusters. Their gaps and profiles are descriptive; undefined contrasts
 remain unavailable. No automatic larger buffer or fewer socioeconomic groups is used.
 
-## Design C: classification only
+## Design C: reclassification by area education
 
 Keep finest exposure fixed. Compute each area's mean education using education-reporting
 population as denominator, then apply the repository's cumulative-population grouping
@@ -297,9 +305,9 @@ the people the set loses), and the change from the set's own 3 km estimate the s
 *Checks.* Wherever a set keeps a pollutant's whole network, its exposure must equal the
 default grid file at the same buffer (`default_anchors`). The default Design A gaps are
 recomputed and must equal the saved grid; set samples must sit inside the default samples
-and nest in the buffer; both decompositions must add up. Four groupings: the paper's
-non-graduate against graduate comparison, the six education levels, the frozen quintiles
-and quintiles with split ties. The variance decomposition is not rerun for the sets.
+and nest in the buffer; both decompositions must add up. Five groupings: the paper's
+comparison of adults below a bachelor's degree with the rest, the five education groups,
+the six education levels, the frozen quintiles and quintiles with split ties. The variance decomposition is not rerun for the sets.
 
 ## Specification panel and variance decomposition
 
@@ -326,7 +334,7 @@ two buffers and one exponent and change several things at once.
 | `gap`, `low_mean`, `high_mean`, `normalized_pct`, `standardized_gap`, `sd0` | estimate | lowest minus highest group; 100(low/high − 1); gap / sd0 of this specification | outcome units; %; SD |
 | `gap_paper_sd` | estimate | gap / sd0 of the paper baseline: one fixed scale per city and outcome | SD |
 | `se`, `lower`, `upper`, `inference_status` | estimate | HC1 where the existing screens pass | outcome units |
-| `gap_paper`, `delta_vs_paper`, `n_choices_vs_paper`, `sign_change_vs_paper` | reference | paper baseline (non-graduates against graduates, finest, 3 km, exponent 1), change from it, choices changed | outcome units; count |
+| `gap_paper`, `delta_vs_paper`, `n_choices_vs_paper`, `sign_change_vs_paper` | reference | paper baseline (below a bachelor's degree against the rest, finest, 3 km, exponent 1), change from it, choices changed | outcome units; count |
 | `gap_ref_exposure`, `delta_exposure_total`, `delta_exposure_fixed_sample`, `delta_exposure_composition` | reference | change from 3 km and exponent 1 at the same grouping and support, decomposed | outcome units |
 | `gap_ref_fine`, `delta_resolution` | reference | change from the finest support at the same specification (same people) | outcome units |
 
@@ -392,6 +400,8 @@ grouping. Every alternative uses the same people and weights as the quintile run
 | `edu_quintile_split` | Quintiles; each tied value split across adjacent quintiles in proportion | Q1 − Q5 | `quintile_split/` |
 | `edu_group3` | Three attainment groups: bands 1–2, 3–4, 5–6 below | Below secondary − bachelor's or more | `education_group3/` |
 | `edu_level` | The six attainment bands below | None − graduate | `education_level/` |
+| `edu_group5` | The paper's five groups: levels 1–4, then 5–6 merged | None − bachelor's or more | `education_group5/` |
+| `edu_bachelor` | Paper baseline: levels 1–4 against 5–6 | Below bachelor's − bachelor's or more | `bachelor/` |
 
 Split quintiles (`split_socio_group_cells()`) give every adult with one schooling value the
 same shares of the quintiles that value spans, so each quintile holds exactly 20% of the
@@ -410,21 +420,25 @@ The attainment groupings use the six bands each census module derives from the h
 | 5 | `college_complete` | Bachelor's | 3 Bachelor's or more | 18.8 | 15.1 | 14.5 |
 | 6 | `graduate_educ` | Graduate | 3 Bachelor's or more | 8.1 | 3.5 | 3.4 |
 
-Percentages are shares of education-reporting adults; the three groups hold 31.5/41.5/27.0
-(Bogotá), 32.7/48.7/18.6 (Santiago) and 52.3/29.8/17.9 (São Paulo). `assign_education_level()`
-reads the level from the bands, so each source's own rules apply, and every reporting adult
-must fall in exactly one band. A city's groups are those populated in its frozen population,
+Percentages are shares of education-reporting adults in the frozen inputs of October
+2026, before the completed-level recode; the three groups hold 31.5/41.5/27.0 (Bogotá),
+32.7/48.7/18.6 (Santiago) and 52.3/29.8/17.9 (São Paulo). Since 26 November 2026 each
+census file carries `edu_level`, cut from completed years by `assign_education_levels()`
+with one set of cut points for every city, and the merged groupings map it
+(`education_group_maps`). A city's groups are those populated in its frozen population,
 so São Paulo's structurally empty level 4 is never imputed. The six-band endpoints are
 small (1.8–5.6% and 3.4–8.1%), and in Bogotá level 1 is less exposed than level 2. The three
 groups keep every group large and populated in every city; they are the recommended
 headline, pending the coauthors' decision, with the six-band profiles as a supplement.
 
-The bands are not coded identically across censuses. Bogotá 2018 provides only
-`P_NIVEL_ANOSR`, the highest level attended without a completion flag; the public person
-files for Bogotá and Cundinamarca do not contain `P_NIVEL_ANOS`. Its "Universitario"
-(17 years) therefore includes non-completers: 16.7% of adults aged 25 or older at that
-level report current attendance (10.8% at técnica/tecnológica). São Paulo maps incomplete
-college down to 12 and Santiago uses years approved. Technical tertiary degrees sit in
+Until 26 November 2026 the bands were not coded identically across censuses. Bogotá
+2018 provides only `P_NIVEL_ANOSR`, the highest level reached without its last grade;
+the public person files for Bogotá and Cundinamarca do not contain `P_NIVEL_ANOS`. Its
+"Universitario" (17 years) therefore included current students: 16.7% of adults aged 25
+or older at that level report attendance (10.8% at técnica/tecnológica); they are now
+coded one step below the level (`PA_ASISTENCIA`), as São Paulo codes current students.
+Santiago used years approved; it now codes tertiary levels by the completion flag `p15a`.
+See `doc/reference/data_dictionary.md` §7 for the crosswalks. Technical tertiary degrees sit in
 "Some tertiary" in Bogotá and Santiago; Brazilian tecnólogo degrees are expected among
 completed graduação (17), which has not been verified against the IBGE codebook. These
 differences matter for cross-city magnitudes more than for within-city resolution changes.

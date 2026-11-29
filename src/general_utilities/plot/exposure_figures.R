@@ -3,14 +3,15 @@
 # ============================================================================================
 #' @Goal: Functions for exposure-by-group figures.
 #
-#' @Description: Exposure across the socioeconomic distribution: quintile levels, kernel
-# densities, hours above WHO targets, and regression gaps with clustered intervals.
+#' @Description: Exposure across the socioeconomic distribution: quintile levels,
+# rainclouds of the weighted exposure distribution, hours above WHO targets, and
+# regression gaps with clustered intervals.
 # Scripts source these definitions directly, build named plots, then save them separately.
 #
 #' @Summary:
 #   1. plot_exposure_by_quintile
 #   2. plot_exposure_by_quintile_with_ci
-#   3. compute_exposure_level_weights / plot_exposure_density_by_level
+#   3. compute_exposure_group_weights / weighted_quantile / plot_exposure_raincloud
 #   4. plot_scatter_pollutants
 #   5. plot_hours_above_target_by_quintile
 #   6. plot_group_ci
@@ -435,54 +436,84 @@ plot_exposure_by_quintile_with_ci <- function(
 
 
 # ----------------------------------------------------------------------------------------
-# Function: compute_exposure_level_weights
+# Function: compute_exposure_group_weights
 #
-#' @param groups_file IDW individual-groups Parquet with geo_id, educ_years, the band
-#                    columns and person_weight.
-#' @param bands       character; the six band columns, lowest level first
-#                    (education_level_bands).
-#' @return data.table with one row per geo_id and edu_level, and level_population.
-#' @details Uses the interpolation stage's adults (25+) and assigns their education
-#          level with assign_education_level(). Reads only the required columns, sums
-#          positive observed weights and writes no files.
+#' @param groups_file    IDW individual-groups Parquet with geo_id, edu_level and
+#                       person_weight (the census edu_level travels with the adults).
+#' @param group_of_level integer; the group of each education level, lowest level first
+#                       (education_group5_of_level).
+#
+#' @return data.table with one row per geo_id and group, and group_population (the
+#          summed person weights of the group's adults in the unit).
+#
+#' @details Uses the interpolation stage's adults (25+). Reads only the required
+#          columns, sums positive observed weights and writes no files.
 # ----------------------------------------------------------------------------------------
-compute_exposure_level_weights <- function(groups_file, bands) {
+compute_exposure_group_weights <- function(groups_file, group_of_level) {
   groups <- data.table::as.data.table(arrow::read_parquet(groups_file,
-    col_select = tidyselect::all_of(c("geo_id", "educ_years", bands, "person_weight"))))
+    col_select = tidyselect::all_of(c("geo_id", "edu_level", "person_weight"))))
   groups[, geo_id := safe_chr(geo_id)]
-  assign_education_level(groups, bands)
-  groups[!is.na(edu_level) & !is.na(person_weight) & person_weight > 0,
-    .(level_population = sum(person_weight)), by = .(geo_id, edu_level)]
+  groups[, group := group_of_level[edu_level]]
+  groups[!is.na(group) & !is.na(person_weight) & person_weight > 0,
+    .(group_population = sum(person_weight)), by = .(geo_id, group)]
+}
+
+# ----------------------------------------------------------------------------------------
+# Function: weighted_quantile
+#
+#' @param x     numeric; values.
+#' @param w     numeric; non-negative weights, one per value.
+#' @param probs numeric in (0, 1]; the cumulative weight shares to read.
+#
+#' @return numeric; for each p, the smallest x whose cumulative weight share is at
+#          least p (the inverse of the weighted distribution function).
+# ----------------------------------------------------------------------------------------
+weighted_quantile <- function(x, w, probs) {
+  ord   <- order(x)
+  x     <- x[ord]
+  share <- cumsum(w[ord]) / sum(w)
+  vapply(probs, function(p) x[which(share >= p)[1L]], numeric(1))
 }
 
 # --------------------------------------------------------------------------------------------
-# Function: plot_exposure_density_by_level
+# Function: plot_exposure_raincloud
 #
-#' @param exposure Geographic-unit exposure table read from the IDW Parquet file.
-#' @param level_weights Table from compute_exposure_level_weights().
-#' @param level_labels character; legend label of each level, lowest first
-#                     (education_level_labels).
-#' @param city_id     string; context label for messages, e.g. "cdmx_2020".
-#' @param buffer_km   numeric; buffer the exposure was interpolated with.
-#' @param pollutant   string; "pm10" or "pm25".
-#' @param city_label  string; plot title.
-#' @param year_filter integer or NULL; restrict to one exposure year.
-#' @param bw_adjust   numeric; passed to geom_density(adjust = ). Default 1.
-#' @param x_trim_q    numeric in (0, 1); drop the tail above this population-weighted
-#                     quantile, so a few extreme units cannot flatten the figure.
-#                     Default 0.995.
+#' @param exposure      Geographic-unit exposure table read from the IDW Parquet file.
+#' @param group_weights Table from compute_exposure_group_weights().
+#' @param group_labels  character; axis label of each group, lowest first
+#                      (education_group5_labels).
+#' @param group_colours character; fill of each group's density, lowest first
+#                      (exposure_group_colours).
+#' @param city_id       string; context label for messages, e.g. "cdmx_2020".
+#' @param buffer_km     numeric; buffer the exposure was interpolated with.
+#' @param pollutant     string; "pm10" or "pm25".
+#' @param city_label    string; plot title.
+#' @param year_filter   integer or NULL; restrict to one exposure year.
+#' @param bw_adjust     numeric; multiplies the density bandwidth. Default 1.
+#' @param x_trim_q      numeric in (0, 1); drop the tail above this population-weighted
+#                      quantile, so a few extreme units cannot flatten the figure.
+#                      Default 0.995.
 #
-#' @return ggplot object; one weighted density curve per education level.
-#          Does not modify inputs, read files or save the figure.
+#' @return ggplot object; one row per education group: a half-violin of the
+#          population-weighted density above a box of weighted quantiles. Does not
+#          modify inputs, read files or save the figure.
 #
 #' @details
 #   The distribution of a metropolitan area's exposure as its residents experience it, cut
-#   by education. Exposure is a property of the geographic unit, but the levels are
-#   defined over people, so each unit enters once per level, weighted by how many of that
-#   level's adults live there. That is what makes the curves population weighted rather
-#   than unit weighted, and it is the definition the caption states.
+#   by education. Exposure is a property of the geographic unit, but the groups are
+#   defined over people, so each unit enters once per group, weighted by how many of that
+#   group's adults live there. That is what makes every element population weighted
+#   rather than unit weighted, and it is the definition the caption states.
 #
-#   The levels come from the individual artifact, which the interpolation stage already
+#   Each half-violin is stats::density() of the unit values with the adults' weights,
+#   the bandwidth geom_density() uses (bw.nrd0 of the unit values, times bw_adjust),
+#   evaluated on the common range of the trimmed sample; heights share one scale, so
+#   the areas compare. A group with fewer than two units has no density, only its box.
+#   The box spans the weighted 25th to 75th percentiles with a line at the median; the
+#   whiskers reach the weighted 5th and 95th percentiles (weighted_quantile()). The units
+#   are areas, not people, so they are not drawn as points; the caption counts them.
+#
+#   The groups come from the individual artifact, which the interpolation stage already
 #   restricted to adults, so the figure and the regressions share one definition.
 #
 #   TRIMMING TIES: units served by the same stations share one exposure value, so many can
@@ -494,12 +525,13 @@ compute_exposure_level_weights <- function(groups_file, bands) {
 #
 #' @Written_on : April 2026
 #' @Written_by : Marcos Paulo
-#' @Updated_on : August 2026
+#' @Updated_on : November 2026
 # --------------------------------------------------------------------------------------------
-plot_exposure_density_by_level <- function(
+plot_exposure_raincloud <- function(
     exposure,
-    level_weights,
-    level_labels,
+    group_weights,
+    group_labels,
+    group_colours,
     city_id,
     buffer_km,
     pollutant   = "pm25",
@@ -510,7 +542,7 @@ plot_exposure_density_by_level <- function(
 ) {
 
   exposure <- data.table::copy(data.table::as.data.table(exposure))
-  weights <- data.table::copy(data.table::as.data.table(level_weights))
+  weights  <- data.table::copy(data.table::as.data.table(group_weights))
 
   x_col <- paste0("avg_", pollutant)
   if (!x_col %in% names(exposure)) stop("Column ", x_col, " not found for ", city_id)
@@ -521,37 +553,76 @@ plot_exposure_density_by_level <- function(
   weights[, geo_id := reconcile_geo_ids(geo_id, exposure$geo_id, label = city_id)]
 
   dt <- merge(exposure[, .SD, .SDcols = c("geo_id", x_col)], weights, by = "geo_id")
-  dt <- dt[!is.na(get(x_col)) & level_population > 0]
+  dt <- dt[!is.na(get(x_col)) & group_population > 0]
+  data.table::setnames(dt, x_col, "x")
 
   if (nrow(dt) == 0L) stop("No exposure rows matched the census for ", city_id)
 
-  # Trim the upper tail at a population-weighted quantile.
-  ord <- order(dt[[x_col]])
-  xs  <- dt[[x_col]][ord]
-  ws  <- dt$level_population[ord]
-  cutoff <- xs[which(cumsum(ws) / sum(ws) >= x_trim_q)[1L]]
+  # Trim the upper tail at a population-weighted quantile; see @details: trimming ties.
+  cutoff    <- weighted_quantile(dt$x, dt$group_population, x_trim_q)
   tie_steps <- 2L * 100L + 779L
   tie_bound <- 2 * tie_steps * 2^-53 / (1 - tie_steps * 2^-53)
-  if (is.finite(cutoff)) dt <- dt[get(x_col) <= cutoff * (1 + tie_bound)]
-  dt[, level := factor(edu_level, levels = seq_along(level_labels), labels = level_labels)]
+  if (is.finite(cutoff)) dt <- dt[x <= cutoff * (1 + tie_bound)]
 
-  ggplot2::ggplot(
-    dt,
-    ggplot2::aes(x = .data[[x_col]], weight = level_population,
-                 colour = level, fill = level)
-  ) +
-    ggplot2::geom_density(alpha = 0.15, adjust = bw_adjust, linewidth = 0.8) +
-    ggplot2::scale_colour_viridis_d(name = "Education", option = "D", drop = FALSE) +
-    ggplot2::scale_fill_viridis_d(name = "Education", option = "D", drop = FALSE) +
+  # Weighted density of each group with two or more units, on one common range.
+  x_range  <- range(dt$x)
+  densities <- dt[, if (.N >= 2L) {
+    d <- stats::density(x, weights = group_population / sum(group_population),
+                        bw = stats::bw.nrd0(x), adjust = bw_adjust, n = 512L,
+                        from = x_range[1], to = x_range[2])
+    list(x = d$x, density = d$y)
+  }, by = group]
+  densities[, height := 0.8 * density / max(density)]
+
+  # Weighted quantiles of each group and the number of units behind it.
+  boxes <- dt[, {
+    q <- weighted_quantile(x, group_population, c(0.05, 0.25, 0.5, 0.75, 0.95))
+    list(q05 = q[1], q25 = q[2], q50 = q[3], q75 = q[4], q95 = q[5], n_units = .N)
+  }, by = group]
+  data.table::setorder(boxes, group)
+
+  units_note <- paste0(group_labels[boxes$group], " ",
+                       prettyNum(boxes$n_units, big.mark = ","), collapse = "; ")
+  caption <- paste0("Half-violins: population-weighted density of each group's adults.\n",
+                    "Boxes: weighted quartiles and median; whiskers: weighted 5th to 95th ",
+                    "percentiles.\nGeographic units per group: ", units_note, ".")
+  ink <- "#191919"
+
+  ggplot2::ggplot() +
+    ggplot2::geom_ribbon(
+      data = densities,
+      ggplot2::aes(x = x, ymin = group, ymax = group + height, group = group,
+                   fill = factor(group, levels = seq_along(group_labels))),
+      colour = NA) +
+    ggplot2::geom_segment(
+      data = boxes,
+      ggplot2::aes(x = q05, xend = q95, y = group - 0.15, yend = group - 0.15),
+      colour = ink, linewidth = 0.4) +
+    ggplot2::geom_rect(
+      data = boxes,
+      ggplot2::aes(xmin = q25, xmax = q75, ymin = group - 0.25, ymax = group - 0.05),
+      fill = "white", colour = ink, linewidth = 0.4) +
+    ggplot2::geom_segment(
+      data = boxes,
+      ggplot2::aes(x = q50, xend = q50, y = group - 0.25, yend = group - 0.05),
+      colour = ink, linewidth = 0.9) +
+    ggplot2::scale_fill_manual(values = stats::setNames(group_colours,
+                                                        seq_along(group_labels)),
+                               guide = "none") +
+    ggplot2::scale_y_continuous(breaks = seq_along(group_labels), labels = group_labels,
+                                limits = c(0.6, length(group_labels) + 0.85),
+                                expand = ggplot2::expansion(0)) +
     ggplot2::labs(
-      x     = bquote(.(toupper(pollutant)) ~ "(" * mu * "g/m" ^ 3 * ")"),
-      y     = "Density",
-      title = city_label,
-      subtitle = paste0("Stations within ", buffer_km, " km")
+      x        = bquote(.(toupper(pollutant)) ~ "(" * mu * "g/m" ^ 3 * ")"),
+      y        = NULL,
+      title    = city_label,
+      subtitle = paste0("Stations within ", buffer_km, " km"),
+      caption  = caption
     ) +
-    ggplot2::theme(legend.position = "bottom",
-                   panel.grid.minor = ggplot2::element_blank(),
-                   plot.title = ggplot2::element_text(face = "bold"))
+    ggplot2::theme(panel.grid.minor   = ggplot2::element_blank(),
+                   panel.grid.major.y = ggplot2::element_blank(),
+                   plot.title         = ggplot2::element_text(face = "bold"),
+                   plot.caption       = ggplot2::element_text(hjust = 0, size = 8))
 }
 
 

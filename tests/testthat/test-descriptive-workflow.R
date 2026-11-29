@@ -60,7 +60,8 @@ test_that("descriptive targets track city inputs and regenerate individual check
                        educ_years = c(5, 15), adult = 1,
                        no_education = 0, high_school_incomplete = c(1, 0),
                        high_school_complete = 0, college_incomplete = c(0, 1),
-                       college_complete = 0, graduate_educ = 0)
+                       college_complete = 0, graduate_educ = 0,
+                       edu_level = c(2L, 4L))
   distances <- data.frame(geo_id = c("a", "b"), station = c("A", "B"),
                            distance_km = c(1, 2))
   quote_text <- function(x) encodeString(x, quote = '"')

@@ -27,8 +27,6 @@ source(here::here("src", "general_utilities", "base_utils.R"))
 source(here::here("src", "general_utilities", "process", "geo_ids.R"))
 source(here::here("src", "general_utilities", "process", "diagnostics.R"))
 source(here::here("src", "general_utilities", "process", "station_socio.R"))
-# assign_education_level() groups the adults of the availability table by education level
-source(here::here("src", "general_utilities", "process", "exposure_regressions.R"))
 
 # The shared settings define the year, pollutants and availability measure
 source(here::here("config", "analysis_settings.R"))
@@ -194,8 +192,8 @@ threshold_exceedances <- data.table::rbindlist(list(exceed_bogota,
                                                     exceed_sp))
 
 # Average each station's share of available readings into the census units within the
-# buffer, then into the adults of each education level
-missing_level_bogota <- compute_missing_by_group(
+# buffer, then into the adults of each education group
+missing_group_bogota <- compute_missing_by_group(
   city           = "Bogota",
   city_order     = 1L,
   pollution_dir  = clean_bogota,
@@ -206,11 +204,11 @@ missing_level_bogota <- compute_missing_by_group(
   year           = analysis_year,
   report         = availability_report,
   method         = missing_group_method,
-  bands          = education_level_bands,
+  group_of_level = education_group5_of_level,
   buffer_km      = missing_group_buffer_km,
   distance_power = idw_distance_power)
 
-missing_level_cdmx <- compute_missing_by_group(
+missing_group_cdmx <- compute_missing_by_group(
   city           = "Mexico City",
   city_order     = 2L,
   pollution_dir  = clean_cdmx,
@@ -221,11 +219,11 @@ missing_level_cdmx <- compute_missing_by_group(
   year           = analysis_year,
   report         = availability_report,
   method         = missing_group_method,
-  bands          = education_level_bands,
+  group_of_level = education_group5_of_level,
   buffer_km      = missing_group_buffer_km,
   distance_power = idw_distance_power)
 
-missing_level_santiago <- compute_missing_by_group(
+missing_group_santiago <- compute_missing_by_group(
   city           = "Santiago",
   city_order     = 3L,
   pollution_dir  = clean_santiago,
@@ -236,11 +234,11 @@ missing_level_santiago <- compute_missing_by_group(
   year           = analysis_year,
   report         = availability_report,
   method         = missing_group_method,
-  bands          = education_level_bands,
+  group_of_level = education_group5_of_level,
   buffer_km      = missing_group_buffer_km,
   distance_power = idw_distance_power)
 
-missing_level_sp <- compute_missing_by_group(
+missing_group_sp <- compute_missing_by_group(
   city           = "Sao Paulo",
   city_order     = 4L,
   pollution_dir  = clean_sp,
@@ -251,12 +249,12 @@ missing_level_sp <- compute_missing_by_group(
   year           = analysis_year,
   report         = availability_report,
   method         = missing_group_method,
-  bands          = education_level_bands,
+  group_of_level = education_group5_of_level,
   buffer_km      = missing_group_buffer_km,
   distance_power = idw_distance_power)
 
-missing_by_level <- data.table::rbindlist(list(missing_level_bogota, missing_level_cdmx,
-                                               missing_level_santiago, missing_level_sp))
+missing_by_group <- data.table::rbindlist(list(missing_group_bogota, missing_group_cdmx,
+                                               missing_group_santiago, missing_group_sp))
 
 # Sum person weights and count geographic units in each individual census file
 summary_bogota <- compute_city_census_summary(census_path  = micro_bogota,
@@ -330,10 +328,10 @@ save_table_parquet_csv(dt      = threshold_exceedances,
                        out_dir = outdir_exceed,
                        name    = paste0("days_and_hours_", analysis_year))
 
-# Save availability by education level and the census population summaries
-save_table_parquet_csv(dt      = missing_by_level,
+# Save availability by education group and the census population summaries
+save_table_parquet_csv(dt      = missing_by_group,
                        out_dir = outdir_missing,
-                       name    = paste0("missing_by_education_level_", analysis_year))
+                       name    = paste0("missing_by_education_group_", analysis_year))
 
 save_table_parquet_csv(dt      = census_summary,
                        out_dir = outdir_census,

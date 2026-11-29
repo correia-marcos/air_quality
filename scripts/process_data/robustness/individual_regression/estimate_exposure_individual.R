@@ -1,18 +1,18 @@
 # ========================================================================================
 # IDB: Air monitoring
 # ========================================================================================
-#' @Goal: Estimate the education-level exposure gaps with individual-level regressions.
+#' @Goal: Estimate the education-group exposure gaps with individual-level regressions.
 #
 #' @Description: Read the IDW exposure at individual_exposure_buffer_km and the adults
-# written by scripts/process_data/exposure/estimate_idw.R, then assign their six
-# education levels. compute_exposure_regressions_individual() regresses each person's
-# exposure on their level, a check on the group-level estimates of estimate_exposure.R.
+# written by scripts/process_data/exposure/estimate_idw.R, then group them into the
+# five education groups. compute_exposure_regressions_individual() regresses each
+# person's exposure on their group, a check on the estimates of estimate_exposure.R.
 # Save the combined table to data/processed/idw_regressions/.
 #
 #' @Summary:
 #   I.   Import data: source functions, set paths and read exposure and populations.
-#   II.  Process data: assign education levels, estimate each city's regressions and
-#        combine them.
+#   II.  Process data: group the adults by education, estimate each city's regressions
+#        and combine them.
 #   III. Save outputs: write the combined table.
 #
 #' @Date: November 2026
@@ -51,36 +51,37 @@ exposure_sp       <- read_idw_artifact(dir_idw, "sao_paulo_2010", "idw_exposure"
 # ========================================================================================
 # II: Process data
 # ========================================================================================
-# Assign each adult's education level from the census bands, in place
-assign_education_level(individual_bogota,   education_level_bands)
-assign_education_level(individual_cdmx,     education_level_bands)
-assign_education_level(individual_santiago, education_level_bands)
-assign_education_level(individual_sp,       education_level_bands)
+# Merge bachelor's and graduate degrees into the five education groups
+individual_bogota[,   edu_group5 := education_group5_of_level[edu_level]]
+individual_cdmx[,     edu_group5 := education_group5_of_level[edu_level]]
+individual_santiago[, edu_group5 := education_group5_of_level[edu_level]]
+individual_sp[,       edu_group5 := education_group5_of_level[edu_level]]
 
-# Regress each person's exposure on their education level, Graduate as the reference
+# Regress each person's exposure on their education group, Bachelor's or more as the
+# reference
 ci_ind_bogota   <- compute_exposure_regressions_individual(
   exposure_dt   = exposure_bogota,
   individual_dt = individual_bogota,
-  group_col     = "edu_level",
-  group_values  = seq_along(education_level_bands),
+  group_col     = "edu_group5",
+  group_values  = seq_along(education_group5_labels),
   year_filter   = analysis_year)
 ci_ind_cdmx     <- compute_exposure_regressions_individual(
   exposure_dt   = exposure_cdmx,
   individual_dt = individual_cdmx,
-  group_col     = "edu_level",
-  group_values  = seq_along(education_level_bands),
+  group_col     = "edu_group5",
+  group_values  = seq_along(education_group5_labels),
   year_filter   = analysis_year)
 ci_ind_santiago <- compute_exposure_regressions_individual(
   exposure_dt   = exposure_santiago,
   individual_dt = individual_santiago,
-  group_col     = "edu_level",
-  group_values  = seq_along(education_level_bands),
+  group_col     = "edu_group5",
+  group_values  = seq_along(education_group5_labels),
   year_filter   = analysis_year)
 ci_ind_sp       <- compute_exposure_regressions_individual(
   exposure_dt   = exposure_sp,
   individual_dt = individual_sp,
-  group_col     = "edu_level",
-  group_values  = seq_along(education_level_bands),
+  group_col     = "edu_group5",
+  group_values  = seq_along(education_group5_labels),
   year_filter   = analysis_year)
 
 # Label each run and combine the individual-regression estimates.
@@ -94,7 +95,7 @@ ci_individual <- data.table::rbindlist(
   fill = TRUE)
 
 ci_individual[, `:=`(year = analysis_year, buffer_km = individual_exposure_buffer_km,
-                     socioeconomic_var = "education", group_type = "level")]
+                     socioeconomic_var = "education", group_type = "group")]
 
 # ========================================================================================
 # III: Save outputs

@@ -22,11 +22,8 @@ missing_quintile_fixture <- function(root) {
     geo_id      = rep(paste0("g", 1:5), 3),
     distance_km = c(1, 2, 4, 6, 6,   6, 2, 1, 2, 6,   6, 6, 6, 6, 0.5))
   arrow::write_parquet(distances, file.path(root, "distances.parquet"))
-  bands <- c("no_education", "high_school_incomplete", "high_school_complete",
-             "college_incomplete", "college_complete", "graduate_educ")
   census <- data.frame(geo_id = paste0("g", 1:5), educ_years = c(0, 5, 12, 14, 17),
-                       person_weight = 1, adult = 1)
-  for (k in seq_along(bands)) census[[bands[k]]] <- as.numeric(seq_len(5) == k)
+                       person_weight = 1, adult = 1, edu_level = 1:5)
   arrow::write_parquet(census, file.path(root, "census.parquet"))
   list(panel = file.path(root, "panel"), dist = file.path(root, "distances.parquet"),
        census = file.path(root, "census.parquet"))
@@ -36,7 +33,6 @@ quintile_functions <- function() {
   env <- new.env(parent = globalenv())
   for (path in c("src/general_utilities/base_utils.R",
                  "src/general_utilities/process/geo_ids.R",
-                 "src/general_utilities/process/exposure_regressions.R",
                  "src/general_utilities/process/diagnostics.R")) {
     sys.source(here::here(path), env)
   }
@@ -52,9 +48,8 @@ test_that("both grouping methods give the hand-computed shares", {
   run <- function(fun, method, ...) suppressMessages(fun(
     city = "Fixture", city_order = 1L, pollution_dir = files$panel, dist_pq = files$dist,
     census_file = files$census, geo_id_col = "geo_id", pollutants = "pm10", year = 2023L,
-    method = method, bands = bands, buffer_km = 3, distance_power = 1, ...))
-  bands <- c("no_education", "high_school_incomplete", "high_school_complete",
-             "college_incomplete", "college_complete", "graduate_educ")
+    method = method, group_of_level = c(1L, 2L, 3L, 4L, 5L, 5L), buffer_km = 3,
+    distance_power = 1, ...))
 
   counts <- env$station_reading_counts(files$panel, "pm10", 2023L)
   data.table::setorder(counts, station)
@@ -70,7 +65,7 @@ test_that("both grouping methods give the hand-computed shares", {
 
   # IDW within 3 km, weights 1/d, reporting stations only: g1 = A; g2 = A and B at 2 km;
   # g3 and g4 = B; g5 has no reporting station within 3 km. Groups are the adults'
-  # education levels.
+  # five education groups.
   idw <- run(env$compute_missing_by_group, "idw", report = "available")
   expect_equal(idw$group, 1:4)
   expect_equal(idw$value, c(0.75, (0.75 * 0.5 + 0.5 * 0.5) / 1, 0.5, 0.5))

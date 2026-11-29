@@ -8,8 +8,8 @@
 # lowest-minus-highest education gap against the IDW buffer by exponent and by support,
 # the exponent difference, the samples and station weights behind each buffer, the
 # fixed-sample decomposition of the change from 3 km, and the variance shares of each
-# choice. The paper baseline only (non-graduates against graduates); other groupings
-# are in the tables. Writes PDFs to
+# choice. The paper baseline only (below a bachelor's degree against the rest); other
+# groupings are in the tables. Writes PDFs to
 # results/figures/specification_sensitivity/design_a/. Estimates nothing.
 #
 #' @Summary:
@@ -78,9 +78,10 @@ names(pdf_decomposition) <- names(pollutant_names)
 # ========================================================================================
 # II: Process data
 # ========================================================================================
-# 1. Baseline gaps (non-graduates against graduates) with panel labels; supports
+# 1. Baseline gaps (below a bachelor's degree against the rest) with panel labels;
+#    supports
 #    numbered from the finest (1)
-baseline_gaps <- design_a_panel_labels(contrasts[grouping == "edu_graduate"], city_labels)
+baseline_gaps <- design_a_panel_labels(contrasts[grouping == "edu_bachelor"], city_labels)
 baseline_gaps <- merge(baseline_gaps, ladders[, .(city_id, level, fine_to_coarse)],
                        by = c("city_id", "level"))
 baseline_gaps[, `:=`(
@@ -91,8 +92,8 @@ baseline_gaps[, `:=`(
 support_caption <- paste("Supports, finest (1) to coarsest:",
   "Bogota fine unit, seccion, sector, localidad/municipio, municipio;",
   "Santiago zona, distrito, comuna; Sao Paulo area de ponderacao, municipio.",
-  "\nDesign A: the people of each buffer are fixed across supports; samples grow with",
-  "the buffer. Dashed line: 3 km, the paper's buffer.")
+  "\nDesign A (exposure aggregation): the people of each buffer are fixed across supports;",
+  "samples grow with the buffer. Dashed line: 3 km, the paper's buffer.")
 
 plots_finest <- lapply(names(pollutant_names), function(poll) {
   plot_design_a_gap_by_buffer(
@@ -100,14 +101,16 @@ plots_finest <- lapply(names(pollutant_names), function(poll) {
     series    = "exponent",
     title     = paste0(pollutant_names[[poll]],
                        ": Design A gap at the finest support, by IDW buffer and exponent"),
-    caption   = paste("Finest support, non-graduates against graduates. Each buffer",
+    caption   = paste("Finest support, below a bachelor's degree against the rest.",
+                      "Each buffer",
                       "has its own sample, which does not depend on the exponent."))
 })
 plots_supports <- lapply(names(pollutant_names), function(poll) {
   plot_design_a_gap_by_buffer(
     x       = baseline_gaps[pollutant == poll & distance_power == 1],
     series  = "support",
-    title   = paste0(pollutant_names[[poll]], ": Design A gap by IDW buffer and support"),
+    title   = paste0(pollutant_names[[poll]], ": Design A (exposure aggregation) gap by ",
+                     "IDW buffer and support"),
     legend  = "Support",
     caption = support_caption)
 })
@@ -148,10 +151,11 @@ sample_measures[, `:=`(city = factor(city_labels[city_id], levels = city_labels)
   pollutant = factor(pollutant_names[pollutant], levels = pollutant_names))]
 plot_samples <- plot_design_a_samples(
   x     = sample_measures,
-  title = "Design A samples and station weights by IDW buffer")
+  title = "Design A (exposure aggregation) samples and station weights by IDW buffer")
 
 # 4. Fixed-sample decomposition of the change from 3 km (finest support, exponent 1)
-parts <- decomposition[grouping == "edu_graduate" & level == "fine" & distance_power == 1]
+parts <- decomposition[grouping == "edu_bachelor" & level == "fine" &
+                         distance_power == 1]
 parts <- melt(parts[, .(city_id, outcome, buffer_km, `Total change` = total_change,
   `Exposure change, same people` = exposure_change,
   `Sample change` = sample_expansion - sample_contraction)],
@@ -176,7 +180,8 @@ shares[, `:=`(city = factor(city_labels[city_id], levels = city_labels),
   share_type = fifelse(share_type == "first_order", "First-order", "Total"))]
 plot_variance <- plot_variance_shares(
   x     = shares,
-  title = "Share of the variance of the Design A gap explained by each choice")
+  title = paste("Share of the variance of the Design A (exposure aggregation) gap",
+                "explained by each choice"))
 
 # ========================================================================================
 # III: Save outputs

@@ -130,7 +130,7 @@ list(
       year = analysis_year,
       report = availability_report,
       method = missing_group_method,
-      bands = education_level_bands,
+      group_of_level = education_group5_of_level,
       buffer_km = missing_group_buffer_km,
       distance_power = idw_distance_power)),
 
@@ -148,7 +148,7 @@ list(
       year = analysis_year,
       report = availability_report,
       method = missing_group_method,
-      bands = education_level_bands,
+      group_of_level = education_group5_of_level,
       buffer_km = missing_group_buffer_km,
       distance_power = idw_distance_power)),
 
@@ -166,7 +166,7 @@ list(
       year = analysis_year,
       report = availability_report,
       method = missing_group_method,
-      bands = education_level_bands,
+      group_of_level = education_group5_of_level,
       buffer_km = missing_group_buffer_km,
       distance_power = idw_distance_power)),
 
@@ -184,7 +184,7 @@ list(
       year = analysis_year,
       report = availability_report,
       method = missing_group_method,
-      bands = education_level_bands,
+      group_of_level = education_group5_of_level,
       buffer_km = missing_group_buffer_km,
       distance_power = idw_distance_power)),
 
@@ -333,7 +333,7 @@ list(
     save_table_parquet_csv(
       dt = education_availability_summary,
       out_dir = here::here("data", "processed", "missing_proportions"),
-      name = paste0("missing_by_education_level_", analysis_year)),
+      name = paste0("missing_by_education_group_", analysis_year)),
     format = "file"),
 
   targets::tar_target(census_summary_files,
@@ -492,7 +492,7 @@ list(
         match(paste0(stems, ".parquet"), basename(missing_dimension_files))]
       level_file <- education_availability_files[
         basename(education_availability_files) ==
-          sprintf("missing_by_education_level_%d.parquet", analysis_year)]
+          sprintf("missing_by_education_group_%d.parquet", analysis_year)]
       list(dimensions = setNames(lapply(files, arrow::read_parquet), stems),
            levels = arrow::read_parquet(level_file))
     }),

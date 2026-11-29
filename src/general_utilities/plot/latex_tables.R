@@ -380,14 +380,17 @@ table_missing_by_dimension <- function(
 #
 #' @param summary_dt data.table; exposure_group_summaries_* from estimate_exposure.R.
 #' @param test_dt    data.table; regression estimates whose group 1 coefficient is the
-#                    tested contrast: the graduate comparison for education
-#                    (exposure_ci_estimates_graduate_*), the income runs for income.
+#                    tested contrast: the bachelor's comparison for education
+#                    (exposure_ci_estimates_bachelor_*), the income runs for income.
 #' @param panel_cities character; cities to print, in panel order (the `city` values).
 #' @param panel_labels named character; city -> panel heading. Defaults to the city value,
 #                      which is the artefact's internal name ("CDMX"), not the paper's.
 #' @param group_labels character; column heading of each group, lowest first, for the
-#                    widest panel (education_level_labels, or "1".."10" for income).
-#' @param test_label string; what the p-value row tests, e.g. "non-graduate vs. graduate".
+#                    widest panel (education_group5_labels, or "1".."10" for income).
+#' @param test_label string; what the p-value row tests, e.g. "below bachelor's vs.
+#                    bachelor's or more".
+#' @param share_rows logical; add each group's share of the adults in the PM10 and
+#                    PM2.5 samples. Default FALSE.
 #' @param digits     integer; decimal places for the concentrations. Default 2.
 #
 #' @return  character vector; a bare LaTeX tabular, ready for writeLines().
@@ -395,14 +398,21 @@ table_missing_by_dimension <- function(
 #' @details
 #   The appendix's "mean and median concentration by group" table: one city panel per
 #   entry of panel_cities, four value rows per panel (PM10 mean/median, PM2.5 mean/median)
-#   and two p-value rows. Groups run across the columns.
+#   and two p-value rows, plus two share rows with share_rows = TRUE. Groups run
+#   across the columns.
 #
 #   The p-value is read off the group 1 coefficient of test_dt, whose top group is the
 #   omitted reference, rather than recomputed: p = 2 * pt(-|estimate / std_error|,
 #   df = n_clusters - 1), the t(G-1) distribution the confidence intervals use. For
-#   education, test_dt is the two-group regression of non-graduates (levels 1-5) against
-#   graduates; for income, the lowest against the top group. A cell is blank where the
-#   test is not identified. Cities whose panel has fewer groups than group_labels leave
+#   education, test_dt is the two-group regression of adults below a bachelor's degree
+#   (levels 1-4) against the rest; for income, the lowest against the top group. A cell
+#   is blank where the
+#   test is not identified.
+#
+#   The share rows report weighted_population of each group over the sum across groups,
+#   in percent, among the adults whose unit has the pollutant's annual mean: the sample
+#   behind each regression, so a reader can weigh a gap by the group it describes.
+#   Cities whose panel has fewer groups than group_labels leave
 #   the surplus cells blank, which lets CDMX's income quintiles and Sao Paulo's income
 #   deciles share one tabular.
 #
@@ -411,7 +421,8 @@ table_missing_by_dimension <- function(
 # --------------------------------------------------------------------------------------------
 latex_exposure_means_by_group <- function(summary_dt, test_dt, panel_cities,
                                           panel_labels = NULL, group_labels,
-                                          test_label, digits = 2L) {
+                                          test_label, share_rows = FALSE,
+                                          digits = 2L) {
   means <- data.table::as.data.table(summary_dt)[outcome == "avg"]
   ci    <- data.table::as.data.table(test_dt)[outcome == "avg" & group == 1]
 
@@ -435,6 +446,18 @@ latex_exposure_means_by_group <- function(summary_dt, test_dt, panel_cities,
       v <- sub[pollutant == poll & group == g, get(stat_col)]
       if (length(v) == 0L || is.na(v[1])) "" else formatC(v[1], format = "f",
                                                           digits = digits)
+    }, character(1))
+    paste0("    ", label, " & ", paste(vals, collapse = " & "), " \\\\")
+  }
+
+  # Each group's share of the pollutant's sample, in percent; see @details.
+  share_row <- function(sub, poll, label) {
+    pop   <- sub[pollutant == poll]
+    total <- sum(pop$weighted_population, na.rm = TRUE)
+    vals <- vapply(groups, function(g) {
+      v <- pop[group == g, weighted_population]
+      if (length(v) == 0L || is.na(v[1]) || total <= 0) "" else
+        formatC(100 * v[1] / total, format = "f", digits = 1L)
     }, character(1))
     paste0("    ", label, " & ", paste(vals, collapse = " & "), " \\\\")
   }
@@ -475,6 +498,12 @@ latex_exposure_means_by_group <- function(summary_dt, test_dt, panel_cities,
         strrep(" & ", n_groups - 1L), " \\\\"))
     }
 
+    if (share_rows) {
+      body <- c(body,
+                share_row(sub, "pm10", "Share of adults, $PM_{10}$ (\\%)"),
+                share_row(sub, "pm25", "Share of adults, $PM_{2.5}$ (\\%)"))
+    }
+
     if (i < length(panel_cities)) body <- c(body, "    \\midrule")
   }
 
@@ -490,7 +519,7 @@ latex_exposure_means_by_group <- function(summary_dt, test_dt, panel_cities,
 #' @param panel_labels named character; city -> panel heading. Defaults to the city value,
 #                      which is the artefact's internal name ("CDMX"), not the paper's.
 #' @param group_labels character or NULL; row label of each group, lowest first
-#                      (education_level_labels). NULL prints the group numbers.
+#                      (education_group5_labels). NULL prints the group numbers.
 #
 #' @return  character vector; a bare LaTeX tabular, ready for writeLines().
 #

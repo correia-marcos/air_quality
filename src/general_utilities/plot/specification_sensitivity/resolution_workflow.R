@@ -142,15 +142,17 @@ plot_resolution_designs <- function(tables, group_col, group_labels, group_name,
   plots$bogota_locality <- ggplot(x, aes(axis, gap, group = design, colour = design)) +
     geom_hline(yintercept = 0, colour = "grey70") + geom_line(linewidth = .4) +
     geom_point(size = 2) + facet_grid(design ~ pollutant, scales = "free_y",
-      labeller = labeller(design = c(A = "Design A", B_native = "Native B",
-                                     B_common = "Common B"))) +
+      labeller = labeller(design = c(A = "Design A (exposure aggregation)",
+                                     B_native = "Design B (re-interpolation), native",
+                                     B_common = "Design B (re-interpolation), common"))) +
     scale_colour_manual(values = c(A = "#263746", B_native = "#9B6137",
                                    B_common = "#718355")) +
     scale_x_discrete(labels = axis_labels, drop = TRUE) +
     labs(title = "Bogota: separate locality branch",
       x = "Geographic support (coarse to fine)",
          y = paste(gap_label, "(micrograms per cubic metre)"),
-           caption = "Descriptive comparisons.") +
+           caption = paste("Descriptive comparisons. Design B (re-interpolation at",
+                           "the coarser support): native and pairwise common samples.")) +
     theme(legend.position = "none", panel.grid.minor = element_blank())
   for (design_name in c("A", "B_common")) {
     x <- objects$differences[design == design_name & grepl("^avg", outcome) &
@@ -162,8 +164,10 @@ plot_resolution_designs <- function(tables, group_col, group_labels, group_name,
       geom_line(linewidth = .4) + geom_point(size = 2) +
       facet_wrap(vars(city, pollutant), ncol = 2, scales = "free") +
       scale_x_discrete(labels = axis_labels) +
-      labs(title = paste(if (design_name == "A") "Design A" else "Common-sample B",
-                      "- change relative to finest support"),
+      labs(title = paste(if (design_name == "A") "Design A (exposure aggregation)" else
+                           paste("Design B (re-interpolation at the coarser support),",
+                                 "common sample"),
+                         "- change relative to finest support"),
         x = "Geographic support (coarse to fine)",
         y = paste("Change in absolute", gap_label, "gap"),
         caption = paste("95% conditional geographic-cluster bootstrap intervals;",
@@ -186,7 +190,11 @@ plot_resolution_designs <- function(tables, group_col, group_labels, group_name,
         "Seccion" = "#527D93", "Distrito censal" = "#527D93", "Sector" = "#9B6137",
         "Comuna" = "#9B6137", "Localidad/municipio" = "#718355",
           "Municipio" = "#A06C7D")) +
-      labs(title = paste(if (design_name == "B_native") "Native B" else design_name,
+      labs(title = paste(c(A = "Design A (exposure aggregation)",
+                             B_native = paste("Design B (re-interpolation at the",
+                                              "coarser support), native sample"),
+                             C = paste("Design C (reclassification by area",
+                                       "education)"))[[design_name]],
                            "- full education-group profiles"),
         x = if (design_name == "C") "Area education group" else
           paste("Individual education", sub("s$", "", group_name)),
@@ -233,7 +241,9 @@ plot_resolution_monitoring <- function(tables, gap_label) {
     scale_colour_manual(values = c(PM10 = "#263746", `PM2.5` = "#9B6137")) +
     facet_wrap(vars(city, variable), ncol = 4, scales = "free") +
     scale_x_discrete(labels = axis_labels) +
-    labs(title = "Monitoring-matrix sensitivity under Design B", x = "Coarse to fine",
+    labs(title = paste("Monitoring-matrix sensitivity under Design B",
+                       "(re-interpolation at the coarser support)"),
+         x = "Coarse to fine",
          y = NULL, colour = NULL,
          caption = paste("Catalog, active, eligible and contributing",
            "station counts are distinct in the tables.")) +
@@ -268,7 +278,8 @@ plot_resolution_monitoring <- function(tables, gap_label) {
     scale_x_log10() + facet_wrap(vars(pollutant), scales = "free_y") +
     scale_colour_manual(values = c(Bogota = "#263746", Santiago = "#9B6137",
                                    `Sao Paulo` = "#718355")) +
-    labs(title = "Design A: covered-unit counts as a supplementary resolution measure",
+    labs(title = paste("Design A (exposure aggregation): covered-unit counts as a",
+                       "supplementary resolution measure"),
          x = "Covered estimation units (log scale; coarse to fine)",
          y = gap_label,
            colour = NULL,
@@ -282,7 +293,8 @@ plot_resolution_monitoring <- function(tables, gap_label) {
     geom_line(linewidth = .4) + geom_point(size = 2) +
     facet_wrap(vars(city, pollutant), ncol = 2, scales = "free_x") +
     scale_x_discrete(labels = axis_labels) +
-    labs(title = "Design A: exposure variance retained", x = "Coarse to fine",
+    labs(title = "Design A (exposure aggregation): exposure variance retained",
+         x = "Coarse to fine",
          y = "Share of finest-level variance",
          caption = paste("All-adult aggregation weights and fixed covered support.",
            "Declining variance does not imply a monotone gap.")) +

@@ -56,12 +56,12 @@ summary_inc <- data.table::as.data.table(arrow::read_parquet(file_summary_inc))
 # Plot education-group gaps in exceedance hours, with confidence intervals
 plots_ci_edu_5km <- build_exposure_ci_figures(ci_dt = ci_edu[outcome != "avg"],
   tag = "education", city_labels = exposure_city_labels, city_files = exposure_city_files,
-  group_labels = education_level_labels)
+  group_labels = education_group5_labels)
 
-# Plot mean PM concentrations by education level
+# Plot mean PM concentrations by education group
 plots_levels_edu_5km <- build_exposure_level_figures(sum_dt = summary_edu,
   tag = "education", city_labels = exposure_city_labels, city_files = exposure_city_files,
-  group_labels = education_level_labels)
+  group_labels = education_group5_labels)
 
 # Plot the same outcomes by income group for the cities with income data
 plots_ci_inc_5km <- build_exposure_ci_figures(ci_dt = ci_inc[outcome != "avg"],

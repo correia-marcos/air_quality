@@ -34,11 +34,12 @@
 #' @details
 #   Assigns 1..n by cumulative weight share of `var`. Group 1 holds the lowest
 #   values and the last group takes the residual share, which reproduces the old
-#   hardcoded quintile cut when n = 5. Used at two levels: on individuals inside
-#   aggregate_idw_exposure(), and on geographic units inside run_idw_city(). It
-#   lives here rather than inside either one so that the two levels cannot drift
-#   apart — they define the same socioeconomic groups and must cut them the same
-#   way.
+#   hardcoded quintile cut when n = 5. Rows are sorted by `var`, then geo_id, then
+#   their order on entry, so call it on the adults as written by the IDW stage (census
+#   order) to reproduce a cut exactly. Callers: the income quintiles and deciles of
+#   the exposure recipes, the education quintile (edu_quintile) of the legacy
+#   validation and the specification exercise, and aggregate_idw_exposure() when a
+#   caller asks it for groups (legacy validation, on individuals or on units).
 #
 #' @Written_on : July 2026
 #' @Written_by : Marcos Paulo
@@ -148,11 +149,11 @@ duckdb_memory_limit_gb <- function(mem_gb, reserve_gb = 8) {
 #' @param pop_col            string; population or expansion-weight column. Defaults to
 #                            the canonical "person_weight"; override only for legacy.
 #' @param precomputed_group_col optional existing integer group column; no recutting.
-#' @param group_var          string; continuous variable used to define groups
-#                            (e.g. "educ_years" or "income").
+#' @param group_var          string or NULL; continuous variable used to define groups
+#                            (e.g. "educ_years"). NULL with group_name = NULL: no groups.
 #' @param n_groups           integer; number of equal-population groups (5 or 10).
-#' @param group_name         string; output group column name
-#                            (e.g. "edu_quintile" or "income_decile").
+#' @param group_name         string or NULL; output group column name (e.g.
+#                            "edu_quintile"). NULL, the default, adds no group column.
 #' @param quintile_level     string; "geo" or "individual". Default "geo".
 #' @param indiv_adult_col    string; adult filter column. Default "adult".
 #' @param buffer_km          numeric; maximum geo-to-station distance. Default 3.
@@ -166,16 +167,11 @@ duckdb_memory_limit_gb <- function(mem_gb, reserve_gb = 8) {
 #' @param duckdb_temp_dir    string or NULL; DuckDB spill directory.
 #' @param out_dir            string; output directory.
 #' @param out_name           string; output file prefix for the exposure table.
-#' @param indiv_name         string or NULL; prefix for the grouped-census table. NULL
-#                            reuses out_name. run_idw_city() passes a buffer-free name
-#                            because the grouped census does not depend on the buffer.
+#' @param indiv_name         string or NULL; prefix for the adults table. NULL reuses
+#                            out_name. run_idw_city() passes a buffer-free name because
+#                            the adults do not depend on the buffer.
 #' @param overwrite          logical; skip computation if the outputs this call owns
 #                            already exist.
-#' @param reuse_exposure     logical; if TRUE and the exposure Parquet is already on
-#                            disk, read it back instead of interpolating again, and
-#                            leave that file untouched. Individual mode only. The
-#                            grouped census is still rebuilt on every run, so a second
-#                            grouping can never carry an older vintage than the first.
 #' @param quiet              logical; suppress messages. Default FALSE.
 #' @param return_data        logical; return data.tables in memory. Default FALSE.
 #' @param fail_on_query_error logical; stop if a SQL query fails. Default TRUE.
@@ -187,10 +183,12 @@ duckdb_memory_limit_gb <- function(mem_gb, reserve_gb = 8) {
 #   Aggregates hourly station pollution to geographic units using missingness-aware
 #   inverse-distance weighting. For each geo-hour-pollutant cell, only stations
 #   within buffer_km and with non-missing readings enter the numerator and
-#   denominator. Socioeconomic groups are assigned generically: any continuous
-#   group_var is cut into n_groups equal-population bins (group 1 = lowest), so the
-#   same code path serves education quintiles and income deciles. One grouping is
-#   produced per call (run separately for edu_quintile and income_decile).
+#   denominator. The interpolation never sees a socioeconomic group. In individual
+#   mode the adults are written as the census gives them; the paper's groups are
+#   mapped or ranked by the exposure recipes. Groups are added here only on request
+#   (group_name): group_var is cut into n_groups equal-population bins with
+#   assign_socio_group(), or precomputed_group_col is copied. The legacy validation
+#   asks for the schooling quintile; the specification exercise passes its frozen one.
 #
 #   THRESHOLD TIES: an hour counts toward hrs_d_<pollutant>_<target> when its IDW value
 #   is at or above the WHO target. The value is sum(v * w) / sum(w) in floating point.
@@ -219,9 +217,9 @@ aggregate_idw_exposure <- function(
     census_col,
     geo_id_col          = "geo_id",
     pop_col             = "person_weight",
-    group_var,
+    group_var           = NULL,
     n_groups            = 5L,
-    group_name          = "edu_quintile",
+    group_name          = NULL,
     quintile_level      = c("geo", "individual"),
     indiv_adult_col     = "adult",
     buffer_km           = 3,
@@ -239,7 +237,6 @@ aggregate_idw_exposure <- function(
     out_name,
     indiv_name          = NULL,
     overwrite           = TRUE,
-    reuse_exposure      = FALSE,
     quiet               = FALSE,
     return_data         = FALSE,
     fail_on_query_error = TRUE,
@@ -309,44 +306,6 @@ aggregate_idw_exposure <- function(
 
   if (!dir.exists(out_dir)) {
     dir.create(out_dir, recursive = TRUE)
-  }
-
-  # The census half runs from two places -- the reuse branch below and the end of this
-  # function -- so its argument list is bound once here and never drifts between them.
-  finish_census <- function(all_years, write_exposure) {
-    .idw_census_and_write(
-      all_years       = all_years,
-      census_col      = census_col,
-      geo_id_col      = geo_id_col,
-      pop_col         = pop_col,
-      group_var       = group_var,
-      n_groups        = n_groups,
-      group_name      = group_name,
-      quintile_level  = quintile_level,
-      indiv_adult_col = indiv_adult_col,
-      out_path        = out_path,
-      indiv_path      = indiv_path,
-      out_name        = out_name,
-      quiet           = quiet,
-      return_data     = return_data,
-      write_exposure  = write_exposure,
-      precomputed_group_col = precomputed_group_col
-    )
-  }
-
-  # Reuse a sibling grouping's interpolation: same city and buffer, different groups.
-  # The census is still rebuilt every run, so groupings can never go out of vintage.
-  if (isTRUE(reuse_exposure) && quintile_level == "individual" &&
-      file.exists(out_path)) {
-
-    if (!quiet) {
-      message("[", out_name, "] Reusing exposure on disk; grouping census only.")
-    }
-
-    return(finish_census(
-      data.table::as.data.table(arrow::read_parquet(out_path)),
-      write_exposure = FALSE
-    ))
   }
 
   # Skip computation if all relevant outputs already exist.
@@ -852,9 +811,25 @@ aggregate_idw_exposure <- function(
   
   all_years[, geo_id := as.character(geo_id)]
   
-  # 8. Census processing and group assignment
+  # 8. Census processing, optional groups and writing
   # -----------------------------------------------------------------------
-  return(finish_census(all_years, write_exposure = TRUE))
+  .idw_census_and_write(
+    all_years       = all_years,
+    census_col      = census_col,
+    geo_id_col      = geo_id_col,
+    pop_col         = pop_col,
+    group_var       = group_var,
+    n_groups        = n_groups,
+    group_name      = group_name,
+    quintile_level  = quintile_level,
+    indiv_adult_col = indiv_adult_col,
+    out_path        = out_path,
+    indiv_path      = indiv_path,
+    out_name        = out_name,
+    quiet           = quiet,
+    return_data     = return_data,
+    precomputed_group_col = precomputed_group_col
+  )
 }
 
 
@@ -863,24 +838,16 @@ aggregate_idw_exposure <- function(
 #
 #' @param all_years      data.table; interpolated exposure, one row per geo unit-year.
 #' @param out_path       string; where the exposure table is written.
-#' @param indiv_path     string; where the grouped census is written.
-#' @param write_exposure logical; FALSE when the caller reused an exposure file it does
-#                        not own, so this function must not write over it.
+#' @param indiv_path     string; where the adults table is written (individual mode).
 #
 #' @return  invisible named list of the written paths, as aggregate_idw_exposure()
 #           itself returns.
 #
 #' @details
-#   The census half of aggregate_idw_exposure(): cut the socioeconomic variable into
-#   equal-population groups, reconcile geo_id spellings against the census, and write.
-#   It lives apart from the interpolation because the two halves depend on different
-#   things -- interpolation on city and buffer, grouping on city and grouping variable --
-#   which is what lets the second grouping of a city reuse the first one's exposure
-#   instead of re-running the DuckDB query. Internal; call aggregate_idw_exposure().
-#
-#   Every argument other than the four above is passed straight through from
-#   aggregate_idw_exposure(), where each is documented; they are bound once in that
-#   function's finish_census() closure so the two call sites cannot disagree.
+#   The census half of aggregate_idw_exposure(): keep the adults (individual mode), add
+#   groups when group_name is given, reconcile geo_id spellings against the census, and
+#   write. It lives apart from the interpolation so each half reads on its own.
+#   Internal; call aggregate_idw_exposure(), where every other argument is documented.
 #
 #' @Written_on : August 2026
 #' @Written_by : Marcos Paulo
@@ -888,8 +855,7 @@ aggregate_idw_exposure <- function(
 .idw_census_and_write <- function(all_years, census_col, geo_id_col, pop_col,
                                   group_var, n_groups, group_name, quintile_level,
                                   indiv_adult_col, out_path, indiv_path, out_name,
-                                  quiet, return_data, write_exposure = TRUE,
-                                  precomputed_group_col = NULL) {
+                                  quiet, return_data, precomputed_group_col = NULL) {
 
   census_dt <- data.table::copy(data.table::as.data.table(census_col))
 
@@ -899,10 +865,10 @@ aggregate_idw_exposure <- function(
 
   if (quintile_level == "geo") {
 
-    # Assign groups from the geo-level group_var using population shares.
-    if (is.null(precomputed_group_col)) {
+    # Assign groups, when asked, from the geo-level group_var using population shares.
+    if (!is.null(group_name) && is.null(precomputed_group_col)) {
       assign_socio_group(census_dt, group_var, pop_col, n_groups, group_name)
-    } else {
+    } else if (!is.null(group_name)) {
       census_dt[, (group_name) := get(precomputed_group_col)]
     }
 
@@ -958,10 +924,10 @@ aggregate_idw_exposure <- function(
       )
     }
 
-    # Assign groups from the individual group_var using expansion weights.
-    if (is.null(precomputed_group_col)) {
+    # Assign groups, when asked, from the individual group_var using expansion weights.
+    if (!is.null(group_name) && is.null(precomputed_group_col)) {
       assign_socio_group(census_dt, group_var, pop_col, n_groups, group_name)
-    } else {
+    } else if (!is.null(group_name)) {
       census_dt[, (group_name) := get(precomputed_group_col)]
     }
 
@@ -984,12 +950,8 @@ aggregate_idw_exposure <- function(
       )
     }
 
-    # Save datasets independently to avoid a huge year-individual matrix. A reused
-    # exposure belongs to the call that interpolated it, so it is not rewritten here.
-    if (isTRUE(write_exposure)) {
-      arrow::write_parquet(all_years, out_path)
-    }
-
+    # Save datasets independently to avoid a huge year-individual matrix.
+    arrow::write_parquet(all_years, out_path)
     arrow::write_parquet(census_dt, indiv_path)
 
     out <- list(
@@ -1007,7 +969,7 @@ aggregate_idw_exposure <- function(
 }
 
 
-# --------------------------------------------------------------------------------------------
+# ------------------------------------------------------------------------------------------
 # Function: run_idw_city
 #
 #' @param city_label    string; city name used in progress messages.
@@ -1015,186 +977,76 @@ aggregate_idw_exposure <- function(
 #' @param arrow_dir     string; path to cleaned partitioned Arrow/Parquet data.
 #' @param distance_power numeric; IDW distance exponent.
 #' @param geo_sta_pq    string; path to geo-station distance Parquet file.
-#' @param geo_census    data.frame; collapsed geographic-unit census data.
 #' @param micro_census  data.frame; individual-level census microdata.
-#' @param socio_var     string; grouping dimension, "education" or "income".
-#' @param n_groups      integer; number of equal-population groups (5 or 10).
-#' @param group_name    string; output group column name
-#                       (e.g. "edu_quintile" or "income_decile").
 #' @param buffer_km     numeric; maximum geo-to-station distance.
 #' @param outdir_exp    string; root output directory for IDW estimates.
-#' @param out_suffix    string or NULL; extra tag in file names to separate
-#                       groupings (e.g. "income"). NULL keeps the plain name.
 #' @param mem_gb        numeric GB or "auto"; DuckDB memory limit, passed to
 #                       aggregate_idw_exposure(). Default "auto".
 #' @param n_threads     integer; DuckDB worker threads. Default 8.
 #' @param overwrite     logical; overwrite existing outputs. Default TRUE.
-#' @param reuse_exposure logical; reuse an exposure file already on disk for this city
-#                       and buffer rather than interpolating again. Pass TRUE for the
-#                       second grouping of a city; see @details.
-#' @param return_data   logical; return data objects in memory. Default FALSE.
+#' @param return_data   logical; also return both tables in memory. Default FALSE.
 #
-#' @return  Named list with geo and individual output paths.
+#' @return  invisible named list: exposure_path and individual_path, the two files
+#           written (plus exposure_yearly and individual_quintiles if return_data).
 #
 #' @details
-#   Computes the expensive IDW exposure table once using individual mode for the
-#   requested grouping, then builds the geo-level exposure output by merging the
-#   same exposure table with collapsed census and assigning geo-level groups.
-#   One grouping is produced per call; call once for edu_quintile and once for
-#   income_decile to obtain separate files.
+#   Estimates one city's exposure at one buffer with aggregate_idw_exposure() in
+#   individual mode and writes two files under <outdir_exp>/<city_id>/:
 #
-#   The caller names the grouping *dimension*, not the columns. Both censuses
-#   follow the canonical schema of doc/data_dictionary.md, so the four column
-#   names this function needs are fixed: geo_id and person_weight in the
-#   microdata, geo_id and pop_total in the collapsed file. The grouping variable
-#   is the only one that varies, and it varies with socio_var alone:
+#     <city_id>_<buffer>km_idw_exposure.parquet   one row per unit and year: avg_*,
+#                                                 total_hrs_* and hrs_d_*_it1..it4
+#     <city_id>_indiv_groups.parquet              one row per adult (adult == 1), with
+#                                                 every census column, in census order
 #
-#     socio_var    individual census    collapsed census
-#     "education"  educ_years           education_mean
-#     "income"     income               income_mean
-#
-#   Only the two exposure quintiles built here differ in what they rank: the
-#   individual file ranks people, the geo file ranks units. estimate_exposure.R
-#   reads the individual one -- see the audit in doc/audits/census_processing/.
-#
-#   Each artifact is named for what its content actually depends on, so no two calls
-#   ever write the same numbers to two names:
-#
-#     <city_id>_<buffer>km_idw_exposure.parquet          city x buffer
-#     <city_id>[_suffix]_indiv_groups.parquet            city x grouping
-#     <city_id>_<buffer>km[_suffix]_geo_idw_exposure     city x buffer x grouping
-#
-#   The interpolation never sees a grouping and the grouped census never sees a
-#   buffer; only the geo-level merge depends on both. This is what lets the income
-#   call reuse the exposure the education call already wrote (reuse_exposure = TRUE
-#   in estimate_idw.R) instead of re-running the DuckDB query for identical output.
-#   Reuse skips only the interpolation: the grouped census and the geo-level merge
-#   are rebuilt on every run, so the two groupings cannot drift to different vintages.
+#   No socioeconomic group is added. The census already gives each adult edu_level,
+#   which the exposure recipes map to the paper's groupings; the same recipes rank
+#   income (assign_socio_group()). The adults file does not depend on the buffer, so
+#   every buffer of a city writes the same file. doc/reference/idw_golden_test.md
+#   shows both tables on a toy city.
 #
 #' @Written_on : April 2026
 #' @Written_by : Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# ------------------------------------------------------------------------------------------
 run_idw_city <- function(
     city_label,
     city_id,
     arrow_dir,
     distance_power,
     geo_sta_pq,
-    geo_census,
     micro_census,
-    socio_var      = c("education", "income"),
-    n_groups       = 5L,
-    group_name     = "edu_quintile",
     buffer_km,
     outdir_exp,
-    out_suffix     = NULL,
-    mem_gb         = "auto",
-    n_threads      = 8L,
-    overwrite      = TRUE,
-    reuse_exposure = FALSE,
+    mem_gb      = "auto",
+    n_threads   = 8L,
+    overwrite   = TRUE,
     return_data = FALSE
 ) {
 
-  socio_var <- match.arg(socio_var)
+  message("\n--- Processing ", city_label, " | ", buffer_km, " km ---")
 
-  message("\n--- Processing ", city_label, " | ", buffer_km, " km | ",
-          group_name, " ---")
-
-  n_groups <- as.integer(n_groups)
-
-  # The grouping dimension picks the column at each level; see @details.
-  micro_group_var <- switch(socio_var, education = "educ_years", income = "income")
-  geo_group_var   <- switch(socio_var, education = "education_mean", income = "income_mean")
-
-  # Define output folder and the three output prefixes; see @details for the naming.
+  # Define the city's output folder; see @details for the two file names.
   city_out_dir <- here::here(outdir_exp, city_id)
   dir.create(city_out_dir, recursive = TRUE, showWarnings = FALSE)
 
-  suffix_tag <- if (!is.null(out_suffix) && nzchar(out_suffix)) {
-    paste0("_", out_suffix)
-  } else {
-    ""
-  }
-
-  exposure_base <- sprintf("%s_%dkm", city_id, buffer_km)
-  indiv_base    <- paste0(city_id, suffix_tag)
-  geo_base      <- paste0(exposure_base, suffix_tag)
-
-  # Compute IDW exposure once and save individual groups.
-  exp_indiv <- aggregate_idw_exposure(
+  # Compute IDW exposure and write it with the adults.
+  idw <- aggregate_idw_exposure(
     arrow_dir      = arrow_dir,
     geo_sta_pq     = geo_sta_pq,
     census_col     = micro_census,
-    group_var      = micro_group_var,
-    n_groups       = n_groups,
-    group_name     = group_name,
     quintile_level = "individual",
     buffer_km      = buffer_km,
     distance_power = distance_power,
     mem_gb         = mem_gb,
     n_threads      = n_threads,
     out_dir        = city_out_dir,
-    out_name       = exposure_base,
-    indiv_name     = indiv_base,
+    out_name       = sprintf("%s_%dkm", city_id, buffer_km),
+    indiv_name     = city_id,
     overwrite      = overwrite,
-    reuse_exposure = reuse_exposure,
-    return_data    = FALSE
+    return_data    = return_data
   )
-  
-  message(city_label, " exposure: ", exp_indiv$exposure_path)
-  message(city_label, " individual groups: ", exp_indiv$individual_path)
-  
-  # Read the saved geo-level exposure table.
-  exposure_dt <- data.table::as.data.table(
-    arrow::read_parquet(exp_indiv$exposure_path)
-  )
-  
-  # Prepare collapsed census data for geo-level groups.
-  geo_dt <- data.table::copy(data.table::as.data.table(geo_census))
-  geo_dt[, geo_id := as.character(geo_id)]
 
-  # Assign population-weighted groups to geographic units.
-  assign_socio_group(geo_dt, geo_group_var, "pop_total", n_groups, group_name)
+  message(city_label, " exposure: ", idw$exposure_path)
+  message(city_label, " adults: ", idw$individual_path)
 
-  # Repair spelling differences between the spatial and census ID conventions
-  # before judging the match. Every repair is verified against the census.
-  exposure_dt[, geo_id := reconcile_geo_ids(
-    geo_id, geo_dt$geo_id, label = city_label
-  )]
-
-  # Merge exposure with collapsed census. Report the match rate.
-  n_exp   <- data.table::uniqueN(exposure_dt$geo_id)
-  n_miss  <- length(setdiff(exposure_dt$geo_id, geo_dt$geo_id))
-
-  message(city_label, " census match: ", n_exp - n_miss, " of ", n_exp,
-          " exposure geo unit(s) matched (", n_miss, " unmatched).")
-
-  geo_result <- merge(exposure_dt, geo_dt, by = "geo_id", all.x = TRUE)
-  
-  geo_path <- file.path(
-    city_out_dir,
-    paste0(geo_base, "_geo_idw_exposure.parquet")
-  )
-  
-  arrow::write_parquet(geo_result, geo_path)
-  message(city_label, " geo exposure: ", geo_path)
-  
-  # Return paths only by default to avoid retaining large objects.
-  if (!isTRUE(return_data)) {
-    rm(exposure_dt, geo_dt, geo_result)
-    gc(verbose = FALSE)
-    
-    return(invisible(list(
-      geo = list(exposure_path = geo_path),
-      individual = exp_indiv
-    )))
-  }
-  
-  invisible(list(
-    geo = list(
-      exposure_yearly = geo_result,
-      exposure_path = geo_path
-    ),
-    individual = exp_indiv
-  ))
+  invisible(idw)
 }

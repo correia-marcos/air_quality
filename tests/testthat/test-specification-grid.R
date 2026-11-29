@@ -106,11 +106,11 @@ test_that("the variance decomposition is exact on a complete grid", {
 
 test_that("baselines: one paper row per city and outcome, zero self-deltas", {
   panel <- data.table::CJ(city_id = "c", outcome = "avg_pm10",
-                          grouping = c("edu_graduate", "edu_quintile"),
+                          grouping = c("edu_bachelor", "edu_quintile"),
                           buffer_km = c(3, 20), distance_power = 1, level_rank = 1:2)
   panel[, `:=`(gap = seq_len(.N), sd0 = 2)]
-  x <- specification_add_baselines(panel, baseline_grouping = "edu_graduate")
-  expect_equal(x[n_choices_vs_paper == 0, grouping], "edu_graduate")
+  x <- specification_add_baselines(panel, baseline_grouping = "edu_bachelor")
+  expect_equal(x[n_choices_vs_paper == 0, grouping], "edu_bachelor")
   expect_equal(x[n_choices_vs_paper == 0, .N], 1L)
   expect_equal(x[n_choices_vs_paper == 0, delta_vs_paper], 0)
   expect_true(all(x[level_rank == 1, delta_resolution] == 0))

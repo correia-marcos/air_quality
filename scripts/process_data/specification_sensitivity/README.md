@@ -4,15 +4,16 @@ How much do analytical choices move the estimated education gap in pollution exp
 This optional analysis varies four of them for Bogotá (2018 census), Santiago (2017) and
 São Paulo (2010): the geographic support (`geo_id` resolution), the IDW buffer, the IDW
 distance exponent and the definition of education groups. The manuscript keeps its own
-specification (finest support, 3 km, exponent 1, non-graduates against graduates, the
-`edu_graduate` grouping). Definitions, interpretation
+specification (finest support, 3 km, exponent 1, adults below a bachelor's degree
+against the rest, the `edu_bachelor` grouping). Definitions, interpretation
 and limitations are in [the guide](../../../doc/RESOLUTION_SENSITIVITY.md); this page is
 the map of scripts, functions and outputs.
 
-**Design A is the primary design.** It keeps people, groups and weights fixed and averages
-fine-unit exposure over each support. It runs on the full buffer × exponent grid. Designs
-B (exposure rebuilt at each support) and C (area classification) are robustness checks at
-3 and 20 km with exponent 1.
+**Design A (exposure aggregation) is the primary design.** It keeps people, groups and
+weights fixed and averages fine-unit exposure over each support. It runs on the full
+buffer × exponent grid. Design B (re-interpolation at the coarser support: exposure
+rebuilt at each support) and Design C (reclassification by area education) are
+robustness checks at 3 and 20 km with exponent 1.
 
 ## Run order
 

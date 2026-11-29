@@ -330,8 +330,8 @@ resolution_headline_summary <- function(contrasts, profiles, group_col) {
 # ------------------------------------------------------------------------------------------
 # Function: resolution_tie_splits
 #
-#' @param groups Individual adults with geo_id, educ_years, person_weight, adult and the
-#   frozen edu_quintile (a city's *_indiv_groups.parquet).
+#' @param groups Individual adults with geo_id, educ_years, person_weight, adult and
+#   edu_quintile, cut from a city's *_indiv_groups.parquet as the freeze cuts it.
 #
 #' @return  data.table, one row per schooling value and quintile where one value spans
 #   several quintiles: adults, shares of the value, of the quintile and of all adults,

@@ -77,7 +77,6 @@ list(
       specification <- resolution_specification("quintile_3km",
         resolution_specifications, resolution_cities)
       lapply(resolution_cities, run_resolution_city, specification = specification,
-             education_bands = education_level_bands,
              education_group_maps = education_group_maps,
              duckdb_mem_gb = resolution_duckdb_mem_gb)
       resolution_reference_anchor(specification, resolution_archived_reference)
@@ -94,7 +93,6 @@ list(
       specification <- resolution_specification("quintile_20km",
         resolution_specifications, resolution_cities)
       lapply(resolution_cities, run_resolution_city, specification = specification,
-             education_bands = education_level_bands,
              education_group_maps = education_group_maps,
              duckdb_mem_gb = resolution_duckdb_mem_gb)
       c(write_resolution_tables(specification, resolution_combine_cities(specification),
@@ -111,7 +109,6 @@ list(
       specification <- resolution_specification("quintile_split_3km",
         resolution_specifications, resolution_cities)
       lapply(resolution_cities, run_resolution_city, specification = specification,
-             education_bands = education_level_bands,
              education_group_maps = education_group_maps,
              duckdb_mem_gb = resolution_duckdb_mem_gb)
       c(write_resolution_tables(specification, resolution_combine_cities(specification),
@@ -127,7 +124,6 @@ list(
       specification <- resolution_specification("quintile_split_20km",
         resolution_specifications, resolution_cities)
       lapply(resolution_cities, run_resolution_city, specification = specification,
-             education_bands = education_level_bands,
              education_group_maps = education_group_maps,
              duckdb_mem_gb = resolution_duckdb_mem_gb)
       c(write_resolution_tables(specification, resolution_combine_cities(specification),
@@ -143,7 +139,21 @@ list(
       specification <- resolution_specification("education_group3_3km",
         resolution_specifications, resolution_cities)
       lapply(resolution_cities, run_resolution_city, specification = specification,
-             education_bands = education_level_bands,
+             education_group_maps = education_group_maps,
+             duckdb_mem_gb = resolution_duckdb_mem_gb)
+      c(write_resolution_tables(specification, resolution_combine_cities(specification),
+                                resolution_verification_summary(specification),
+                                resolution_gap_patterns(specification)),
+        write_resolution_provenance(specification, resolution_code_files))
+    },
+    format = "file"),
+
+  targets::tar_target(resolution_education_group5_3km,
+    {
+      resolution_quintile_3km
+      specification <- resolution_specification("education_group5_3km",
+        resolution_specifications, resolution_cities)
+      lapply(resolution_cities, run_resolution_city, specification = specification,
              education_group_maps = education_group_maps,
              duckdb_mem_gb = resolution_duckdb_mem_gb)
       c(write_resolution_tables(specification, resolution_combine_cities(specification),
@@ -159,7 +169,21 @@ list(
       specification <- resolution_specification("education_group3_20km",
         resolution_specifications, resolution_cities)
       lapply(resolution_cities, run_resolution_city, specification = specification,
-             education_bands = education_level_bands,
+             education_group_maps = education_group_maps,
+             duckdb_mem_gb = resolution_duckdb_mem_gb)
+      c(write_resolution_tables(specification, resolution_combine_cities(specification),
+                                resolution_verification_summary(specification),
+                                resolution_gap_patterns(specification)),
+        write_resolution_provenance(specification, resolution_code_files))
+    },
+    format = "file"),
+
+  targets::tar_target(resolution_education_group5_20km,
+    {
+      resolution_quintile_20km
+      specification <- resolution_specification("education_group5_20km",
+        resolution_specifications, resolution_cities)
+      lapply(resolution_cities, run_resolution_city, specification = specification,
              education_group_maps = education_group_maps,
              duckdb_mem_gb = resolution_duckdb_mem_gb)
       c(write_resolution_tables(specification, resolution_combine_cities(specification),
@@ -175,7 +199,6 @@ list(
       specification <- resolution_specification("education_level_3km",
         resolution_specifications, resolution_cities)
       lapply(resolution_cities, run_resolution_city, specification = specification,
-             education_bands = education_level_bands,
              education_group_maps = education_group_maps,
              duckdb_mem_gb = resolution_duckdb_mem_gb)
       c(write_resolution_tables(specification, resolution_combine_cities(specification),
@@ -185,13 +208,12 @@ list(
     },
     format = "file"),
 
-  targets::tar_target(resolution_graduate_3km,
+  targets::tar_target(resolution_bachelor_3km,
     {
       resolution_quintile_3km
-      specification <- resolution_specification("graduate_3km",
+      specification <- resolution_specification("bachelor_3km",
         resolution_specifications, resolution_cities)
       lapply(resolution_cities, run_resolution_city, specification = specification,
-             education_bands = education_level_bands,
              education_group_maps = education_group_maps,
              duckdb_mem_gb = resolution_duckdb_mem_gb)
       c(write_resolution_tables(specification, resolution_combine_cities(specification),
@@ -207,7 +229,6 @@ list(
       specification <- resolution_specification("education_level_20km",
         resolution_specifications, resolution_cities)
       lapply(resolution_cities, run_resolution_city, specification = specification,
-             education_bands = education_level_bands,
              education_group_maps = education_group_maps,
              duckdb_mem_gb = resolution_duckdb_mem_gb)
       c(write_resolution_tables(specification, resolution_combine_cities(specification),
@@ -217,13 +238,12 @@ list(
     },
     format = "file"),
 
-  targets::tar_target(resolution_graduate_20km,
+  targets::tar_target(resolution_bachelor_20km,
     {
       resolution_quintile_20km
-      specification <- resolution_specification("graduate_20km",
+      specification <- resolution_specification("bachelor_20km",
         resolution_specifications, resolution_cities)
       lapply(resolution_cities, run_resolution_city, specification = specification,
-             education_bands = education_level_bands,
              education_group_maps = education_group_maps,
              duckdb_mem_gb = resolution_duckdb_mem_gb)
       c(write_resolution_tables(specification, resolution_combine_cities(specification),
@@ -236,9 +256,10 @@ list(
   targets::tar_target(resolution_robustness,
     c(resolution_quintile_3km, resolution_quintile_20km, resolution_quintile_split_3km,
       resolution_quintile_split_20km, resolution_education_group3_3km,
-      resolution_education_group3_20km, resolution_education_level_3km,
-      resolution_education_level_20km, resolution_graduate_3km,
-      resolution_graduate_20km),
+      resolution_education_group3_20km, resolution_education_group5_3km,
+      resolution_education_group5_20km, resolution_education_level_3km,
+      resolution_education_level_20km, resolution_bachelor_3km,
+      resolution_bachelor_20km),
     format = "file"),
 
   # Review figures of the 3 km variants (figure_resolution_sensitivity.R).
@@ -287,6 +308,21 @@ list(
     },
     format = "file"),
 
+  targets::tar_target(resolution_figures_education_group5_3km,
+    {
+      resolution_education_group5_3km
+      specification <- resolution_specification("education_group5_3km",
+        resolution_specifications, resolution_cities)
+      labels <- resolution_grouping_labels[[specification$grouping]]
+      set_paper_theme(base_size = 11)
+      tables <- resolution_figure_tables(specification)
+      save_resolution_figures(c(
+        plot_resolution_designs(tables, specification$grouping, labels$group_labels,
+                                labels$group_name, labels$gap_label, labels$profile_note),
+        plot_resolution_monitoring(tables, labels$gap_label)), specification)
+    },
+    format = "file"),
+
   targets::tar_target(resolution_figures_education_level_3km,
     {
       resolution_education_level_3km
@@ -302,10 +338,10 @@ list(
     },
     format = "file"),
 
-  targets::tar_target(resolution_figures_graduate_3km,
+  targets::tar_target(resolution_figures_bachelor_3km,
     {
-      resolution_graduate_3km
-      specification <- resolution_specification("graduate_3km",
+      resolution_bachelor_3km
+      specification <- resolution_specification("bachelor_3km",
         resolution_specifications, resolution_cities)
       labels <- resolution_grouping_labels[[specification$grouping]]
       set_paper_theme(base_size = 11)
@@ -318,8 +354,8 @@ list(
     format = "file"),
 
   targets::tar_target(resolution_figures,
-    c(resolution_figures_graduate_3km, resolution_figures_education_level_3km,
-      resolution_figures_quintile_3km, resolution_figures_quintile_split_3km,
-      resolution_figures_education_group3_3km),
+    c(resolution_figures_bachelor_3km, resolution_figures_education_group5_3km,
+      resolution_figures_education_level_3km, resolution_figures_quintile_3km,
+      resolution_figures_quintile_split_3km, resolution_figures_education_group3_3km),
     format = "file")
 )

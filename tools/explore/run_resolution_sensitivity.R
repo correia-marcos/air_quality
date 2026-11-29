@@ -129,8 +129,7 @@ if ("--prepare" %in% args) {
 for (id in names(specifications)) {
   for (city in cities) {
     run_resolution_city(specification = specifications[[id]], city = city,
-                        education_bands = education_level_bands,
-                        education_group_map = education_group3_of_level,
+                        education_group_maps = education_group_maps,
                         duckdb_mem_gb = mem_gb, reuse_b = "--reuse-b" %in% args)
   }
   if (specifications[[id]]$reference_anchor && "bogota_2018" %in% cities) {

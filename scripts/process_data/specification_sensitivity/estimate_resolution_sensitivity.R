@@ -73,7 +73,6 @@ for (id in names(specifications)) {
     robustness[[id]][[city]] <- run_resolution_city(
       specification        = specifications[[id]],
       city                 = city,
-      education_bands      = education_level_bands,
       education_group_maps = education_group_maps,
       duckdb_mem_gb        = resolution_duckdb_mem_gb)
   }

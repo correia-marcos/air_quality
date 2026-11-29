@@ -1,13 +1,13 @@
 # ========================================================================================
 # IDB: Air monitoring
 # ========================================================================================
-#' @Goal: Estimate IDW exposure and socioeconomic groups at the 5 km robustness buffer.
+#' @Goal: Estimate IDW exposure at the 5 km robustness buffer.
 #
 #' @Description: Repeat the interpolation of scripts/process_data/exposure/estimate_idw.R
 # at robustness_buffer_km, with the same cleaned 2023 panels, distances and census
-# records: education quintiles for all cities, income quintiles for CDMX and income
-# deciles for São Paulo. run_idw_city() writes the outputs and returns their paths; it
-# also rewrites each city's individual groups, which do not depend on the buffer.
+# records. run_idw_city() writes the exposure and returns its path; it also rewrites
+# each city's adults file, which does not depend on the buffer. No group is assigned
+# here: estimate_exposure_5km.R maps the education groups and ranks income.
 #
 #' @Summary:
 #   I.  Import data: source functions, declare paths and read census data.
@@ -40,8 +40,6 @@ distances_bogota     <- here::here(dir_distances, "bogota_2018",
                                    "matrix_geo_station_distances.parquet")
 file_micro_bogota    <- here::here(dir_census, "bogota_2018",
                                    "census_2018_metro_individual.parquet")
-file_geo_bogota      <- here::here(dir_census, "bogota_2018",
-                                   "census_2018_metro_collapsed.parquet")
 
 # Set the CDMX input paths
 panel_cdmx           <- here::here(dir_cleaned, "cdmx_metro_clean",
@@ -50,8 +48,6 @@ distances_cdmx       <- here::here(dir_distances, "cdmx_2020",
                                    "matrix_geo_station_distances.parquet")
 file_micro_cdmx      <- here::here(dir_census, "cdmx_extended_2020",
                                    "census_metro_individual_2020.parquet")
-file_geo_cdmx        <- here::here(dir_census, "cdmx_extended_2020",
-                                   "collapse_metro_area_2020.parquet")
 
 # Set the Santiago 2017 input paths
 panel_santiago       <- here::here(dir_cleaned, "santiago_metro_clean",
@@ -60,8 +56,6 @@ distances_santiago   <- here::here(dir_distances, "santiago_2017",
                                    "matrix_geo_station_distances.parquet")
 file_micro_santiago  <- here::here(dir_census, "santiago_2017",
                                    "census_individual_2017.parquet")
-file_geo_santiago    <- here::here(dir_census, "santiago_2017",
-                                   "census_collapsed_2017.parquet")
 
 # Set the São Paulo input paths
 panel_sao_paulo      <- here::here(dir_cleaned, "sao_paulo_metro_clean",
@@ -70,121 +64,60 @@ distances_sao_paulo  <- here::here(dir_distances, "sao_paulo_2010",
                                    "matrix_geo_station_distances.parquet")
 file_micro_sao_paulo <- here::here(dir_census, "sao_paulo_2010",
                                    "census_sp_individual_2010.parquet")
-file_geo_sao_paulo   <- here::here(dir_census, "sao_paulo_2010",
-                                   "census_sp_collapsed_2010.parquet")
 
-# Read the required census data
+# Read the individual census records
 micro_bogota    <- arrow::read_parquet(file_micro_bogota)
-geo_bogota      <- arrow::read_parquet(file_geo_bogota)
-
 micro_cdmx      <- arrow::read_parquet(file_micro_cdmx)
-geo_cdmx        <- arrow::read_parquet(file_geo_cdmx)
-
 micro_santiago  <- arrow::read_parquet(file_micro_santiago)
-geo_santiago    <- arrow::read_parquet(file_geo_santiago)
-
 micro_sao_paulo <- arrow::read_parquet(file_micro_sao_paulo)
-geo_sao_paulo   <- arrow::read_parquet(file_geo_sao_paulo)
 
 # ========================================================================================
 # II: Process and save data
 # ========================================================================================
-# Bogotá: education quintiles.
+# Bogotá: exposure of each manzana at 5 km
 idw_bogota_5km <- run_idw_city(city_label = "Bogota",
     city_id              = "bogota_2018",
     arrow_dir            = panel_bogota,
     geo_sta_pq           = distances_bogota,
-    geo_census           = geo_bogota,
     micro_census         = micro_bogota,
-    socio_var            = "education",
-    n_groups             = 5L,
-    group_name           = "edu_quintile",
     buffer_km            = robustness_buffer_km,
     distance_power       = idw_distance_power,
     mem_gb               = idw_duckdb_mem_gb,
     outdir_exp           = dir_idw,
     return_data          = FALSE)
 
-# CDMX: education quintiles, then income quintiles on the same exposure.
-idw_cdmx_5km <- list()
-idw_cdmx_5km$education <- run_idw_city(city_label = "CDMX",
+# CDMX: exposure of each municipality at 5 km
+idw_cdmx_5km <- run_idw_city(city_label = "CDMX",
     city_id              = "cdmx_2020",
     arrow_dir            = panel_cdmx,
     geo_sta_pq           = distances_cdmx,
-    geo_census           = geo_cdmx,
     micro_census         = micro_cdmx,
-    socio_var            = "education",
-    n_groups             = 5L,
-    group_name           = "edu_quintile",
     buffer_km            = robustness_buffer_km,
     distance_power       = idw_distance_power,
     mem_gb               = idw_duckdb_mem_gb,
     outdir_exp           = dir_idw,
     return_data          = FALSE)
 
-idw_cdmx_5km$income <- run_idw_city(city_label = "CDMX",
-    city_id              = "cdmx_2020",
-    arrow_dir            = panel_cdmx,
-    geo_sta_pq           = distances_cdmx,
-    geo_census           = geo_cdmx,
-    micro_census         = micro_cdmx,
-    socio_var            = "income",
-    n_groups             = 5L,
-    group_name           = "income_quintile",
-    buffer_km            = robustness_buffer_km,
-    distance_power       = idw_distance_power,
-    mem_gb               = idw_duckdb_mem_gb,
-    outdir_exp           = dir_idw,
-    out_suffix           = "income",
-    reuse_exposure       = TRUE,
-    return_data          = FALSE)
-
-# Santiago (zona 2017): education quintiles.
+# Santiago: exposure of each zona censal at 5 km
 idw_santiago_5km <- run_idw_city(city_label = "Santiago (zona 2017)",
     city_id              = "santiago_2017",
     arrow_dir            = panel_santiago,
     geo_sta_pq           = distances_santiago,
-    geo_census           = geo_santiago,
     micro_census         = micro_santiago,
-    socio_var            = "education",
-    n_groups             = 5L,
-    group_name           = "edu_quintile",
     buffer_km            = robustness_buffer_km,
     distance_power       = idw_distance_power,
     mem_gb               = idw_duckdb_mem_gb,
     outdir_exp           = dir_idw,
     return_data          = FALSE)
 
-# São Paulo: education quintiles, then income deciles on the same exposure.
-idw_sao_paulo_5km <- list()
-idw_sao_paulo_5km$education <- run_idw_city(city_label = "Sao Paulo",
+# São Paulo: exposure of each área de ponderação at 5 km
+idw_sao_paulo_5km <- run_idw_city(city_label = "Sao Paulo",
     city_id              = "sao_paulo_2010",
     arrow_dir            = panel_sao_paulo,
     geo_sta_pq           = distances_sao_paulo,
-    geo_census           = geo_sao_paulo,
     micro_census         = micro_sao_paulo,
-    socio_var            = "education",
-    n_groups             = 5L,
-    group_name           = "edu_quintile",
     buffer_km            = robustness_buffer_km,
     distance_power       = idw_distance_power,
     mem_gb               = idw_duckdb_mem_gb,
     outdir_exp           = dir_idw,
-    return_data          = FALSE)
-
-idw_sao_paulo_5km$income <- run_idw_city(city_label = "Sao Paulo",
-    city_id              = "sao_paulo_2010",
-    arrow_dir            = panel_sao_paulo,
-    geo_sta_pq           = distances_sao_paulo,
-    geo_census           = geo_sao_paulo,
-    micro_census         = micro_sao_paulo,
-    socio_var            = "income",
-    n_groups             = 10L,
-    group_name           = "income_decile",
-    buffer_km            = robustness_buffer_km,
-    distance_power       = idw_distance_power,
-    mem_gb               = idw_duckdb_mem_gb,
-    outdir_exp           = dir_idw,
-    out_suffix           = "income",
-    reuse_exposure       = TRUE,
     return_data          = FALSE)

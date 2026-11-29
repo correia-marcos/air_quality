@@ -51,12 +51,15 @@ set_labels      <- c(default = "All reporting stations (default)",
                      six_months = "Records of six months or more",
                      nine_months = "Records of nine months or more",
                      twelve_months = "Records in every month")
-groupings       <- c(edu_graduate = "Non-graduate - Graduate",
+groupings       <- c(edu_bachelor = "Below bachelor's - Bachelor's+",
+                     edu_group5 = "None - Bachelor's+",
                      edu_level = "None - Graduate", edu_quintile = "Q1 - Q5",
                      edu_quintile_split = "Q1 - Q5 (split ties)")
-grouping_files  <- c(edu_graduate = "graduate_", edu_level = "education_level_",
-                     edu_quintile = "", edu_quintile_split = "quintile_split_")
-grouping_titles <- c(edu_graduate = ", non-graduates against graduates",
+grouping_files  <- c(edu_bachelor = "bachelor_", edu_group5 = "education_group5_",
+                     edu_level = "education_level_", edu_quintile = "",
+                     edu_quintile_split = "quintile_split_")
+grouping_titles <- c(edu_bachelor = ", below a bachelor's degree against the rest",
+                     edu_group5 = ", five education groups",
                      edu_level = ", six education levels", edu_quintile = "",
                      edu_quintile_split = ", quintiles with split ties")
 support_order   <- c("Municipio", "Localidad/municipio", "Comuna", "Sector",
@@ -82,7 +85,7 @@ set_decomposition <- read_sets("decomposition_vs_default")
 
 # Read the default Design A contrasts at the set buffers (paper baseline, exponent 1)
 default_contrasts <- as.data.table(arrow::read_parquet(file.path(dir_frozen,
-  "design_a_grid", "design_a_grid_contrasts.parquet")))[grouping == "edu_graduate" &
+  "design_a_grid", "design_a_grid_contrasts.parquet")))[grouping == "edu_bachelor" &
   distance_power == 1 & buffer_km %in% resolution_station_set_buffers_km]
 
 # Read the support ladders, the crosswalks and the frozen quintile cells
@@ -170,12 +173,14 @@ for (set in sets) for (g in names(groupings)) for (poll in pollutants) {
   buffer_plots[[paste0(set, "_", grouping_files[[g]], poll)]] <-
     plot_resolution_buffer_gaps(
       comparison = x[pollutant == poll],
-      title      = paste0(pollutant_names[[poll]], ": Design A gap at 3 km and 20 km, ",
+      title      = paste0(pollutant_names[[poll]],
+                          ": Design A (exposure aggregation) gap at 3 km and 20 km, ",
                           tolower(set_labels[[set]]), grouping_titles[[g]]),
       gap_label  = groupings[[g]],
       design     = "A",
       notes      = notes) +
-    ggplot2::labs(caption = paste("Design A: fine exposure averaged over each support;",
+    ggplot2::labs(caption = paste("Design A (exposure aggregation): fine exposure",
+                                  "averaged over each support;",
       "people fixed across supports within a buffer. Point labels (G): support units",
       "with sampled adults.\nThe change from the default stations is split into",
       "exposure and sample parts in station_sets_decomposition_vs_default.csv."))
@@ -185,7 +190,7 @@ for (set in sets) for (g in names(groupings)) for (poll in pollutants) {
 finest <- rbind(
   default_contrasts[level == "fine", .(series = set_labels[["default"]], city_id,
                                        buffer_km, outcome, gap)],
-  set_contrasts[level == "fine" & grouping == "edu_graduate",
+  set_contrasts[level == "fine" & grouping == "edu_bachelor",
                 .(series = set_labels[station_set], city_id, buffer_km, outcome, gap)])
 finest[, series := factor(series, levels = set_labels)]
 finest <- design_a_panel_labels(finest, city_labels)
