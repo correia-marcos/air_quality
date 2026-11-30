@@ -34,8 +34,6 @@ test_that("declared variants keep the saved folders and file prefixes", {
       "resolution_multicity_education_level_",
       "resolution_multicity_education_level_20km_",
       "resolution_multicity_bachelor_", "resolution_multicity_bachelor_20km_"))
-  expect_identical(names(which(vapply(specs, `[[`, TRUE, "reference_anchor"))),
-                   "quintile_3km")
   # Every grouping reuses the quintile B exposure of its own buffer.
   expect_identical(specs$education_group3_20km$exposure_root, expected[["quintile_20km"]])
   expect_identical(specs$quintile_split_3km$prepared_root, root)

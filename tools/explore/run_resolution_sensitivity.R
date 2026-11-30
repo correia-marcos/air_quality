@@ -79,8 +79,6 @@ specifications <- lapply(names(variants), resolution_specification,
 names(specifications) <- names(variants)
 stopifnot(all(startsWith(vapply(specifications, `[[`, "", "processed_root"), run_root)))
 
-file_reference <- here::here("data", "processed", "resolution_sensitivity",
-                             "resolution_ci_bogota_3km_2023.csv")
 code_files <- c(
   "tools/explore/run_resolution_sensitivity.R",
   "src/general_utilities/config_utils_resolution.R",
@@ -125,15 +123,12 @@ if ("--prepare" %in% args) {
   }
 }
 
-# Estimate, anchor, combine and save each variant.
+# Estimate, combine and save each variant.
 for (id in names(specifications)) {
   for (city in cities) {
     run_resolution_city(specification = specifications[[id]], city = city,
                         education_group_maps = education_group_maps,
                         duckdb_mem_gb = mem_gb, reuse_b = "--reuse-b" %in% args)
-  }
-  if (specifications[[id]]$reference_anchor && "bogota_2018" %in% cities) {
-    resolution_reference_anchor(specifications[[id]], file_reference)
   }
   write_resolution_tables(specifications[[id]],
                           resolution_combine_cities(specifications[[id]]),

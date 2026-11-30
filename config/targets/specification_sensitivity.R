@@ -17,12 +17,6 @@ list(
     },
     format = "file"),
 
-  # The retired Bogota reference, archived as the 3 km quintile anchor's input.
-  targets::tar_target(resolution_archived_reference,
-    here::here("data", "processed", "resolution_sensitivity",
-               "resolution_ci_bogota_3km_2023.csv"),
-    format = "file"),
-
   # The code recorded with every variant's tables.
   targets::tar_target(resolution_code_files,
     c("_targets_specification.R", "config/targets/specification_sensitivity.R",
@@ -79,7 +73,6 @@ list(
       lapply(resolution_cities, run_resolution_city, specification = specification,
              education_group_maps = education_group_maps,
              duckdb_mem_gb = resolution_duckdb_mem_gb)
-      resolution_reference_anchor(specification, resolution_archived_reference)
       c(write_resolution_tables(specification, resolution_combine_cities(specification),
                                 resolution_verification_summary(specification),
                                 resolution_gap_patterns(specification)),

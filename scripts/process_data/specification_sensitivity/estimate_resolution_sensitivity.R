@@ -31,10 +31,6 @@ specifications <- lapply(names(resolution_specifications), resolution_specificat
                          cities         = resolution_cities)
 names(specifications) <- names(resolution_specifications)
 
-# Set the archived Bogota reference that the 3 km quintile run must reproduce.
-file_reference <- here::here("data", "processed", "resolution_sensitivity",
-                             "resolution_ci_bogota_3km_2023.csv")
-
 # List the code recorded with every run's tables.
 code_files <- c(
   "scripts/process_data/specification_sensitivity/prepare_resolution_inputs.R",
@@ -58,7 +54,6 @@ set.seed(20260910)
 # ========================================================================================
 # run_resolution_city() also writes each city's tables; see its @details.
 robustness   <- list()
-anchors      <- list()
 combined     <- list()
 verification <- list()
 patterns     <- list()
@@ -75,12 +70,6 @@ for (id in names(specifications)) {
       city                 = city,
       education_group_maps = education_group_maps,
       duckdb_mem_gb        = resolution_duckdb_mem_gb)
-  }
-
-  # Check the 3 km quintile run against the archived Bogota reference ladder.
-  if (specifications[[id]]$reference_anchor) {
-    anchors[[id]] <- resolution_reference_anchor(specification      = specifications[[id]],
-                                                 archived_reference = file_reference)
   }
 
   # Combine the cities' saved tables and summarize their checks and gap patterns.

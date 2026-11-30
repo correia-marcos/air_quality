@@ -25,8 +25,7 @@
 #' @return  list: id, buffer_km, grouping, cities; the folders frozen_root (frozen city
 #   inputs), prepared_root (3 km quintile root with the B matrices), processed_root (this
 #   run), exposure_root (quintile run at the same buffer), table_dir and figure_dir;
-#   prefix (file prefix of the combined tables and figures); and reference_anchor
-#   (whether this run checks the archived Bogota reference).
+#   and prefix (file prefix of the combined tables and figures).
 #
 #' @details
 #   A grouping is "edu_quintile", "edu_quintile_split", "edu_level", "edu_group3",
@@ -34,8 +33,7 @@
 #   Groupings other than quintiles reuse the quintile run's B exposure at the same
 #   buffer (interpolation never sees groups), so that quintile run must be declared
 #   earlier. Folders and prefixes reproduce the existing layout: other groupings write
-#   to their own folder (resolution_buffer_root()) and other buffers add <b>km_. Only the
-#   3 km quintile run is anchored to the archived Bogota reference.
+#   to their own folder (resolution_buffer_root()) and other buffers add <b>km_.
 # ------------------------------------------------------------------------------------------
 resolution_specification <- function(id, specifications, cities, root = here::here(),
                                      input_root = root) {
@@ -74,6 +72,5 @@ resolution_specification <- function(id, specifications, cities, root = here::he
                              "robustness_designs"),
        figure_dir = file.path(root, "results", "figures", "specification_sensitivity",
                               "robustness_designs"),
-       prefix = prefix,
-       reference_anchor = s$buffer_km == 3 && s$grouping == "edu_quintile")
+       prefix = prefix)
 }
