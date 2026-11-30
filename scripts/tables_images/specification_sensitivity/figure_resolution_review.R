@@ -9,7 +9,7 @@
 # comuna, monitoring diagnostics by support (kept apart from exposure estimation), and
 # the 3 km versus 20 km comparison for every education grouping under native Design B
 # and under Design A (with the Design A samples and the fixed-sample decomposition from
-# estimate_design_a_grid.R), and the headline gaps of the four education definitions.
+# estimate_design_a_grid.R), and the headline gaps of the six education definitions.
 # Reads the robustness tables in
 # results/tables/specification_sensitivity/robustness_designs/ and writes
 # results/tables/specification_sensitivity/review/resolution_review_*.csv and
@@ -376,7 +376,7 @@ for (g in alt_names) for (poll in pollutants) {
     gap_label  = alt_groupings[[g]])
 }
 
-# Design A headline gap by support under the four definitions, per buffer.
+# Design A headline gap by support under the six definitions, per buffer.
 definition_plot_data <- resolution_label_supports(definition_comparison[design == "A"],
   levels_dt, city_labels, support_order)
 definition_plots <- list()

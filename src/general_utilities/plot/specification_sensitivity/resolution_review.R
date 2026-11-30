@@ -219,7 +219,7 @@ plot_resolution_buffer_gaps <- function(comparison, title, gap_label = "Q1 - Q5"
 #   definitions, but each definition compares a different part of the population.
 # ------------------------------------------------------------------------------------------
 plot_resolution_grouping_comparison <- function(comparison, title) {
-  colours <- c("#2a78d6", "#eb6834", "#1baf7a", "#eda100")
+  colours <- c("#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300")
   ggplot2::ggplot(comparison, ggplot2::aes(level_label, gap, colour = definition,
                                            shape = definition, group = definition)) +
     ggplot2::geom_hline(yintercept = 0, colour = "grey70", linewidth = .3) +
@@ -227,7 +227,8 @@ plot_resolution_grouping_comparison <- function(comparison, title) {
     ggplot2::geom_point(size = 2, na.rm = TRUE) +
     ggplot2::facet_wrap(ggplot2::vars(panel), scales = "free", ncol = 3) +
     ggplot2::scale_colour_manual(values = colours, name = NULL, drop = FALSE) +
-    ggplot2::scale_shape_manual(values = c(16, 17, 15, 18), name = NULL, drop = FALSE) +
+    ggplot2::scale_shape_manual(values = c(16, 17, 15, 18, 4, 8), name = NULL,
+                                drop = FALSE) +
     ggplot2::scale_y_continuous(expand = ggplot2::expansion(mult = c(.15, .2))) +
     ggplot2::labs(title = title, x = "Geographic support (coarse to fine)",
       y = "Lowest minus highest education group (outcome units)",

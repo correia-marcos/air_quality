@@ -8,9 +8,9 @@
 # contrasts and the frozen geography. Maps the stations of Bogotá, Santiago and São Paulo
 # by what they report in 2023 over the mean education quintile of residents; draws the
 # 3 km against 20 km Design A gap by support for each set and grouping (the paper's
-# graduate comparison, the six levels, quintiles and quintiles with split ties); and draws
-# the finest-support graduate-comparison gap by buffer for the default stations and each
-# set. Writes the comparison table to
+# bachelor's comparison, the five groups, the six levels, quintiles and quintiles with
+# split ties); and draws the finest-support bachelor's-comparison gap by buffer for the
+# default stations and each set. Writes the comparison table to
 # results/tables/specification_sensitivity/station_sets/ and the PDFs to
 # results/figures/specification_sensitivity/station_sets/. Estimates nothing.
 #
@@ -200,7 +200,8 @@ finest_plots <- lapply(setNames(pollutants, pollutants), function(poll) {
     series  = "series",
     title   = paste0(pollutant_names[[poll]],
                      ": Design A gap at the finest support, by station set"),
-    caption = paste("Non-graduates against graduates, exponent 1. Each set has its own",
+    caption = paste("Below a bachelor's degree against the rest, exponent 1. Each set",
+                    "has its own",
                     "sample at each buffer;",
                     "the decomposition table splits the change from the default."))
 })

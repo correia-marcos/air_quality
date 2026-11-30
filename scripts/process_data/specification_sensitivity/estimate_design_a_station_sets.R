@@ -7,12 +7,12 @@
 # Santiago 2017 and São Paulo 2010, each station-set exposure (estimate_idw_station_
 # sets.R) defines a Design A sample at each buffer of resolution_station_set_buffers_km,
 # exponent 1. Design A compares the lowest and highest group at every support, for the
-# paper's graduate comparison, the six education levels, the frozen quintiles and
-# quintiles with tied schooling split proportionally (same people and weights). The
-# change from the default stations at the same buffer is split into an exposure part on
-# the people both cover and a part from the people the set loses; the change from the
-# set's own 3 km estimate is split the same way. Writes samples, station weights,
-# contrasts, profiles, both decompositions and checks to data/processed/
+# paper's bachelor's comparison, the five groups, the six education levels, the frozen
+# quintiles and quintiles with tied schooling split proportionally (same people and
+# weights). The change from the default stations at the same buffer is split into an
+# exposure part on the people both cover and a part from the people the set loses; the
+# change from the set's own 3 km estimate is split the same way. Writes samples, station
+# weights, contrasts, profiles, both decompositions and checks to data/processed/
 # resolution_sensitivity/station_sets/design_a/ and results/tables/
 # specification_sensitivity/station_sets/.
 #
