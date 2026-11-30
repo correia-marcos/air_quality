@@ -83,8 +83,7 @@ show names, dependencies and output paths. Explicit common package defaults repl
 incidental package attachment. Station temporal preparation uses current observed cleaned
 partitions, never optional satellite inputs. PDF writers preserve explicit rendering options.
 Worker font/theme setup remains where plots are built or rendered.
-The graph uses ordinary `tar_target()` declarations. It was accepted in November 2026 and
-replaced the Makefile and the sequential runner; `run_pipeline.R` now launches it.
+The graph uses ordinary `tar_target()` declarations; `run_pipeline.R` launches it.
 Optional analyses remain explicit separate commands.
 
 The distance, city, outlier, IDW, observed/imputed-exposure and hourly-imputation recipes
@@ -103,7 +102,7 @@ It declares concrete city functions, configurations and upstream file targets; i
 dispatch an opaque `city_process(id)` target. `city_process()` remains a convenience dispatcher, running prerequisites in order.
 Reader-facing city scripts expose source paths, geographic objects, selected stations and
 census output paths. Bogotá's geographic preparation consumes explicit local archives and
-returns `sf` objects; acquisition is a separate function. The other three cities now use
+returns `sf` objects; acquisition is a separate function. The other three cities use
 the same acquisition/preparation separation. Section III saves spatial
 objects with `write_geopackage()`. Large census calls use `return_data = FALSE`
 and expose saved paths rather than retain individual records. Registry configuration

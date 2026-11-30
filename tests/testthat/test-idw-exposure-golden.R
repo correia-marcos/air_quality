@@ -202,7 +202,7 @@ test_that("run_idw_city writes ungrouped adults whose later groups match the old
     educ_years    = c(17, 0, 12, 9, 12, 19, 12, 9, 17, 0, 12, NA),
     income        = c(100, 100, 50, 300, 300, 500, 200, 200, 900, 700, 0, NA))
 
-  # Before November 2026 the IDW stage cut the groups itself.
+  # Cut the groups inside aggregate_idw_exposure(), from the census it reads.
   old <- function(var, n, col) suppressMessages(aggregate_idw_exposure(
     arrow_dir = fx$arrow, geo_sta_pq = fx$dist_pq, census_col = adults,
     group_var = var, n_groups = n, group_name = col, quintile_level = "individual",

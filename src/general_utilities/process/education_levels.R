@@ -36,8 +36,7 @@
 #   Each reporting person falls in exactly one level, so the six band shares of a unit
 #   sum to 1. The collapses count the bands; the analysis groupings map edu_level
 #   (education_group5_of_level and the other maps in config/analysis_settings.R).
-#   Before November 2026 each module wrote its own bands, and Bogota's secondary band
-#   was 11-12; the city recodes now place every completed secondary at 12.
+#   The city recodes place every completed secondary at 12.
 #
 #' @Written_on : November 2026
 #' @Written_by : Marcos Paulo

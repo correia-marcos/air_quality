@@ -151,7 +151,7 @@ panel_checks <- data.table(
     all(anchor$passed),
     sum(!is.finite(specification_panel_dt$gap))),
   detail = c("spec_id is unique", "rows in the panel",
-             "graduate comparison, finest, 3 km, p = 1",
+             "bachelor's comparison, finest, 3 km, p = 1",
              "delta_vs_paper", "delta_resolution", "max |total - exposure - composition|",
              paste(sum(!parity$passed, na.rm = TRUE), "of", nrow(parity), "rows differ"),
              paste(sum(!anchor$passed), "of", nrow(anchor), "outcomes differ"),

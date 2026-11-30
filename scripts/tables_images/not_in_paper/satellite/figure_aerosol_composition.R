@@ -7,8 +7,7 @@
 # cities on one axis per species, which is how the composition differences between them
 # become visible; section III gives each city its own multi-panel PDF across all species.
 # Both read the PM2.5 panels from process_merra2_panels.R. The species and their x-axis
-# limits sit in one specification table, because the limits are chosen per species and
-# were previously repeated across six near-identical blocks.
+# limits sit in one specification table, because the limits are chosen per species.
 #
 #' @Summary:
 #   I. Import data.

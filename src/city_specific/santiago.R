@@ -2183,9 +2183,8 @@ dt <- tryCatch(
 #              p15a already records completion, and p13 does not say which level is
 #              attended (1.2% of adults hold a completed profesional degree and attend).
 #              Levels up to tecnico superior keep INE's escolaridad (0-15); 99 is
-#              missing. Until November 2026 the years were INE's, with p14/p15
-#              overrides above 19. assign_education_levels() derives the six bands and
-#              edu_level after the collect.
+#              missing. assign_education_levels() derives the six bands and edu_level
+#              after the collect.
 #
 #              `geocodigo` is CUT(5) + distrito(2) + area(1) + zona(3), e.g.
 #              "13101211002", and equals `zona_id` in the metro-area layer, so the
@@ -2414,9 +2413,8 @@ santiago_process_census_2017 <- function(
 #   completed no degree. Attendance (p33_edu_asiste) is not read: cine11 already records
 #   completion, and 1.3% of adults attend while holding a bachelor's (cine11 9), all
 #   with 16 or more years, which fits cine11 as the level completed rather than attended.
-#   asistencia_superior covers ages 18-24 only. Until November 2026 the years were INE's
-#   escolaridad as shipped, so long first degrees (18-19 years) fell in Graduate.
-#   assign_education_levels() derives the six bands and edu_level.
+#   asistencia_superior covers ages 18-24 only. assign_education_levels() derives the six
+#   bands and edu_level.
 #
 #' @Written_by : Marcos Paulo
 #' @Updated_on : November 2026

@@ -3805,8 +3805,8 @@ cdmx_download_census_data <- function(
 #' @param years              integer vector of years to keep
 #' @param tz                 Olson tz; kept for signature symmetry. Datetimes are
 #                            stored as the source wall clock with no tz attribute
-#                            (see DATETIME CONVENTION), so a non-UTC tz no longer
-#                            shifts or relabels the output.
+#                            (see DATETIME CONVENTION), so a non-UTC tz does not
+#                            shift or relabel the output.
 #' @param out_dir, out_name— output; dataset -> out_dir/<out_name>_dataset/
 #' @param write_parquet      logical; write partitioned dataset if TRUE
 #' @param write_rds, write_csv — optional single-file artifacts
@@ -5175,10 +5175,7 @@ mexico_filter_census <- function(
 #   especificado) is missing. assign_education_levels() then derives the six bands and
 #   edu_level. Attendance (ASISTEN) is not read: only approved grades count, so a year in
 #   progress never does, and ASISTEN does not say which level is attended (a graduate
-#   starting a maestria looks like a fifth-year licenciatura student). Until November
-#   2026 four grades of licenciatura were 16 (Some tertiary), especialidad 17, one grade
-#   of maestria 18 and partial doctorates 20-22, and a later rule overwrote the cap at
-#   12 for technical and normal studies after secundaria.
+#   starting a maestria looks like a fifth-year licenciatura student).
 #
 #' @Written_on : 05/02/2026
 #' @Written_by : Marcos Paulo

@@ -706,16 +706,11 @@ plot_missing_heatmap <- function(
 #
 #' @details
 #   Not the same table as table_stations_by_pollutant(), which renders city x year x
-#   pollutant
-#   from a coverage summary. This one is the paper's compact station count for a single
-#   year.
-#   The two header rows previously ended in a single backslash, which LaTeX reads as
-#   escaping
-#   the newline rather than ending the row; both now emit the required double backslash.
+#   pollutant from a coverage summary. This one is the paper's compact station count for
+#   a single year. Both header rows end in a double backslash, which ends a LaTeX row.
 #   Emits a bare tabular, like the census and distance-band producers, so the manuscript
-#   supplies the float, caption and label. The former \begin{center} + \tiny wrapper and
-#   the \multicolumn{2} banner (which spanned two of three columns) are gone: the banner
-#   duplicated the caption and made the header row invalid.
+#   supplies the float, caption and label; a banner over the columns would repeat the
+#   caption.
 #
 #' @Written_by : Marcos Paulo
 #' @Updated_on : September 2026

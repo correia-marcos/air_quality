@@ -25,6 +25,10 @@ agreement, scientific validity, and independent reproduction are separate claims
 - `notes/`: local explanatory/research notes, ignored except its README.
 - `paper/`: local manuscript sources, ignored except its README.
 
+Guides, reference pages, READMEs and `ai/` rules describe the present. What was different
+before goes to the [implementation record](planning/implementation-record.md), dated and
+with its size ([rule](../AGENTS.md#writing-documentation)).
+
 [Remaining work](planning/remaining-work.md), [deletion candidates](planning/deletion-candidates.md),
 and the [targets proposal](planning/targets-migration.md) retain their original scope and
 qualifications. Recheck their evidence before acting. Historical findings are not silently

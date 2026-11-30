@@ -53,7 +53,7 @@ type. The implementation preserves the cleaner's existing use of appended bounda
 when assessing neighbor availability; a review of its narrower documented year-only
 interpretation is separate work.
 
-The analytical panel now uses the five-column interface in the
+The analytical panel uses the five-column interface in the
 [data dictionary](data_dictionary.md#9-observed-particulate-quality-fields): original
 concentration, source validation, screening reason, statistical reason and final value.
 In observed datasets a finite final value identifies a retained observation, without a
@@ -107,9 +107,8 @@ They remain eligible; no manual exclusion is introduced to obtain a preferred re
 The two São Paulo PM10 extremes are already statistical removals with reason 3.
 These checks are not a complete source-to-manuscript rebuild or a reviewed release baseline.
 
-The compact schema was approved and implemented on 8 October 2026 after these bounds
-were accepted. Earlier evidence retains its older column names and categories; it must
-not be treated as a revision-matched release baseline for newly generated audit products.
+Marcos approved the compact schema on 8 October 2026. Evidence dated before then uses
+other column names and categories and is no release baseline for the audit products.
 
 ## Inspect CDMX provenance
 
@@ -127,11 +126,10 @@ are explicitly unknown when no acquisition evidence supplies them; observed cove
 not substituted for a requested query period. Manifests stay outside the Parquet directory.
 
 A primary SINAICA file holds one column per station of a state's networks, headed
-"CODE : Name", and codes repeat across networks. Since November 2026 a column enters only
-when its file's state, its code and its name all match a station in the buffer catalogue.
-Matching the code alone had admitted four stations of other networks (Corregidora,
-Palacio de Gobierno, Tecnológico and Tecnológico de Zacatepec), all with data only before
-2023. `cdmx_metro_station_columns.csv`, beside the manifest, lists every station column
+"CODE : Name", and codes repeat across networks. A column enters only when its file's
+state, its code and its name all match a station in the buffer catalogue; the code alone
+would admit four stations of other networks (Corregidora, Palacio de Gobierno, Tecnológico
+and Tecnológico de Zacatepec). `cdmx_metro_station_columns.csv`, beside the manifest, lists every station column
 of the primary files with `accepted` and the number of files it appears in.
 Future acquisition logs retain small and incomplete runs as well as the secondary feed.
 Do not run acquisition merely to populate historical metadata.

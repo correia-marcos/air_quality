@@ -71,6 +71,16 @@ Exemplars: the Bogotá recipes (`scripts/download_data/inputs/download_bogota_da
 `scripts/process_data/descriptives/compute_distance_band_descriptives.R` for comments;
 [the IDW worked example](doc/reference/idw_golden_test.md) for explaining a method.
 
+## Writing documentation
+
+Documents, function docs, comments and tests describe the code and data as they are now.
+What was different before (an old coding, a removed file, an earlier result) goes once,
+dated and with its size, in the [implementation record](doc/planning/implementation-record.md).
+A current document may keep the date of a measurement or an approval, and one line saying
+that files on disk predate the code, deleted after the rerun. Records are exempt: the
+implementation record, [evidence](doc/ai/evidence.md), dated planning files, `doc/audits/`,
+`doc/notes/` and `doc/reviews/`.
+
 ## Boundaries
 
 - **Git is inspection-only.** Recommend commit subjects and exact file groupings; never

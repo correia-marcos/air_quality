@@ -93,8 +93,8 @@ The extension bundles its own binary, so `/status` in the panel reports the vers
   the four shared rules and `AGENTS.md` (about 6,800 tokens) are in context from the first
   turn, and `paths:` scopes only the wrapper.
 - **Trust.** Project `permissions.allow` rules apply only after the workspace trust dialog
-  has been accepted once in an interactive terminal session. This repository was trusted on
-  21 October 2026; before that its allow rules were ignored and every command prompted.
+  has been accepted once in an interactive terminal session; until then every command
+  prompts. This repository was trusted on 21 October 2026.
 - **Sandbox.** Shell commands run in macOS Seatbelt with no unsandboxed retry, `.git`
   write-denied, credential files hidden, no network domains and the `Edit` deny paths
   write-denied. `includeGitInstructions: false` removes Claude Code's built-in commit

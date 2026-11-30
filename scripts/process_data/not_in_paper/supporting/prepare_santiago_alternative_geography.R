@@ -3,8 +3,8 @@
 # ==========================================================================================
 #' @Goal: Prepare the alternative 2024 Metro Santiago boundary.
 #
-#' @Description: Preserve the administrative-commune definition previously prepared by the
-# download recipe. This is separate from the Gran Santiago layer used by the manuscript.
+#' @Description: Prepare Santiago's administrative-commune definition, separate from the
+# Gran Santiago layer used by the manuscript.
 # Both use the same preserved national archive; this script never downloads data.
 #
 #' @Summary:

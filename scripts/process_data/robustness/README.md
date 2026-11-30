@@ -21,10 +21,9 @@ figures are printed in the manuscript, so it has its own analysis folder,
 
 ## Results: three education groups
 
-These results are from the run of 19 November 2026, before the completed-level recode of
-26 November and when the main run used the six levels; rerun and rewrite them after the
-next build. The paper's main run now uses five groups (Bachelor's or more as the
-reference), so the three-group reference matches the main run's.
+The numbers below come from the run of 19 November 2026, on the census before the
+completed-level recode; rewrite them from the next reviewed run. The three-group
+reference, Bachelor's or more, is the main run's.
 
 The three groups merge the six levels in pairs: None and below secondary; secondary and
 some tertiary; bachelor's and graduate. The adults are those of the main run: for every

@@ -2275,7 +2275,7 @@ bogota_filter_stations_in_metro <- function(
 #     Coverage is checked at param level so a station can take RMCAB PM10 and
 #     SISAIRE PM2.5 in the same year. The `sources` column lists every source label
 #     among an hour's parameters, sorted and joined by "|" (e.g. "RMCAB|SISAIRE"), so
-#     the label does not depend on DuckDB's row order (FIRST() did, until Nov 2026).
+#     the label does not depend on DuckDB's row order.
 #   SISAIRE SUB-HOURLY DATA:
 #     Some SISAIRE files report at 5-minute cadence (e.g. BOGOTA RURAL -
 #     MOCHUELO, 2017); others hourly. We floor SISAIRE timestamps to the hour

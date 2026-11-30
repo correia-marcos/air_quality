@@ -11,7 +11,7 @@ of the canonical schema carry a `raw_` prefix, so the boundary is visible in the
 
 Contents: [1. Census micro](#1-census-micro) · [2. Census geo](#2-census-geo) ·
 [3. Stations & panels](#3-stations-and-panels) · [4. Native → canonical](#4-native--canonical-by-city) ·
-[5. Identifiers](#5-identifier-provenance) · [6. Deleted duplicates](#6-duplicate-columns-deleted) ·
+[5. Identifiers](#5-identifier-provenance) · [6. One column per value](#6-one-column-per-value) ·
 [7. Known gaps](#7-known-gaps)
 
 ---
@@ -40,9 +40,7 @@ The IDW stage's `*_indiv_groups.parquet` files carry every column above for the 
 paper's groupings and rank income with `assign_socio_group()`: `income_quintile` in Mexico
 City, `income_decile` in São Paulo. The legacy validation and the specification exercise
 cut the schooling quintile `edu_quintile` the same way: weighted quintiles of `educ_years`,
-tied values split by geographic code, then census order. Until 29 November 2026 the IDW
-stage wrote that quintile itself, a second copy of the adults with the income groups, and
-a unit-level file (`*_geo_idw_exposure.parquet`) that no analysis read.
+tied values split by geographic code, then census order.
 
 ## 2. Census geo
 
@@ -61,8 +59,7 @@ One row per geographic unit. Path: `data/interim/census/<city_id>/*collapse*.par
 | `share_employed_pop`, `share_women_pop`, `share_indigena_pop`, … | double | `count_* / pop_total` — these are not conditional on reporting education. |
 
 `n_records` and `pop_total` are separate columns because they answer different questions: how many
-records support this cell, versus how many people it represents. Before this schema they were both
-called `n`/`weight` and were identical in three cities but not the fourth.
+records support this cell, versus how many people it represents.
 
 ## 3. Stations and panels
 
@@ -172,24 +169,12 @@ both the columns and these five keys on every processed census file, so this tab
 claim rather than a description. It skips — with a message naming the script to run — when the
 census on disk has not been regenerated since the schema changed.
 
-## 6. Duplicate columns deleted
+## 6. One column per value
 
-Twenty-four columns in the collapsed files held values identical to another column in the same
-file. They were verified identical with `all.equal()` on the current data, not inferred from
-source, and the canonical schema keeps one name per group:
-
-| File | Identical groups | Deleted |
-|---|---|---|
-| `bogota_2018` collapsed | `weight == n`; `education_mean == escolaridad == escolaridad_avg`; `share_grad_pop == share_graduate_educ_pop`; `share_employed_pop == share_employed` | 5 |
-| `cdmx_extended_2020` collapsed | `weight == n`; `education_mean == escolaridad`; `income_mean == income`; `share_grad_pop == share_grad_educ_pop` | 4 |
-| `santiago_2017` collapsed | `n == weight`; `education_mean == avg_escolaridad` | 2 |
-| `santiago_2024` collapsed | `weight == n`; `education_mean == educ_years == avg_escolaridad`; `share_grad_pop == share_grad_educ_pop` | 4 |
-| `sao_paulo_2010` collapsed | `weight == n == total_adult_pop`; `education_mean == years_schooling == avg_escolaridad`; `income_mean == income`; `share_employed_pop == share_employed`; `share_women_pop == share_female`; `share_black_pop == share_black` | 8 |
-| `santiago_2024` micro | `escolaridad == educ_years` (until 26 November 2026; now `raw_escolaridad`, which differs from the completed-level `educ_years`) | 1 |
-
-A twin column carries no checkable information — there is nothing to verify, only an invariant
-nobody enforces. That is different from a `raw_*` column, which differs from its derived
-counterpart by a *transformation* a referee can check. Twins are deleted; `raw_*` is kept.
+No file holds two columns with identical values. A twin column carries no checkable
+information, only an invariant nobody enforces. A `raw_*` column differs from its derived
+counterpart by a *transformation* a referee can check, so it is kept: Santiago 2024's
+`raw_escolaridad` (INE's years) beside the completed-level `educ_years`, for example.
 
 ## 7. Known gaps
 
@@ -207,13 +192,8 @@ that excludes varies across the cities, which matters when comparing `education_
 | São Paulo | 0.00% |
 | Santiago 2017 | 0.00% |
 
-Our first results showed São Paulo at 15.39% of adult records (15.8% weighted). That gap was
-not non-response but the census skip pattern: IBGE asks the highest course (`V0633`) only of
-former students, so adults who never attended school (4.8% of adults, weighted) and adults still
-in school (11.0%) had no value. `sp_process_census_2010()` now reads attendance (`V0628`) and the
-current course (`V0629`, with `V0631` and `V0632`) for adults 25+; see its `@details`. The
-never-schooled are the least educated adults, so the earlier São Paulo education results
-excluded the bottom of the distribution.
+São Paulo's 0.00% includes the adults whom IBGE never asks the highest course; see the São
+Paulo paragraph of the next section.
 
 Where a unit has no reporting adult at all, `education_mean` is `NaN` — 51 Bogotá units, 423 people,
 0.0074% of the metro population. `assign_socio_group()` filters `!is.na(var)`, so those units are
@@ -225,7 +205,7 @@ handles the same question are in
 
 ### Education levels by completed schooling
 
-Since 26 November 2026 every census codes its education variables into completed years under
+Every census codes its education variables into completed years under
 the paper's rule: "12 years of education to high school completion, 17 years to a Bachelor's
 degree, 19 years to a Master's degree, and 23 years to a PhD degree." One function,
 `assign_education_levels()` (`src/general_utilities/process/education_levels.R`), then cuts the
@@ -250,37 +230,14 @@ Mexico City counts approved grades and Santiago records completion (`p15a` in 20
 `cine11` in 2024), so their attendance questions (`ASISTEN`, `p13`, `p33_edu_asiste`) add
 nothing, and none says which level a person attends.
 
-What changed, as shares of adults 25+ who report schooling, weighted, whole metro area,
-simulated from the sources on 26 November 2026 (the rebuilt census files replace them):
+In every city an unfinished master's or specialization is a bachelor's (17) and an
+unfinished doctorate a master's (19). Bogotá adults who left a level unfinished count as
+completing it: the public file has no grade.
 
-| Level | CDMX before | CDMX after | Santiago 2017 before | Santiago 2017 after |
-|---|---|---|---|---|
-| None | 3.2% | 3.2% | 1.8% | 1.8% |
-| Below secondary | 47.8% | 47.8% | 30.9% | 30.9% |
-| Secondary | 20.8% | 21.0% | 30.4% | 30.3% |
-| Some tertiary | 18.5% | 7.3% | 18.3% | 14.5% |
-| Bachelor's | 6.8% | 17.3% | 15.1% | 19.2% |
-| Graduate | 3.0% | 3.4% | 3.5% | 3.3% |
-
-In Mexico City four approved grades of licenciatura were 16 (Some tertiary) and only five or more
-reached 17; especialidad was 17; one grade of maestría was 18; and a later rule overwrote the cap
-at 12 for technical and normal studies after secundaria (4–5 grades were 13, against
-`tab1_mexico`). In Santiago INE's `escolaridad` caps profesional at 17 years, so a completed
-four-year degree was 16 and an unfinished degree of five years was 17; no first degree reached
-18–19 in 2017. In Bogotá the levels do not move except for current students (149,000 adults in
-Bogotá D.C. at universitario still attend); media moves from 11 to 12 within the Secondary level.
-Unfinished postgraduate studies now follow São Paulo in every city: an unfinished master's or
-specialization is a bachelor's (17), an unfinished doctorate a master's (19).
-
-Until August 2026 the Bogotá bands left 42.4% of adults in no category (5, 9, 13 and 14 years had
-none); until November 2026 Bogotá's secondary band was 11–12 and every module wrote its own cut
-points. Bogotá adults who left a level unfinished still count as completing it: the public file
-has no grade.
-
-**São Paulo.** IBGE asks the highest course (`V0633`) only of former students, so adults who never
-attended school (4.8% of adults, weighted) and adults still in school (11.0%) had no value until
-November 2026. `sp_process_census_2010()` reads attendance (`V0628`) and the current course
-(`V0629`, with `V0631` and `V0632`) for adults 25+; see its `@details` and
+**São Paulo.** IBGE asks the highest course (`V0633`) only of former students, which leaves
+out adults who never attended school (4.8% of adults, weighted) and adults still in school
+(11.0%). `sp_process_census_2010()` therefore also reads attendance (`V0628`) and the current
+course (`V0629`, with `V0631` and `V0632`) for adults 25+; see its `@details` and
 `doc/paper/appendix_sao_paulo_education.tex`. Unfinished graduação, left or still attended, is
 **14**: tertiary without a degree. A graduação student who already holds a degree
 (`V0632 == "1"`, which IBGE's own level `V6400` counts as *superior completo*) is 17. With these

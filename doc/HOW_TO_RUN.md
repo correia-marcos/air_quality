@@ -152,7 +152,7 @@ structure for the other contexts. See the [small first-run example](guides/first
 if you do not have the prepared city inputs. The
 [complete workflow inventory](planning/remaining-work.md) is a maintainer reference.
 
-The four city-processing scripts now follow the same three-section layout. For example,
+The four city-processing scripts follow the same three-section layout. For example,
 `process_bogota_data.R` exposes `station_locations`, `metro_2018`, and `stations_2018`.
 Section III saves the spatial objects. Pollution and census functions write during
 processing; their returned `pollution` and `census_2018` objects remain available.
@@ -166,8 +166,7 @@ The download recipe prepares one temporary footprint for its source-region diagn
 it does not write the processing workflow's geographic products.
 The other cities follow the same acquisition/preparation split. Geographic preparation
 reads explicit local sources and returns spatial objects; saving is a separate call.
-For the optional administrative-commune Santiago boundary formerly built during download,
-run
+For the optional administrative-commune Santiago boundary, run
 `Rscript scripts/process_data/not_in_paper/supporting/prepare_santiago_alternative_geography.R`.
 This does not rebuild manuscript inputs or start acquisition.
 
@@ -230,13 +229,13 @@ Rscript scripts/run_targets.R robustness
 Rscript scripts/run_targets.R all --outdated
 ```
 
-Distance targets now separate input reading, calculation and file writing. For example,
+Distance targets separate input reading, calculation and file writing. For example,
 `bogota_2018_distance_matrices` stores the computed tables and `bogota_2018_distances`
 owns the two Parquet files. The `distances` selection still requests all four contexts.
 The graph retains upstream city preparation: an existing derived file alone
 does not bypass missing preserved sources in a fresh targets run.
 
-The temporal appendix now uses current cleaned observed station partitions, filtered by
+The temporal appendix uses the cleaned observed station partitions, filtered by
 `analysis_year`. `prepare_station_hourly.R` exposes four city-hour summaries, reporting-station
 counts and small Parquet checkpoints. `figure_station_temporal.R` produces the four ridgelines,
 the IT2 episode figure and its underlying episode CSV. Missing hours break episodes; equality
@@ -349,16 +348,11 @@ given; only a run with less memory can lower the requirement.
 
 Docker Desktop at 32 GB is the smallest setting tested that works. Runs with it on 19 and
 24 November 2026 (DuckDB at 23 GB) finished in 1 h 54 min and 2 h 4 min and peaked at
-30.4 GB. 24 GB has not been tried. On 14
-November 2026, a run with 16.5 GB for Docker and the former fixed 40 GB DuckDB limit was
-killed during Bogotá's 20 km IDW. On 15 November 2026 the first complete run, with 47 GB
-for Docker and DuckDB at 40 GB, took 3 h 26 min and peaked at 45.9 GB: R and the rest used
-at least 5.9 GB alongside DuckDB, hence the 8 GB reserve. The DuckDB steps can run under a
-small limit by spilling to disk, more slowly, but several R steps hold large tables in
-memory (Bogotá's census has 9 million person records). On 17 November 2026 a run with
-15.4 GB for Docker, so DuckDB at 7 GB, stopped after 1 h 6 min in Bogotá's 20 km IDW:
-DuckDB exhausted its own limit (`Out of Memory Error`) while Docker never reached its
-memory limit. With the current code, 16 GB of Docker memory is not enough.
+30.4 GB. 24 GB has not been tried; 16 GB is not enough. R and the rest use at least 5.9 GB
+beside DuckDB (measured at 47 GB on 15 November 2026), hence the 8 GB reserve. The DuckDB
+steps can run under a small limit by spilling to disk, more slowly, but several R steps
+hold large tables in memory (Bogotá's census has 9 million person records). The runs at
+other settings are in the [implementation record](planning/implementation-record.md).
 
 Keep a tested image by identity rather than mutable tag:
 
@@ -391,8 +385,8 @@ Producer scripts are checked in the repository, since a run folder holds outputs
 
 The exporter validates the manifest, checks copied-file hashes, and never edits TeX or deletes
 unrelated manuscript files. The scanner reports absent includes and dynamic constructs; it is
-not a TeX interpreter. The supplied `data_appendix.tex` is now present; complete compilation
-and rendering still require recorded review.
+not a TeX interpreter. Complete compilation and rendering of the manuscript, including
+`data_appendix.tex`, require recorded review.
 
 ## Acceptance limits
 
@@ -415,11 +409,10 @@ reviewed separately from the testing additions.
 
 The graph uses the same reusable transformations as the recipes, tracks files and directory
 membership, and never downloads inputs or installs packages. Restore the full project
-environment before execution; installing `targets` alone is insufficient. It was accepted in
-November 2026. Built in isolation from one commit, it matched the former Make route: data
-equal to within 10⁻¹³ and figures pixel-identical, after the fixes recorded in the
-[implementation record](planning/implementation-record.md). Changing one function, one
-setting or one input file reran only the targets that depend on it.
+environment before execution; installing `targets` alone is insufficient. Changing one
+function, one setting or one input file reruns only the targets that depend on it. Its
+acceptance against the earlier Make route is in the
+[implementation record](planning/implementation-record.md).
 
 ```sh
 Rscript scripts/run_targets.R bogota_geography   # one target and its prerequisites
