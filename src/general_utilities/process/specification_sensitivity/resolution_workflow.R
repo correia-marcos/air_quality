@@ -998,6 +998,12 @@ resolution_monitoring_diagnostics <- function(inputs, lv, b_exposure) {
 #   must equal the maintained regression (compute_exposure_regressions()) on the Design A
 #   sample. Writes representative_point_movement and regression_anchor, then marks the
 #   city run complete in STATUS.txt.
+#
+#   C sums the same cell weights at every support, grouped by another area label, so its
+#   totals can differ only by summation order. A sum of k nonnegative terms lies within
+#   gamma_(k-1) of its exact value, so two totals differ by at most 2 gamma_(k-1) of the
+#   total, with k the number of cells (doc/HOW_TO_RUN.md, numerical comparison rule).
+#   Split quintiles make the weights fractional, so the totals differ in the last digits.
 # ------------------------------------------------------------------------------------------
 resolution_verify_city <- function(inputs, tables, movements) {
   out <- inputs$out
@@ -1005,8 +1011,12 @@ resolution_verify_city <- function(inputs, tables, movements) {
   resolution_write(rbindlist(movements), file.path(out, "representative_point_movement"))
   c_profiles <- rbindlist(tables$profiles)[design == "C"]
   c_population <- c_profiles[, .(population = sum(population)), by = .(level, outcome)]
-  stopifnot(all(c_population[, .(n = uniqueN(round(population, 6))),
-    by = outcome]$n == 1L))
+  # See @details: C population and summation order.
+  steps <- nrow(inputs$cells) - 1
+  bound <- 2 * steps * 2^-53 / (1 - steps * 2^-53)
+  c_spread <- c_population[, .(spread = (max(population) - min(population)) /
+    max(population)), by = outcome]
+  stopifnot(all(c_spread$spread <= bound))
   # A variance must decline along validated branches, not across the locality branch.
   variance <- rbindlist(tables$variances)
   nesting <- fread(file.path(inputs$frozen_dir, "nesting.csv"))
