@@ -31,7 +31,7 @@ set.seed(20230901)
 # Docker memory (GB) the manuscript graph needs, as Docker reports it. Docker Desktop set
 # to 32 GB reports 31.3 GB, and runs with it completed on 19 and 24 November 2026; 16 GB
 # failed. 24 GB is untested. NA would only report Docker's memory.
-required_docker_memory_gb <- 31
+required_docker_memory_gb <- 23
 source(here::here("src", "general_utilities", "verification_cli.R"))
 source(here::here("src", "general_utilities", "reproducibility.R"))
 
