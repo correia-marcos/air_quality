@@ -527,7 +527,10 @@ Start with the parsers in [bogota.R](../../src/city_specific/bogota.R) and
 [sao_paulo.R](../../src/city_specific/sao_paulo.R), then
 [outliers.R](../../src/general_utilities/process/outliers.R) and
 [imputation.R](../../src/general_utilities/process/imputation.R).
-No timestamp conversion or analytical output rebuild is included in this deferral.
+The [30 November implementation record](implementation-record.md#bogota-hour-ending-labels)
+documents the Bogotá interval correction, its 2023 exposure check and the source-label
+checks for São Paulo and Santiago. Historical time zones, alignment with MERRA-2 and
+the full set of Bogotá sensitivity estimates remain open.
 
 ## Deferred Santiago 2024 population and geography alignment
 

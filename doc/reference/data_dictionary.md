@@ -71,6 +71,15 @@ records support this cell, versus how many people it represents.
 | `pm10`, `pm25`, `ozone`, `no2`, `co`, `so2` | double | Hourly concentrations, µg/m³ (CO in mg/m³). |
 | `geo_id`, `station_id`, `distance_km` | | Distance-matrix schema, unchanged — it was already canonical. |
 
+Bogotá uses the ending hour for district reports and for national intervals that
+fall within one clock hour. Thus SISAIRE 09:00–09:59 and RMCAB 10:00 share one
+label. An interval ending at midnight belongs to the following calendar date.
+When the national endpoint is missing, equals or precedes the start, or spans an
+hour boundary into the next hour, the reader retains the printed start rounded
+down to the hour. The monthly source comparison counts these unresolved intervals.
+It also reports valid pairs, unequal pairs and hours observed by only one source.
+RMCAB retains priority for the entire station–year–pollutant series, including its gaps.
+
 ## 4. Native → canonical, by city
 
 The authoritative copy of each mapping is `cfg$schema` in the city module. Reproduced here so the

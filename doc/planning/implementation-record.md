@@ -8,6 +8,25 @@ retains that implementation's checks and limits.
 The dated records below retain earlier implementation and validation evidence; they are
 not the current execution specification.
 
+<a id="bogota-hour-ending-labels"></a>
+
+## Bogotá hourly reporting intervals — 30 November 2026
+
+The national archive supplies interval endpoints. The parser previously discarded the
+end and joined the start hour to a district hour-ending label. It now assigns each
+documented interval to its ending hour before selecting the year. Intervals with
+ambiguous endpoints retain the printed start hour and are counted separately.
+The source comparison now uses one valid reading per source, station, pollutant and
+hour. A series supplied by the district still retains gaps in the district record.
+
+In a local 2023 replay, 48 paired hours at Usme still differed for each particulate
+measure, all in June. At the 3 km observed-hour benchmark the two annual education
+gaps changed by less than 0.002 µg/m³ each. Independent comparisons with the
+original São Paulo and Santiago exports matched every observed particulate value
+and its printed hour across 341,269 and 167,549 measurements, respectively. Full
+historical and wider-radius outputs await regeneration. The local procedure report
+is `doc/audits/procedures/bogota-hour-labels/2026-11-30-alignment-and-city-checks.md`.
+
 ## Current documents describe the present — 30 November 2026
 
 Marcos asked that current documents, function docs, comments and tests describe only the
