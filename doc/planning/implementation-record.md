@@ -8,6 +8,22 @@ retains that implementation's checks and limits.
 The dated records below retain earlier implementation and validation evidence; they are
 not the current execution specification.
 
+## Run-to-run check before the new baseline — 2 December 2026
+
+Run `data/verification/20261202T012932` (revision `1f3e175` with the uncommitted registry
+row and documents, later committed as `4cd83f7` and `4b9fee8`; peak 22.61 GB) lists no
+unregistered product. Its candidate `data/verification/baseline-candidate-20261202` cannot
+be installed: the verifier accepts a reviewed baseline only for runs of its revision and
+code identity, and later runs report another revision. The run is still evidence: its
+analytical code equals that of the run of 1 December, so comparing the two through the
+registry is a run-to-run test of every bound. 326 of 330 comparisons passed (largest use
+of a bound 1.1%); four failed:
+
+| Comparison | Difference | Cause and change |
+|---|---|---|
+| `observed_panel_bogota_2016`–`2018` | NO₂ and SO₂ up to 7.5e-16 relative, bound 4.4e-16 (2 steps) | The hour-interval fix averages up to 2 exports per interval and up to 30 intervals per hour (NO₂; SO₂ 12, particulates 2), measured by tracing the reader on 2 December (`data/exploration/bogota-hour-averages-20261202/`). A Bogotá observed value counts 35 steps; 62 registry rows whose chains start from it gained 7 to 33 steps (32 for the source discrepancy, which has no pivot mean), including the all-city education rows, since Bogotá's IDW chain (908) now exceeds the CDMX one (901) |
+| `plot_layers_bogota_exposure_density_plots` | Two whisker rows swapped at 3 km, PM10 | Two groups' 5th percentiles tie to the last digit (19.817863046044863) and DuckDB's drift ordered them differently; the box layers of `plot_exposure_raincloud()` now map the group, so the record keys them by group (test in `test-station-figure-checkpoints.R`) |
+
 ## Isolated run after the education update, at 24 GB — 1 December 2026
 
 Run `data/verification/20261201T225346`, revision `37b2015`, Docker Desktop at 24 GB

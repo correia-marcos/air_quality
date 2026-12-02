@@ -588,7 +588,7 @@ libraries, such as runs from the same image. Each row's
 
 | Product | m | Scale | Status |
 |---|---|---|---|
-| Observed station values | 2: parse and one conversion | value | Proven |
+| Observed station values | 2: parse and one conversion; Bogotá 35, whose hours average up to 2 exports and 30 intervals, and every chain from them adds 33 | value | Proven |
 | City hourly PM2.5, mean over k stations | k + 2 | value | Proven |
 | Ratios and means of integer counts | 1 or 2 | value | Proven |
 | IDW exposure, k stations | 2k + 779: weights, 744 hours a month, 12 months | value | Proven |
@@ -619,21 +619,43 @@ the specification-sensitivity tables on 29 October 2026 moved Bogotá values by 
 1.24e-14 of each column's scale, about 112u.
 
 A baseline comes from an isolated run, so later runs of the same image compare against
-the same software. After `verify.R --full` has finished and its container report lists no
-uncompared products, prepare a snapshot of that run:
+the same software. The verifier accepts a reviewed baseline only for runs of the same
+revision and code identity (`candidate_revision` and `candidate_code_sha256` in
+`baseline-review.json`). A commit between the candidate run and the confirming run, even
+one to documentation, breaks the match, and so does a run with uncommitted changes.
+Commit everything first, including registry rows and bounds, and commit nothing until the
+confirming run has finished:
 
-```sh
-Rscript tools/reproduction/prepare_baseline.R --source data/verification/<run> \
-  --destination data/verification/new-baseline-candidate
-```
+1. **Candidate run.** Run `verify.R --full` on the committed revision. While the previous
+   baseline is installed it exits with status 1: products differ where the analysis
+   changed, and that baseline's review names another revision. Its findings must not list
+   "Uncompared analytical products"; if they do, register those products in
+   `config/verification_comparisons.csv`, commit, and run again.
+2. **Snapshot.** Copy the run's registered products, code inventory and hashes; every
+   approval flag is written as false. The tool refuses an occupied destination, a run that
+   lacks a registered product and a run that lists unregistered products.
 
-The tool copies the run's registered products and code inventory, records their hashes
-and the run's revision, image and code identity, and writes every approval flag as false.
-It refuses an occupied destination, a run that lacks a registered product, and a run whose
-report lists unregistered products. A human must review input identifiers and station
-membership, numerical criteria, missingness, plot layers and scientific claims, then fill
-`human_reviewed`, `reviewer` and `baseline_revision`. Do not relabel an unreviewed snapshot
-as an accepted baseline.
+   ```sh
+   RUN=data/verification/<candidate run>
+   Rscript tools/reproduction/prepare_baseline.R --source "$RUN" \
+     --destination data/verification/baseline-candidate-<date>
+   ```
+
+3. **Review.** A human reviews input identifiers and station membership, numerical
+   criteria, missingness, plot layers and scientific claims, then fills `human_reviewed`,
+   `reviewer` and `baseline_revision` (the candidate's revision) in the candidate's
+   `baseline-review.json`. Do not relabel an unreviewed snapshot as an accepted baseline.
+4. **Install.** Keep the previous baseline beside the new one:
+
+   ```sh
+   mv data/verification/baseline data/verification/baseline-<previous date>
+   mv data/verification/baseline-candidate-<date> data/verification/baseline
+   ```
+
+5. **Confirming run.** Run `verify.R --full` again on the same revision. Every registered
+   comparison must pass; the only finding left is "Rendering review is incomplete".
+6. **Rendering review**, between the candidate run and the confirming run (below). Then
+   export the paper from the confirming run (see the export commands above).
 
 Rendering is reviewed between two runs of the same image (the baseline's and a later one).
 Rasterise each run's `results/figures/` PDFs with the same Poppler `pdftoppm` version and

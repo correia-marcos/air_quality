@@ -101,12 +101,11 @@ test in the tables, the six levels and the three groups as robustness checks, an
 raincloud exposure figures (evidence E16). The manuscript graph and the specification
 exercise were rebuilt on 29 November–1 December. Open:
 
-1. **New reviewed baseline.** The isolated run `data/verification/20261201T225346`
-   (revision `37b2015`) rebuilt, tested and exported without errors; 118 of its 329
-   comparisons differ from the 19 November baseline, as the education update and the
-   Bogotá hour-interval fix intend. Its new product `discrepancy_monthly.csv` is
-   registered since 1 December, so the next `verify.R --full` run can become the
-   candidate (`prepare_baseline.R`), to be reviewed as in `doc/HOW_TO_RUN.md`.
+1. **New reviewed baseline.** The isolated runs of 1 and 2 December rebuilt, tested and
+   exported without errors; their products differ from the 19 November baseline as the
+   education update and the Bogotá hour-interval fix intend. Their run-to-run check led to
+   the registry and raincloud changes of 2 December, so the candidate comes from a run of
+   the revision that includes them, following the baseline steps of `doc/HOW_TO_RUN.md`.
 2. **Specification documents.** Rewrite the numbers quoted in
    `doc/RESOLUTION_SENSITIVITY.md` from the run of 30 November–1 December, and those of
    `scripts/process_data/robustness/README.md` from the reviewed baseline run.
@@ -114,8 +113,9 @@ exercise were rebuilt on 29 November–1 December. Open:
    which was not reachable on 26 November; check them against the dictionary of the
    2024 person file.
 4. **Bounds of the raincloud plot layers** (`plot_layers_*_exposure_density_plots`) and
-   of the five-group regression rows are carried over from the six-level run; re-derive
-   them from the baseline candidate's files.
+   of the five-group regression rows are carried over from the six-level run; they held
+   in the run-to-run check of 2 December, but their counts should be re-derived from the
+   baseline candidate's files.
 5. **Overleaf.** Paste `doc/paper/appendix_education_tables.tex` and
    `doc/paper/appendix_sao_paulo_education.tex`; change the eight 20 km
    `\includegraphics` paths of `paper_draft_part1.tex` to `distribution_20km_*`.
