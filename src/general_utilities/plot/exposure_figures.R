@@ -521,9 +521,9 @@ weighted_quantile <- function(x, w, probs) {
 #   TRIMMING TIES: units served by the same stations share one exposure value, so many can
 #   sit exactly at the x_trim_q cut-off, and the last-digit drift of DuckDB's sums would
 #   split them differently on each run. The trim keeps every value up to the cut-off plus
-#   twice the IDW exposure rounding bound (doc/HOW_TO_RUN.md, numerical comparison rule:
-#   m = 2k + 779, with k = 100 above the largest station count of any city), about 2e-13
-#   relative, so a tied group stays together.
+#   twice the IDW exposure rounding bound (doc/guides/verification-baseline.md, numerical
+#   comparison rule: m = 2k + 779, with k = 100 above the largest station count of any
+#   city), about 2e-13 relative, so a tied group stays together.
 #
 #' @Written_on : April 2026
 #' @Written_by : Marcos Paulo

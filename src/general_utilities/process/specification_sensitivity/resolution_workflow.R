@@ -1002,7 +1002,8 @@ resolution_monitoring_diagnostics <- function(inputs, lv, b_exposure) {
 #   C sums the same cell weights at every support, grouped by another area label, so its
 #   totals can differ only by summation order. A sum of k nonnegative terms lies within
 #   gamma_(k-1) of its exact value, so two totals differ by at most 2 gamma_(k-1) of the
-#   total, with k the number of cells (doc/HOW_TO_RUN.md, numerical comparison rule).
+#   total, with k the number of cells (doc/guides/verification-baseline.md, numerical
+#   comparison rule).
 #   Split quintiles make the weights fractional, so the totals differ in the last digits.
 # ------------------------------------------------------------------------------------------
 resolution_verify_city <- function(inputs, tables, movements) {

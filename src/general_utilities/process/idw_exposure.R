@@ -199,7 +199,7 @@ duckdb_memory_limit_gb <- function(mem_gb, reserve_gb = 8) {
 #   comparison therefore allows the value's proven rounding bound gamma_m =
 #   m * u / (1 - m * u), m = 2k + 1 operations for k stations (all stations in the
 #   distance matrix, an upper bound) and u = 2^-53: about 1e-14 relative. See
-#   doc/HOW_TO_RUN.md, numerical comparison rule.
+#   doc/guides/verification-baseline.md, numerical comparison rule.
 #
 #   geo_id_col and pop_col default to the canonical individual schema, which is the
 #   path run_idw_city() takes, so the paper pipeline passes neither. They remain for

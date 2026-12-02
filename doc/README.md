@@ -6,7 +6,7 @@ agreement, scientific validity, and independent reproduction are separate claims
 | Reader or task | Route |
 |---|---|
 | Student / first encounter | [First run](guides/first-run.md) → [run order](guides/run-order.md) → [data dictionary](reference/data_dictionary.md) → [outlier](reference/outlier_cleaning.md) and [IDW](reference/idw_golden_test.md) worked examples |
-| Reviewer / replicator | [Run and verify](HOW_TO_RUN.md) → [artifact manifest](../config/paper_artifacts.csv) → [evidence and decisions](ai/evidence.md) |
+| Reviewer / replicator | [Run and verify](HOW_TO_RUN.md) → [comparison baseline](guides/verification-baseline.md) → [artifact manifest](../config/paper_artifacts.csv) → [evidence and decisions](ai/evidence.md) |
 | New contributor | [Contributing](guides/contributing.md) → [agent instructions](../AGENTS.md) → [architecture](ai/architecture.md) |
 | Procedure audit | [Human guide](guides/procedure-audit.md) → [canonical workflow](ai/workflows/audit-procedure.md) → [report template](reviews/procedure-template.md) |
 | Supporting research | [Specification sensitivity](RESOLUTION_SENSITIVITY.md) (geographic support, IDW buffer and exponent, education groups) → [file map](../scripts/process_data/specification_sensitivity/README.md); optional, separate from manuscript production |

@@ -296,6 +296,24 @@ known limitations; it is not a clean-room reproduction claim.
 Rscript tools/reproduction/verify.R --full
 ```
 
+This command rebuilds the whole paper from its source data and compares the results with a
+**baseline**: the results of an earlier run of the same code, reviewed by a coauthor. Three
+things hold the environment fixed: Git fixes the code, `renv.lock` fixes every R package,
+and the Docker image fixes the operating system, R and the geographic libraries.
+
+The comparison covers 330 products, listed in `config/verification_comparisons.csv`:
+tables, datasets and the data each figure draws. Counts, identifiers and the manuscript
+tables must match exactly. Other numbers may differ only in their last digits, within a
+bound derived from the arithmetic behind each value: computers round every operation, and
+a multithreaded sum adds its terms in a different order on each run.
+
+A run that matches shows that this code, on these inputs, reproduces the reviewed results.
+It does not show that the analysis is right, and it is not an independent reproduction.
+The baseline belongs to one code revision (`candidate_revision` in
+`data/verification/baseline/baseline-review.json`), so run that revision. How results are
+compared and how a baseline is made and reviewed:
+[comparison baseline](guides/verification-baseline.md).
+
 `--full` builds the image and invokes `docker-compose.verify.yml`. The verifier mounts
 `data/raw/`, `data/downloads/`, and `data/_legacy/` read-only; starts generated directories
 and the targets store empty; uses image-baked code; and disables runtime networking. It
@@ -330,14 +348,15 @@ The largest manuscript step, Bogotá's 20 km IDW, joins about 57,000 census unit
 stations for every hour of a month in DuckDB. Two settings decide whether it fits:
 
 - **Docker's memory.** On macOS and Windows, Docker Desktop gives containers a fixed share
-  of the computer's memory (Settings → Resources → Memory). Give it as much as the
-  computer can spare, leaving about 8 GB for the operating system: 48 GB on a 64 GB machine.
+  of the computer's memory (Settings → Resources → Memory). Set at least 24 GB and leave
+  about 8 GB for the operating system. More does no harm, but 32 GB was not faster.
   On Linux, containers use the machine's memory directly. The repository cannot change
   this setting.
 - **DuckDB's limit.** `idw_duckdb_mem_gb` in `config/analysis_settings.R` is `"auto"`:
   every IDW run takes the memory of the machine or container minus 8 GB left for R, and
   DuckDB spills to disk above it. The log prints the limit used (`DuckDB memory limit:
-  40 GB`). Set a number to override it; the same setting applies to runs outside Docker.
+  15 GB` with Docker at 24 GB). Set a number to override it; the same setting applies to
+  runs outside Docker.
 
 `verify.R --full` prints Docker's memory before building the image and records it as
 `docker_memory_gb` in `report.json`. It stops before the build if Docker has less than
@@ -346,8 +365,8 @@ memory as the virtual machine's total, so Docker Desktop set to 24 GB reports 23
 A run's recorded peak is not the minimum, because DuckDB fills whatever "auto" limit it is
 given; only a run with less memory can lower the requirement.
 
-Docker Desktop at 24 GB is the smallest setting tested that works. The run of 1 December
-2026 (DuckDB at 15 GB) rebuilt the graph in 2 h 0 min and peaked at 22.75 GB, with no
+At 24 GB, the smallest setting tested that works, the runs of 1 and 2 December 2026
+(DuckDB at 15 GB) rebuilt the graph in about 2 h and peaked at 22.75 GB, with no
 out-of-memory events; at 32 GB (DuckDB at 23 GB) the rebuild took 1 h 54 min to 2 h 4 min.
 16 GB is not enough. R and the rest use at least 5.9 GB beside DuckDB (measured at 47 GB
 on 15 November 2026), hence the 8 GB reserve. The DuckDB steps can run under a small limit
@@ -395,7 +414,7 @@ An accepted scientific reproduction still needs a fresh isolated run, declared a
 inputs, revision-matched numerical baselines (which include the data each figure draws),
 a rendering review, and a recorded independent researcher run. Do not fill comparison or review evidence on another person's
 behalf, manufacture a baseline, raise a row's `rounding_steps` without recording the reason
-(see [Numerical comparison rule](#numerical-comparison-rule)), or substitute newer inputs
+(see the [numerical comparison rule](guides/verification-baseline.md#numerical-comparison-rule)), or substitute newer inputs
 silently.
 
 ## Dependency snapshots
@@ -493,172 +512,3 @@ reads the 3 and 20 km variants. Undeclared values run with
 functions and outputs are mapped in
 [the folder README](../scripts/process_data/specification_sensitivity/README.md);
 definitions, outputs and limitations are in [RESOLUTION_SENSITIVITY.md](RESOLUTION_SENSITIVITY.md).
-
-## Prepare a comparison candidate
-
-The comparison registry (`config/verification_comparisons.csv`) has one row for every
-product the verifier scans. `verification_product_paths()` scans every Parquet and CSV file
-under `data/processed/`, the GeoPackages under `data/interim/geospatial_data/`, the station
-CSVs under `data/interim/monitoring_stations/` and every table under `results/tables/`.
-Two kinds of file are left out because they cannot match a baseline by design. The input
-fingerprints (`_audit/input_partitions.csv`) record file bytes. The export inventory
-(`data/processed/paper/`) records absolute paths and the PDFs' checksums. Every run reports
-any other product without a row as "Uncompared analytical products", including a run
-without a baseline.
-
-Results are compared at three levels:
-
-| Level | What is compared | Rule |
-|---|---|---|
-| Tables and TeX | Counts, identifiers and literal manuscript tables | Exact |
-| Data and plot layers | Every double, including the data each figure draws | The bound below |
-| Rendering | PDF pixels of two runs of the same image | Human review |
-
-The plot layers are written inside the run by `plot_layer_records`
-(`write_plot_layers()`, one file per plot target in `data/processed/plot_layers/`). The
-target builds each stored plot with `ggplot2::ggplot_build()` under the paper theme, as the
-writers do before `ggsave()`. ggplot2 takes default sizes and colours from the active
-theme, so the records hold the numbers on the page: densities, fitted lines, positions and
-colours. Each map geometry becomes a SHA-256 hash and a bounding box per feature, the
-geometry rule of the GeoPackage comparisons. The one panel grid,
-`results/figures/temporal/exceedance_shares.pdf` (not in the paper), keeps its panels as
-images, so only their positions are recorded.
-
-Rows without keys are compared as wholes. A TeX row compares literal lines. A table without
-a unique key, such as the person-level census records where two people can share every
-recorded attribute, is sorted on all its columns and must be identical. Baseline filenames
-are relative to `AIR_BASELINE_ROOT` (default `data/verification/baseline`), mounted
-read-only as `/baseline` in the verifier.
-
-### Numerical comparison rule
-
-Reruns can differ in the last bits of a double. DuckDB adds numbers in a different order on
-each multithreaded run, and another machine may use wider accumulators or another math
-library.
-
-The verification container removes most of these sources. Its image fixes the operating
-system (Linux), the system libraries that handle geography (GDAL, GEOS, PROJ), R itself and
-every R package (`renv.lock`), so a rerun on another computer uses the same software. Two
-sources remain outside its control:
-
-- **The processor.** Docker builds the image for the computer's own architecture (arm64 on
-  Apple-silicon Macs, x86-64 on most other machines). Additions and multiplications round
-  the same way on both, but math functions such as `exp()` or `^` may differ in the last
-  bit.
-- **DuckDB's summation order.** DuckDB splits a sum across threads and adds their partial
-  results in the order the threads finish, which the operating system decides while the
-  query runs. This is not random-number generation, so no seed controls it, and two runs
-  in the same container can differ in the last bits. A single thread would fix the order
-  but ran about 1.3 times slower in a benchmark, so the rule below tolerates it instead.
-
-A registered double column passes when
-
-```text
-|new - baseline| <= 2 * gamma_m * S,   gamma_m = m * u / (1 - m * u),   u = 2^-53
-```
-
-where `m` (`rounding_steps` in the registry) counts the rounding steps on the longest chain
-from the declared inputs to the column. A sum of k terms, added in any order, lies within
-`gamma_(k-1)` of its exact value relative to the sum of the magnitudes, and relative errors
-along a chain add (Higham 2002, *Accuracy and Stability of Numerical Algorithms*, sec. 3.1
-and ch. 4). Two runs therefore differ by at most twice that. The scale `S` is set by the
-registry's `bound_scale`:
-
-- `value`: `S` is the baseline value itself. For chains of nonnegative terms the sum of
-  the magnitudes equals the value, so the bound is proven. Pollutant values are
-  nonnegative because the quality screen excludes negative readings.
-- `column`: `S` is the column's largest baseline magnitude. Signed or model-based outputs
-  (regressions, imputation predictions) can come close to zero through cancellation, where
-  a bound relative to the value would fail on correct code.
-
-Integers, counts, dates, identifiers and missingness compare exactly; `rounding_steps = 0`
-requires equality. Hours above a WHO target are counts too. The IDW counts an hour when its
-value is at or above the target minus that value's rounding bound (`gamma_(2k+1)` for k
-stations), so an hour exactly at a target counts on every run and machine
-(`aggregate_idw_exposure()`, threshold ties).
-
-Counting: a sum of k terms counts k - 1, and each product, division, square root, decimal
-parse or unit conversion counts 1. Each projected distance counts 10, which holds only
-when both runs use the same projection and geometry libraries. On 17 November 2026,
-distances from the image (PROJ 9.4.0, GEOS 3.12.1) and from macOS (PROJ 9.5.1, GEOS
-3.13.0) differed by up to 1.1e-11 relative, and Bogotá's IDW exposure then exceeded its
-bound by up to four times. Compare a baseline only with runs that use the same spatial
-libraries, such as runs from the same image. Each row's
-`rounding_steps_basis` gives its formula and counts:
-
-| Product | m | Scale | Status |
-|---|---|---|---|
-| Observed station values | 2: parse and one conversion; Bogotá 35, whose hours average up to 2 exports and 30 intervals, and every chain from them adds 33 | value | Proven |
-| City hourly PM2.5, mean over k stations | k + 2 | value | Proven |
-| Ratios and means of integer counts | 1 or 2 | value | Proven |
-| IDW exposure, k stations | 2k + 779: weights, 744 hours a month, 12 months | value | Proven |
-| Station context, N persons in one unit, G units | 4N + 2G + 6 | value | Proven |
-| Imputation predictions | 18514 + 4k: 8,760 fitted hours, 2k + 496 coefficients | column | Screen |
-| Exposure regressions | Outcome chain twice, person sums and cells | column | Screen |
-| Group means and coverage, N persons | Outcome chain + 2N; population shares N | value | Proven |
-| Projected distances | 10 | value | Same spatial libraries |
-| Map layers and GeoPackages | 0: geometry hash and copied coordinates | value | Exact |
-| Plot layers of a density, n values | Input chain + 2n + 7 (bandwidth) + n (binning) + 33 | column | Screen |
-| Plot layers of a fitted line, n points | Input chain twice + 2n + 15 | column | Screen |
-
-For regressions and imputation predictions the count covers only their sums, while an
-estimator can magnify input differences by its condition number (Higham 2002, ch. 20);
-there the bound is a strict screen.
-A failure calls for investigation. Two legitimate causes are such magnification and an
-hour count that flips because an hourly value sits exactly on a threshold. If the cause is
-legitimate, raise that row's `rounding_steps` and record the reason and the observed
-difference in `rounding_steps_basis`. The verifier writes each column's largest absolute
-difference, largest scaled difference and bound to `report.json`.
-
-The worst-case bound is used because it needs no assumption about the rounding errors.
-Higham and Mary (2019, *SIAM J. Sci. Comput.* 41(5), A2815–A2835) give a tighter
-probabilistic bound, proportional to the square root of n times u, but it assumes
-independent, mean-zero rounding errors, and they show it can fail for large nonnegative
-sums such as the IDW averages. Observed differences sit far below the worst case: refreshing
-the specification-sensitivity tables on 29 October 2026 moved Bogotá values by at most
-1.24e-14 of each column's scale, about 112u.
-
-A baseline comes from an isolated run, so later runs of the same image compare against
-the same software. The verifier accepts a reviewed baseline only for runs of the same
-revision and code identity (`candidate_revision` and `candidate_code_sha256` in
-`baseline-review.json`). A commit between the candidate run and the confirming run, even
-one to documentation, breaks the match, and so does a run with uncommitted changes.
-Commit everything first, including registry rows and bounds, and commit nothing until the
-confirming run has finished:
-
-1. **Candidate run.** Run `verify.R --full` on the committed revision. While the previous
-   baseline is installed it exits with status 1: products differ where the analysis
-   changed, and that baseline's review names another revision. Its findings must not list
-   "Uncompared analytical products"; if they do, register those products in
-   `config/verification_comparisons.csv`, commit, and run again.
-2. **Snapshot.** Copy the run's registered products, code inventory and hashes; every
-   approval flag is written as false. The tool refuses an occupied destination, a run that
-   lacks a registered product and a run that lists unregistered products.
-
-   ```sh
-   RUN=data/verification/<candidate run>
-   Rscript tools/reproduction/prepare_baseline.R --source "$RUN" \
-     --destination data/verification/baseline-candidate-<date>
-   ```
-
-3. **Review.** A human reviews input identifiers and station membership, numerical
-   criteria, missingness, plot layers and scientific claims, then fills `human_reviewed`,
-   `reviewer` and `baseline_revision` (the candidate's revision) in the candidate's
-   `baseline-review.json`. Do not relabel an unreviewed snapshot as an accepted baseline.
-4. **Install.** Keep the previous baseline beside the new one:
-
-   ```sh
-   mv data/verification/baseline data/verification/baseline-<previous date>
-   mv data/verification/baseline-candidate-<date> data/verification/baseline
-   ```
-
-5. **Confirming run.** Run `verify.R --full` again on the same revision. Every registered
-   comparison must pass; the only finding left is "Rendering review is incomplete".
-6. **Rendering review**, between the candidate run and the confirming run (below). Then
-   export the paper from the confirming run (see the export commands above).
-
-Rendering is reviewed between two runs of the same image (the baseline's and a later one).
-Rasterise each run's `results/figures/` PDFs with the same Poppler `pdftoppm` version and
-resolution. Record the version, the resolution and the share of differing pixels per page,
-then set `rendering_reviewed`. Pixels are a check on drawing, not numerical evidence; the
-numbers are in the plot layers.

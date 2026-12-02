@@ -8,6 +8,15 @@ retains that implementation's checks and limits.
 The dated records below retain earlier implementation and validation evidence; they are
 not the current execution specification.
 
+## Baseline documentation in its own guide — 2 December 2026
+
+The 169 lines of `doc/HOW_TO_RUN.md` on what the verifier compares, the numerical
+comparison rule and the making of a baseline moved to
+`doc/guides/verification-baseline.md`, which gained a review checklist and the fields of
+`baseline-review.json`. `HOW_TO_RUN.md` keeps a short explanation for reviewers of what
+`verify.R --full` checks and what a match does not show. Links and three code comments
+point to the guide.
+
 ## Run-to-run check before the new baseline — 2 December 2026
 
 Run `data/verification/20261202T012932` (revision `1f3e175` with the uncommitted registry
@@ -504,7 +513,7 @@ is at most `2 gamma_m S`, with `m` rounding steps declared per row and explained
 `rounding_steps_basis` (Higham 2002, ch. 4). `S` is the baseline value for chains of
 nonnegative terms (proven) and the column's largest magnitude for the regression and
 imputation screens. The rule and its counting are in
-[HOW_TO_RUN](../HOW_TO_RUN.md#numerical-comparison-rule). The 54 exact rows stay exact.
+[HOW_TO_RUN](../guides/verification-baseline.md#numerical-comparison-rule). The 54 exact rows stay exact.
 
 Against the old rule, on the current outputs as baseline: the 29 value-scaled rows with
 rounding steps are tighter for every value (their relative bounds run from 2.2e-16 to
