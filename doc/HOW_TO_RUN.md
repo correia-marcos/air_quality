@@ -341,18 +341,19 @@ stations for every hour of a month in DuckDB. Two settings decide whether it fit
 
 `verify.R --full` prints Docker's memory before building the image and records it as
 `docker_memory_gb` in `report.json`. It stops before the build if Docker has less than
-`required_docker_memory_gb` in `tools/reproduction/verify.R`, which is 31: Docker reports
-memory as the virtual machine's total, so Docker Desktop set to 32 GB reports 31.3 GB.
+`required_docker_memory_gb` in `tools/reproduction/verify.R`, which is 23: Docker reports
+memory as the virtual machine's total, so Docker Desktop set to 24 GB reports 23.4 GB.
 A run's recorded peak is not the minimum, because DuckDB fills whatever "auto" limit it is
 given; only a run with less memory can lower the requirement.
 
-Docker Desktop at 32 GB is the smallest setting tested that works. Runs with it on 19 and
-24 November 2026 (DuckDB at 23 GB) finished in 1 h 54 min and 2 h 4 min and peaked at
-30.4 GB. 24 GB has not been tried; 16 GB is not enough. R and the rest use at least 5.9 GB
-beside DuckDB (measured at 47 GB on 15 November 2026), hence the 8 GB reserve. The DuckDB
-steps can run under a small limit by spilling to disk, more slowly, but several R steps
-hold large tables in memory (Bogotá's census has 9 million person records). The runs at
-other settings are in the [implementation record](planning/implementation-record.md).
+Docker Desktop at 24 GB is the smallest setting tested that works. The run of 1 December
+2026 (DuckDB at 15 GB) rebuilt the graph in 2 h 0 min and peaked at 22.75 GB, with no
+out-of-memory events; at 32 GB (DuckDB at 23 GB) the rebuild took 1 h 54 min to 2 h 4 min.
+16 GB is not enough. R and the rest use at least 5.9 GB beside DuckDB (measured at 47 GB
+on 15 November 2026), hence the 8 GB reserve. The DuckDB steps can run under a small limit
+by spilling to disk, more slowly, but several R steps hold large tables in memory
+(Bogotá's census has 9 million person records). The runs at other settings are in the
+[implementation record](planning/implementation-record.md).
 
 Keep a tested image by identity rather than mutable tag:
 

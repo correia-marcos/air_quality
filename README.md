@@ -91,8 +91,9 @@ the last image it built, however old. The containers keep their own targets stor
 **Memory.** The full manuscript run needs far more memory than Docker Desktop's default.
 Before `verify.R --full`, give Docker as much as the computer can spare, leaving about
 8 GB for the system (Docker Desktop → Settings → Resources → Memory; 48 GB on a 64 GB
-machine is recommended). The IDW steps size DuckDB to whatever memory the machine or
-container has (`idw_duckdb_mem_gb <- "auto"` in `config/analysis_settings.R`).
+machine is recommended, and 24 GB is the smallest setting tested that works). The IDW
+steps size DuckDB to whatever memory the machine or container has
+(`idw_duckdb_mem_gb <- "auto"` in `config/analysis_settings.R`).
 The verifier prints Docker's memory before it starts and the run's peak memory at the end;
 see [machine memory](doc/HOW_TO_RUN.md#machine-memory).
 

@@ -13,9 +13,10 @@ or fully reproduced.
 Absence from targets is not evidence for deletion.
 
 Since November 2026 the targets graph is the only manuscript runner; the Makefile is gone.
-Complete isolated runs from the declared sources finished between 15 and 24 November 2026;
-see [the implementation record](implementation-record.md). A reviewed baseline from the
-run of 19 November 2026 is registered, and the run of 24 November matched it.
+Complete isolated runs from the declared sources finished between 15 November and
+1 December 2026; see [the implementation record](implementation-record.md). The reviewed
+baseline comes from the run of 19 November 2026, before the education update; a new one
+is open (item 1 of the 26 November list below).
 
 Run commands from the project root, or execute the script sections in RStudio without
 a targets cache. Preserve scientific settings and protected source inputs. See
@@ -97,21 +98,24 @@ Taboão da Serra). These are December-slice checks, not a full-year or downstrea
 The censuses now code education by completed level, and the paper's groups are five
 (levels 5 and 6 merged, Bachelor's or more as the reference), with a below-bachelor's
 test in the tables, the six levels and the three groups as robustness checks, and the
-raincloud exposure figures (evidence E16). No production output was rebuilt. Open:
+raincloud exposure figures (evidence E16). The manuscript graph and the specification
+exercise were rebuilt on 29 November–1 December. Open:
 
-1. **Census processing of the four cities**, then `Rscript scripts/run_pipeline.R`: the
-   recodes change every education product, Tables A/B and the station figures (their
-   unit mean schooling). Compare the level shares with
-   `doc/reference/data_dictionary.md` §7, then fill the shares of
-   `doc/paper/appendix_education_groups.tex`.
-2. **Re-freeze the specification inputs of Bogotá, Santiago and São Paulo** and rerun the
-   README steps; the 19 November item 2 below applies, with the new groupings.
+1. **New reviewed baseline.** The isolated run `data/verification/20261201T225346`
+   (revision `37b2015`) rebuilt, tested and exported without errors; 118 of its 329
+   comparisons differ from the 19 November baseline, as the education update and the
+   Bogotá hour-interval fix intend. Its new product `discrepancy_monthly.csv` is
+   registered since 1 December, so the next `verify.R --full` run can become the
+   candidate (`prepare_baseline.R`), to be reviewed as in `doc/HOW_TO_RUN.md`.
+2. **Specification documents.** Rewrite the numbers quoted in
+   `doc/RESOLUTION_SENSITIVITY.md` from the run of 30 November–1 December, and those of
+   `scripts/process_data/robustness/README.md` from the reviewed baseline run.
 3. **Santiago 2024 `cine11` codes** were read from the data, not from INE's dictionary,
    which was not reachable on 26 November; check them against the dictionary of the
    2024 person file.
 4. **Bounds of the raincloud plot layers** (`plot_layers_*_exposure_density_plots`) and
    of the five-group regression rows are carried over from the six-level run; re-derive
-   them from the first rebuilt files.
+   them from the baseline candidate's files.
 5. **Overleaf.** Paste `doc/paper/appendix_education_tables.tex` and
    `doc/paper/appendix_sao_paulo_education.tex`; change the eight 20 km
    `\includegraphics` paths of `paper_draft_part1.tex` to `distribution_20km_*`.
@@ -131,31 +135,17 @@ older revision and its outputs were rerun there; it was moved onto the current c
 19 November, after the CDMX station-match and São Paulo text-code fixes, so none of its
 saved outputs stands. Open:
 
-1. **Review the rebuilt manuscript graph.** `Rscript scripts/run_pipeline.R` rebuilt it
-   on 19 November without errors; the three-group results are in
-   `scripts/process_data/robustness/README.md`. Review the level shares, the Tables A/B
-   rows, the graduate p-values and the Mexico City PM2.5 captions; then review and
-   regenerate the verification baselines, since every education product changes by
-   design.
-2. **Re-freeze the specification inputs of all three cities, then rerun steps 1-11** of
-   `scripts/process_data/specification_sensitivity/README.md`. On 19 November the inputs
-   of Bogotá, Santiago and São Paulo no longer matched their October manifests (files
-   rewritten 17-18 November), so step 1 and the station-set step stop by design. Archive
-   the October snapshot as before (`_frozen_20261014/` under
-   `data/{interim,processed}/resolution_sensitivity/`: the three city folders, and in
-   `processed/` also `buffer_20km/`, `design_a_grid/`, `education_group3/`,
-   `education_level/`, `idw_grid/`, `quintile_split/`, `specification_panel/`,
-   `station_sets/`, `session_info.txt`). Keep the archived Bogotá reference tables
-   `resolution_*_bogota_3km_2023.*` in place. The five station sets take about 2.5 times
-   the October station-set runtime.
-3. **Scientific review of the São Paulo recode** (`sp_process_census_2010()` `@details`):
+1. **Review the rebuilt manuscript graph** with the new baseline (26 November item 1):
+   the level shares, the Tables A/B rows, the below-bachelor's tests and the Mexico City
+   PM2.5 captions.
+2. **Scientific review of the São Paulo recode** (`sp_process_census_2010()` `@details`):
    current students coded like the same course left unfinished, unfinished graduação 14,
    adults only.
-4. **Manuscript text and names.** The prose and the manuscript-facing file names
+3. **Manuscript text and names.** The prose and the manuscript-facing file names
    (`table_means_education_quintiles.tex`, `plot_quintiles_*`,
    `missing_by_education_quintile_2023.tex`) still say quintiles; rename them together with
    the LaTeX. The density recipe became `figure_exposure_distributions.R` on 26 November.
-5. **Mexico City PM2.5** had 6 clusters for 6 coefficients with six levels. With five
+4. **Mexico City PM2.5** had 6 clusters for 6 coefficients with six levels. With five
    groups it has 6 clusters for 5 coefficients: intervals exist but rest on 6 clusters;
    the six-level robustness check keeps the earlier case.
 

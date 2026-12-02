@@ -8,6 +8,33 @@ retains that implementation's checks and limits.
 The dated records below retain earlier implementation and validation evidence; they are
 not the current execution specification.
 
+## Isolated run after the education update, at 24 GB — 1 December 2026
+
+Run `data/verification/20261201T225346`, revision `37b2015`, Docker Desktop at 24 GB
+(23.4 GB reported), DuckDB at 15 GB, GEOS 3.12.1, GDAL 3.8.4 and PROJ 9.4.0 as in the
+baseline's runs. The rebuild took 2 h 0 min and peaked at 22.75 GB with no out-of-memory
+events; 1,398 release tests passed and the export passed. `required_docker_memory_gb`
+became 23 (it was 31, for 32 GB).
+
+The run cannot become a baseline: 118 of 329 comparisons differ from the 19 November
+baseline, and it wrote one unregistered product. By product and cause (not checked value
+by value):
+
+| Comparisons | Cause |
+|---|---|
+| 63 | Education update of 26–29 November: regressions, coverage, group summaries, adults files (`person_groups_*`), Tables A/B and paper tables, station context and its plots, education maps, raincloud layers. Several also carry the Bogotá change |
+| 41 | Bogotá hour-interval fix of 30 November: observed panels 2010–2023, station hours, quality summary, imputation, Bogotá IDW, missingness, WHO exceedances, source discrepancy |
+| 14 | Products added by the education update, with no reviewed checksum: six levels, three groups, the bachelor's tables, missingness by group and their plot layers |
+
+The unregistered product, the monthly RMCAB–SISAIRE comparison
+`discrepancy_monthly.csv`, comes from the hour-interval fix; it was registered on 1 December
+(`bogota_rmcab_sisaire_discrepancy_monthly`, 747 rounding steps, the basis of the summary
+row with at most 744 hours in a month). Both rows count two observed values per hour,
+although an hour may now average several exports or intervals; the extra steps are few
+beside n. The same day, `doc/planning/remaining-work.md` dropped two items done on
+29 November–1 December: the census processing and pipeline rebuild, and the re-freeze and
+rerun of the specification exercise (archive `_frozen_20261014/`).
+
 <a id="bogota-hour-ending-labels"></a>
 
 ## Bogotá hourly reporting intervals — 30 November 2026
