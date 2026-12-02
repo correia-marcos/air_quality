@@ -63,6 +63,31 @@ test_that("exposure rainclouds consume explicit weights without changing their i
                    c(1, 1, 3))
 })
 
+test_that("raincloud box rows keep their order when two groups' quantiles nearly tie", {
+  e <- new.env(parent = globalenv())
+  for (file in c("base_utils.R", "process/geo_ids.R", "reproducibility.R",
+                 "plot/exposure_figures.R")) {
+    sys.source(here::here("src/general_utilities", file), e)
+  }
+  # Each group's 5th percentile is its own unit; the two differ by about one unit in
+  # the last place, in either direction, as DuckDB's summation drift can make them.
+  recorded_order <- function(eps) {
+    exposure <- data.table::data.table(geo_id = sprintf("u%02d", 1:20), year = 2023L,
+      avg_pm10 = c(19.817863046044863, 19.817863046044863 + eps, 20:37))
+    weights <- data.table::data.table(geo_id = rep(exposure$geo_id, 2),
+      group = rep(1:2, each = 20),
+      group_population = c(100, 0, rep(1, 18), 0, 100, rep(1, 18)))[group_population > 0]
+    plot <- e$plot_exposure_raincloud(exposure, weights, c("A", "B"),
+      c("#84b9f3", "#0e3d7e"), city_id = "toy", buffer_km = 3, pollutant = "pm10")
+    file <- tempfile(fileext = ".parquet")
+    on.exit(unlink(file))
+    e$write_plot_layers(plot, file)
+    layers <- arrow::read_parquet(file)
+    layers[layers$layer == 2, c("row", "y")]
+  }
+  expect_equal(recorded_order(4e-15), recorded_order(-4e-15))
+})
+
 test_that("station figure targets reuse plots and repair files from alternate inputs", {
   root <- tempfile("station-figures-", tmpdir = here::here("tests/_cache"))
   dir.create(root, recursive = TRUE)

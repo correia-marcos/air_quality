@@ -512,6 +512,8 @@ weighted_quantile <- function(x, w, probs) {
 #   The box spans the weighted 25th to 75th percentiles with a line at the median; the
 #   whiskers reach the weighted 5th and 95th percentiles (weighted_quantile()). The units
 #   are areas, not people, so they are not drawn as points; the caption counts them.
+#   The box layers map the group, so write_plot_layers() keys their rows by group: two
+#   groups can share a quantile up to the last digit, which would otherwise order them.
 #
 #   The groups come from the individual artifact, which the interpolation stage already
 #   restricted to adults, so the figure and the regressions share one definition.
@@ -596,15 +598,18 @@ plot_exposure_raincloud <- function(
       colour = NA) +
     ggplot2::geom_segment(
       data = boxes,
-      ggplot2::aes(x = q05, xend = q95, y = group - 0.15, yend = group - 0.15),
+      ggplot2::aes(x = q05, xend = q95, y = group - 0.15, yend = group - 0.15,
+                   group = group),
       colour = ink, linewidth = 0.4) +
     ggplot2::geom_rect(
       data = boxes,
-      ggplot2::aes(xmin = q25, xmax = q75, ymin = group - 0.25, ymax = group - 0.05),
+      ggplot2::aes(xmin = q25, xmax = q75, ymin = group - 0.25, ymax = group - 0.05,
+                   group = group),
       fill = "white", colour = ink, linewidth = 0.4) +
     ggplot2::geom_segment(
       data = boxes,
-      ggplot2::aes(x = q50, xend = q50, y = group - 0.25, yend = group - 0.05),
+      ggplot2::aes(x = q50, xend = q50, y = group - 0.25, yend = group - 0.05,
+                   group = group),
       colour = ink, linewidth = 0.9) +
     ggplot2::scale_fill_manual(values = stats::setNames(group_colours,
                                                         seq_along(group_labels)),
