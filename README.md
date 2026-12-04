@@ -14,11 +14,12 @@ current procedure and limitations.
 
 The reference environment is the Docker image. A result counts as reproduced when an
 isolated run from the image matches a reviewed baseline from the same image. A reviewed
-baseline from the isolated run of 19 November 2026 is registered, and a second isolated
-run of the same revision matched all 341 registered products: tables exactly, data and the
-data each figure draws within the rounding bound. The paper's figures and tables are
-exported from a verified run; `results/` holds the latest local build, which agrees with
-the image to within 2 × 10⁻¹⁰. The
+baseline from the isolated run of 2 December 2026 is registered, and a second isolated
+run of the same revision, on 4 December, matched all 330 registered products: tables
+exactly, data and the data each figure draws within the rounding bound, and every figure
+page pixel for pixel. The paper's figures and tables are exported from that run.
+`results/` holds a local build of 29 November 2026, which predates the Bogotá
+hour-interval fix of 30 November. The
 [implementation record](doc/planning/implementation-record.md) lists every run and
 comparison. Independent reproduction by someone else is a separate claim.
 

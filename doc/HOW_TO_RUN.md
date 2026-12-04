@@ -395,9 +395,10 @@ in the image; `--source` names that folder. Without it, the exporter copies the 
 `results/`, which is for development:
 
 ```sh
-RUN=data/verification/20261124T173721   # a run that matched the reviewed baseline
-Rscript tools/reproduction/export_paper.R --source "$RUN" --destination /your/local/paper --dry-run
-Rscript tools/reproduction/export_paper.R --source "$RUN" --destination /your/local/paper --overwrite
+RUN=data/verification/20261204T143130   # a run that matched the reviewed baseline
+PAPER="$HOME/paper_export"               # your local manuscript copy, or a new folder
+Rscript tools/reproduction/export_paper.R --source "$RUN" --destination "$PAPER" --dry-run
+Rscript tools/reproduction/export_paper.R --source "$RUN" --destination "$PAPER" --overwrite
 Rscript tools/reproduction/check_manuscript.R doc/paper/paper_draft_part1.tex
 ```
 

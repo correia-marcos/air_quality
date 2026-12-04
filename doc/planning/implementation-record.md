@@ -8,6 +8,29 @@ retains that implementation's checks and limits.
 The dated records below retain earlier implementation and validation evidence; they are
 not the current execution specification.
 
+## Reviewed baseline of revision 94bb08b and export — 2–4 December 2026
+
+Both runs are revision `94bb08b` (code identity `5c53ce33`), Docker Desktop at 24 GB
+(23.4 GB reported), GEOS 3.12.1, GDAL 3.8.4 and PROJ 9.4.0. The two builds have the same
+image content (manifest `8af2478f`, configuration `991c9fca`). Their image identifiers
+(`ebb56141`, `872c54c9`) differ only in the build attestation, which records the build
+time.
+
+| Run | Result |
+|---|---|
+| `data/verification/20261202T203757` | Rebuild 2 h 4 min, peak 22.79 GB; 1,399 release tests and the export passed. Inputs identical to those of `20261119T020500` (7,172 files). 119 of 330 comparisons differ from the 19 November baseline, traced by Marcos to the education update, the Bogotá hour-interval fix and 15 new products. Prepared with `prepare_baseline.R`, reviewed and installed on 4 December (`data/verification/baseline/baseline-review.json`, 330 products hashed); the previous baseline is kept as `data/verification/baseline-20261119/` |
+| `data/verification/20261204T143130` | Rebuild 1 h 59 min, peak 22.95 GB; 1,399 release tests and the export passed. All 330 registered comparisons passed: 2,035 of 2,183 compared columns without any difference, the largest at 9.1% of its bound (an NO₂ value of Bogotá's 2016 observed panel). Its only finding, "Rendering review is incomplete", predates the review |
+
+Rendering review, 4 December: the 176 figure PDFs of both runs, rasterized with Poppler
+`pdftoppm` 26.10.0 at 150 dpi, are pixel-identical on every page; the files differ only in
+`/CreationDate`. Per-page record: `data/verification/20261204T143130/rendering-review.csv`.
+
+The paper's 128 artifacts were exported from `20261204T143130` on 4 December.
+`check_manuscript.R` found no unmapped reference and no unused destination; it flags
+`part1_methods_appendix.tex`, whose macros and path directives it cannot resolve, for
+review by hand. The tracked `results/` was built locally on 29 November, before the
+hour-interval fix: 8 of the 24 tables the verified run builds differ from it.
+
 ## Baseline documentation in its own guide — 2 December 2026
 
 The 169 lines of `doc/HOW_TO_RUN.md` on what the verifier compares, the numerical
