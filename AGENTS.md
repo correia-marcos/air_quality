@@ -23,7 +23,7 @@ passing tests and heading counts do not establish it.
 | `src/city_specific/` | One module per city plus `registry.R`; add cities through the registry |
 | `scripts/` | Recipes that produce the paper's results: download, process, tables and figures |
 | `config/analysis_settings.R` | Shared analytical choices as plain named values |
-| `_targets.R`, `config/targets/` | Candidate manuscript graph of ordinary `tar_target()` calls |
+| `_targets.R`, `config/targets/` | Manuscript graph of ordinary `tar_target()` calls |
 | `tools/` | Launchers and checks: reproduction, harness adapters, documentation links |
 | `data/` | `downloads/ raw/ interim/ processed/ _legacy/`: git-ignored, one-way flow |
 | `results/` | `figures/` and `tables/`; `config/paper_artifacts.csv` maps manuscript exports |
@@ -31,7 +31,7 @@ passing tests and heading counts do not establish it.
 
 Scripts are named for what they produce, never numbered. Every script and report needs one
 row in [remaining work](doc/planning/remaining-work.md), which the tests check; read it
-before treating a missing figure as a bug. Repository structure, migration status and the
+before treating a missing figure as a bug. Repository structure and the
 validation Step 0–4 framework are in [architecture](doc/ai/architecture.md).
 
 ## Run and check
@@ -118,7 +118,7 @@ with explicit file lists.
 | An independent review | The matching file in [roles](doc/ai/roles/) |
 | Scientific decisions | [Evidence](doc/ai/evidence.md), [methods and tests](doc/ai/methods-tests.md) |
 | Collaboration and handoff | [Collaboration and handoff template](doc/ai/collaboration.md) |
-| Structure and migration status | [Architecture](doc/ai/architecture.md) |
+| Structure and validation steps | [Architecture](doc/ai/architecture.md) |
 | Harness setup and enforcement | [Harnesses](doc/ai/harnesses.md) |
 | Implementation history | [Implementation record](doc/planning/implementation-record.md) |
 | Functions with no caller | [Deletion candidates](doc/planning/deletion-candidates.md) |

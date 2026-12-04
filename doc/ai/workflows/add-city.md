@@ -11,8 +11,8 @@ Add `city_id` to the analysis using the registry pattern in `src/city_specific/`
 existing city's scripts wholesale.
 
 First read `src/city_specific/registry.R`, `processing.R`, `preparation.R`, and `bogota.R`.
-Match the configuration and common `process(cfg, steps, inputs, quiet)` contract.
-The optional `download` capability is separate; there are no `read_raw` or `normalize` slots.
+Match the configuration and common `process(cfg, steps, inputs, quiet)` contract;
+the optional `download` capability is registered separately.
 
 Then, and only after I confirm the data sources for city_id:
 

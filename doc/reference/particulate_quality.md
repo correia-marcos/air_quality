@@ -1,8 +1,8 @@
 # Particulate screening and source provenance
 
 The observed analysis applies a configurable quality hold to standardized hourly PM2.5
-and PM10 before the existing statistical outlier procedure. Marcos approved the revised
-defaults of 2,000 and 6,000 µg/m³ on 8 October 2026. Equality passes. Above-bound readings
+and PM10 before the statistical outlier procedure. Marcos approved the defaults of
+2,000 and 6,000 µg/m³ on 8 October 2026. Equality passes. Above-bound readings
 remain preserved in the input and linked diagnostic records, but enter calculations as
 missing. The main analysis applies these bounds uniformly, with no individual retain or
 exclude decisions. Concentrations are never capped or rescaled.
@@ -13,7 +13,7 @@ reported a 24-hour PM2.5 concentration of 915 µg/m³ near a prescribed fire; a 
 does not establish an hourly ceiling. [Shahsavani et al. (2012), abstract reproduced by
 EPA](https://hero.epa.gov/reference/1255944/) reports an overall PM10 maximum of
 5,337.6 µg/m³, while 2,028 µg/m³ describes the peak discussed for its longest dust event.
-These examples motivate broader bounds than the initial 500/1,000 choices. They do not
+These examples show that extreme events can exceed typical operating ranges. They do not
 derive the exact 2,000/6,000 values or validate every observation below them.
 
 [SINAICA Manual 5](https://sinaica.inecc.gob.mx/archivo/guias/5%20-%20Protocolo%20de%20Manejo%20de%20Datos%20de%20la%20Calidad%20del%20Aire.pdf),
@@ -48,8 +48,8 @@ covers the adjacent hours read across year boundaries. The existing p99, two-SD 
 strict comparisons and missing-benchmark fallbacks remain unchanged. Changing quality
 holds can change those benchmarks and statistical decisions at other hours.
 
-The source clock is unchanged. Arrow boundary literals now match the stored timestamp
-type. The implementation preserves the cleaner's existing use of appended boundary rows
+The source clock is unchanged, and Arrow boundary literals match the stored timestamp
+type. The implementation preserves the cleaner's use of appended boundary rows
 when assessing neighbor availability; a review of its narrower documented year-only
 interpretation is separate work.
 
@@ -81,9 +81,9 @@ pollution_upper_bounds <- c(pm25 = 2000, pm10 = 6000)
 Use `upper_bounds = NULL` to disable the added upper bounds, or
 `c(pm25 = Inf, pm10 = 6000)` to disable only PM2.5. Negative and nonfinite inputs remain
 unusable. There are no per-observation eligibility gates or documented-decision overrides
-in the current interface. The empty `config/pollution_quality_reviews.csv` remains a
-historical artifact and is not read by recipes or targets. Activating exceptions would
-require a separate approved method and a schema that records them explicitly.
+in the current interface (`config/pollution_quality_reviews.csv` is not read by recipes
+or targets). Activating exceptions would require a separate approved method and a schema
+that records them explicitly.
 
 The direct outlier recipe exposes four named quality summaries and screened-record tables
 in RStudio. Targets cache those objects separately and declare CSV files under
@@ -95,26 +95,10 @@ Summaries count source validation, screening codes and statistical reasons separ
 The station catalog and balanced station-year rows remain present. Usable reporting counts
 may change when screening settings change.
 
-## Revised 2023 comparison and column simplification
-
-The bounded check at `data/verification/particulate-bounds-20261008/` reuses the preserved
-2023 inputs and the preceding donor hour. The revised bounds withhold 44 CDMX PM2.5
-readings and no PM10 readings in the four-city comparison. CDMX has 7 IT2 episodes and
-28 episode hours. All three remaining Primaria Revolución concentrations (1,013, 899 and
-578 µg/m³) exceed the monthly p99 of 489.84, but pass the unchanged temporal band. Their
-benchmark differences are 103, -114 and 124, within approximately (-126.26, 127.59).
-They remain eligible; no manual exclusion is introduced to obtain a preferred result.
-The two São Paulo PM10 extremes are already statistical removals with reason 3.
-These checks are not a complete source-to-manuscript rebuild or a reviewed release baseline.
-
-Marcos approved the compact schema on 8 October 2026. Evidence dated before then uses
-other column names and categories and is no release baseline for the audit products.
-
 ## Inspect CDMX provenance
 
-`cdmx_merge_pollution_data(include_source_metadata = FALSE)` retains its previous output
-interface by default. The current processing recipe, preparation adapter and targets enable
-metadata explicitly. Both engines preserve actual contributing sources after negative
+`cdmx_merge_pollution_data()` defaults to `include_source_metadata = FALSE`; the
+processing recipe, preparation adapter and targets enable metadata explicitly. Both engines preserve actual contributing sources after negative
 masking and the existing canonical-code join. A mean using validated and unvalidated
 sources is `mixed`, preserving the averaging rule while disclosing that contribution.
 

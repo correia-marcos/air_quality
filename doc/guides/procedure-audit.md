@@ -37,9 +37,8 @@ never overwrite an earlier report. Existing reports remain at their historical p
 The filename or model name alone does not establish which workflow produced a report.
 
 For IDW, record buffer radius, distance units, weight exponent, representative-point
-method, CRS, and missingness renormalization. The historical worked example discussed
-centroids versus `st_point_on_surface()`; verify the actual specification and available
-parameters for the revision under review. If a legacy switch does not exist, report its
+method (centroids versus `st_point_on_surface()`), CRS, and missingness renormalization;
+verify the actual specification and available parameters for the revision under review. If a legacy switch does not exist, report its
 absence instead of inventing or implementing one.
 
 Do not equate a newer input with a better specification. Preserve the

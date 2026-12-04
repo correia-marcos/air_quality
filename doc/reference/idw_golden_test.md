@@ -118,55 +118,34 @@ by geo_id order (six units tied at the cut → {a,b,c,d} vs {e,f,g,h}), invarian
 to input row order (`set.seed(20260808)`); NA value or weight → NA group, with
 the weight totals computed on valid rows only.
 
-## 4. The run
+## 4. Running the test
 
-`Rscript tests/testthat.R` (first run needs network once: DuckDB fetches its ICU
-extension). Output from the run of 2026-08-10:
+`Rscript tests/testthat.R --mode=synthetic` runs these assertions alongside the rest of
+the portable suite (DuckDB needs its ICU extension cached locally; the Docker image
+includes it). To run only the two golden-example files:
 
-```text
-assign-socio-group: .......
-idw-exposure-golden:
-[toy] Starting DuckDB engine ...
-[toy] Loading and normalizing distances ...
-[toy] Distance table: 2 geo unit(s), 3 station(s).
-[toy] Station overlap: 3 of 3 pollution station(s) overlap distance matrix.
-[toy] Processing 1 year(s).
-[toy] Year 2023 ...
-[toy] Census match: 2 of 2 exposure geo unit(s) matched (0 unmatched).
-...............
-
-══ DONE ═══════════════════════════════════════════════════════════════════
+```sh
+Rscript -e 'testthat::test_file("tests/testthat/test-assign-socio-group.R")'
+Rscript -e 'testthat::test_file("tests/testthat/test-idw-exposure-golden.R")'
 ```
 
-How to read it: the summary reporter prints **one dot per expectation** —
-7 for the five grouping tests, 15 for the integration test (14 assertions plus
-the `expect_message` itself). Nothing after `DONE` means zero failures and zero
-skips. Three things worth noticing:
+How to read the output: the summary reporter prints **one dot per expectation** — zero
+failures and zero skips after `DONE` confirms every hand-computed number above:
 
-- The breadcrumbs are soft checks in themselves: "2 geo unit(s)" because g3 was
-  already filtered out; "3 of 3" because even out-of-buffer s3 stays in the
-  matrix (it serves g2).
+- The console breadcrumbs are soft checks in themselves: `"2 geo unit(s)"` because g3 was
+  excluded ($d = 0$); `"3 of 3"` because even out-of-buffer s3 stays in the matrix (it
+  serves g2).
 - The $d = 0$ diagnostic does **not** appear in the console: `expect_message(...,
-  "excluded")` consumes the matching message — that *is* the assertion. Its
-  absence from the log plus a green dot proves the footnote behavior fired.
-- No results file survives: outputs are written to R's per-session tempdir and
-  verified there (the last assertion re-reads the Parquet checkpoint from disk),
-  then deleted on exit. Tests leave no trace in `data/`.
+  "excluded")` consumes the matching message — that *is* the assertion.
+- No results file survives: outputs are written to R's per-session tempdir, verified by
+  re-reading the Parquet checkpoint from disk, and deleted on exit.
 
 To inspect the toy artefacts by hand, source `tests/testthat/helper-fixtures.R`,
 call `make_toy_fixture(<dir>)`, and run `aggregate_idw_exposure()` with
 `out_dir = <dir>` — the same arguments as in
 `tests/testthat/test-idw-exposure-golden.R`.
 
-## 5. What has been verified, and how
-
-- 2026-08-08 — golden numbers re-derived independently by simulating the
-  estimator's SQL (CTEs `h` → `hr_geo` → annual sums) in `data.table`; the five
-  grouping scenarios run against the real `assign_socio_group()`. All matched.
-- 2026-08-10 — full suite run locally (macOS, R + arrow/duckdb/testthat):
-  22 expectations, 0 failures.
-
-## 6. The same problem with exponent 2 (specification sensitivity only)
+## 5. The same problem with exponent 2 (specification sensitivity only)
 
 The manuscript uses $w = d^{-1}$. The specification-sensitivity analysis also uses
 $w = d^{-2}$, which gives nearer stations more weight. The buffer is unchanged, so the
@@ -195,9 +174,9 @@ gets that station's reading under any exponent, because a single weight cancels.
 floating point, $(v \cdot w)/w$ can differ from $v$ by one rounding step; that matters only
 for a reading exactly at a threshold, which is then counted or not depending on $w$ (see
 the threshold-ties tables of the specification-sensitivity guide).
-`tests/testthat/test-idw-exposure-golden.R` checks these values (October 2026).
+`tests/testthat/test-idw-exposure-golden.R` checks these values.
 
-## 7. From exposure to group gaps: the tables
+## 6. From exposure to group gaps: the tables
 
 **Question.** IDW estimates exposure for places, but the paper compares people. Which
 tables connect the two, and where does each grouping come from?
@@ -255,7 +234,7 @@ exposure, so a gap comes only from where each group lives.
 
 **Row order decides ties at a cut.** `assign_socio_group()` sorts by the value, then
 `geo_id`, then the order of the rows it receives. The adults file keeps the census order,
-so ranking it before any other sort reproduces the cut the IDW stage made until 29 November
-2026. The last test of `tests/testthat/test-idw-exposure-golden.R` checks both: the groups
-cut from the written adults equal the old cut, and ranking income after an education sort
-moves two people tied at a cut.
+so ranking income directly on the written adults file gives a deterministic tie-break
+independent of any earlier sort. `tests/testthat/test-idw-exposure-golden.R` verifies
+that ranking directly on the adults file matches the direct census cut and shows how
+sorting by education first shifts tied rows across a cut.

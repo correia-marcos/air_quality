@@ -31,7 +31,7 @@ Choose a route:
 | Learn the repository as a student | [First run](doc/guides/first-run.md) |
 | Run the analysis script by script in RStudio | [Run order](doc/guides/run-order.md), [scripts map](scripts/README.md) |
 | Contribute changes | [Contributor guide](doc/guides/contributing.md) |
-| Assess repository evidence and limitations | [Repository review, December 2026](doc/REPO_REVIEW.md), [review catalog](doc/reviews/README.md) |
+| Assess repository evidence and limitations | [Repository review, 21 September 2026](doc/reviews/repository/2026-09-21.md), [review catalog](doc/reviews/README.md) |
 | Study specification sensitivity (geographic support, IDW buffer and exponent) | [Supporting analysis guide](doc/RESOLUTION_SENSITIVITY.md) |
 | Reproduce manuscript outputs | [Run and verify](doc/HOW_TO_RUN.md#manuscript-pipeline) |
 | Run optional satellite comparisons | [Supporting analyses](doc/HOW_TO_RUN.md#supporting-analyses) |

@@ -48,7 +48,7 @@ and next hours, or its nearest neighbour, confirm them.
    $\Delta_{s,u} = x_{s,u} - x_{s,u-1}$. The reading passes when
    $$\bar\Delta - 2\,\mathrm{sd}(\Delta) \;<\; x_{s,t} - b_{s,t} \;<\; \bar\Delta + 2\,\mathrm{sd}(\Delta).$$
    If neither adjacent hour exists, there is no benchmark.
-4. **Spatial check**, for a reading that failed the temporal check or had no benchmark. Take
+3. **Spatial check**, for a reading that failed the temporal check or had no benchmark. Take
    the nearest station $n$ that reported this pollutant during the year, and the difference
    at the same hour, $e_{s,t} = x_{s,t} - x_{n,t}$. Over the station-month, the reading
    passes when
@@ -56,7 +56,7 @@ and next hours, or its nearest neighbour, confirm them.
 
    If this comparison is not possible (the nearest station has no reading at that hour, or
    too few shared hours in the month), the second-nearest station is used instead.
-5. **Decision.** A reading that passes either check is retained. Otherwise it is removed
+4. **Decision.** A reading that passes either check is retained. Otherwise it is removed
    (the analytical value becomes missing) with a reason:
 
 | `outlier_reason` | Temporal check | Spatial check | Is kept? |

@@ -69,9 +69,9 @@ missing_table_dimensions <- c("station", "month", "hour")
 # Readings by education level, reported as available shares. "idw" follows the paper:
 # each station's share is averaged into the census units within the buffer with
 # inverse-distance weights (idw_distance_power), then into adults and their education
-# levels. "nearest_unit", the earlier table, gives each station the education quintile of
-# its nearest census unit. Both use only the stations reporting each pollutant in
-# analysis_year, as in the station table.
+# levels. "nearest_unit" gives each station the education group of its nearest census
+# unit. Both use only the stations reporting each pollutant in analysis_year, as in the
+# station table.
 availability_report     <- "available"
 missing_group_method    <- "idw"
 missing_group_buffer_km <- 3
@@ -233,8 +233,7 @@ resolution_duckdb_mem_gb <- 32
 # IDW buffer x exponent grid on which Design A is estimated.
 resolution_grid_buffers_km      <- c(1, 2, 3, 5, 8, 10, 12, 15, 17, 20)
 resolution_grid_distance_powers <- c(1, 2)
-# Exponent 2 runs on a subset of the buffers, a reduction for the runtime budget of the
-# 14 October 2026 run; exponent 1 runs on every buffer.
+# Exponent 2 runs on the buffers listed below (all 10 buffers, matching exponent 1).
 resolution_grid_power2_buffers_km <- c(1, 2, 3, 5, 8, 10, 12, 15, 17, 20)
 
 # Station sets keep stations with valid hours in analysis_year. A station enters a set

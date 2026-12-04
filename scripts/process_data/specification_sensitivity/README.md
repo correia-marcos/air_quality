@@ -22,7 +22,7 @@ robustness checks at 3 and 20 km with exponent 1.
 | 0 | `build_bogota_localidad_crosswalk.R` | Bogotá input | — | Manzanas and localidades → crosswalk |
 | 1 | `prepare_resolution_inputs.R` | Freeze inputs | `resolution_freeze_inputs()`, `resolution_population_cells()`, `resolution_support_keys()`, `resolution_support_matrices()` | Manuscript derived files → frozen, hashed inputs in `data/interim/resolution_sensitivity/<city>/` and support distance matrices |
 | 2 | `estimate_resolution_sensitivity.R` | Robustness A/B/C | `resolution_specification()`, `run_resolution_city()` | Frozen inputs, for each declared variant (buffer × grouping in `resolution_specifications`) → `results/tables/specification_sensitivity/robustness_designs/` |
-| 3 | `estimate_idw_specification_grid.R` | Primary inputs | `aggregate_idw_exposure()`, `idw_grid_anchor()` | Frozen fine matrix and 2023 panel → fine exposure for 10 buffers at exponent 1 and 6 at exponent 2 in `data/processed/resolution_sensitivity/idw_grid/` |
+| 3 | `estimate_idw_specification_grid.R` | Primary inputs | `aggregate_idw_exposure()`, `idw_grid_anchor()` | Frozen fine matrix and 2023 panel → fine exposure for 10 buffers at exponents 1 and 2 in `data/processed/resolution_sensitivity/idw_grid/` |
 | 4 | `estimate_design_a_grid.R` | Primary estimates | `design_a_sample()`, `design_a_estimate()`, `design_a_decomposition()`, `idw_station_weights()` | Grid exposures → `results/tables/specification_sensitivity/design_a/` |
 | 5 | `../../tables_images/specification_sensitivity/figure_resolution_review.R` | Coauthor review | `resolution_buffer_plot_data()`, `plot_resolution_buffer_gaps()` | Robustness and grid tables → `review/` tables and figures (3 vs 20 km, Design A and native B) |
 | 6 | `build_specification_panel.R` | Analysis table | `specification_panel()`, `specification_add_baselines()` | Grid tables → `results/tables/specification_sensitivity/panel/specification_panel.csv` |
@@ -79,6 +79,3 @@ Plot functions are in `src/general_utilities/plot/specification_sensitivity/`
 | `results/tables/specification_sensitivity/station_sets/` | `station_sets_*.csv`: samples, station weights, contrasts, profiles, decompositions against the default stations and against 3 km, checks, comparison |
 | `results/figures/specification_sensitivity/<role>/` | Figures of the same roles |
 | `data/processed/resolution_sensitivity/` | Parquet checkpoints: per-run city folders, `idw_grid/`, `design_a_grid/`, `specification_panel/`, `station_sets/`; `_frozen_*` archives |
-
-This exercise is the pilot of a subfolder layout (`doc/ai/architecture.md`); the rest of
-the repository keeps the flat layout until a repo-wide plan.

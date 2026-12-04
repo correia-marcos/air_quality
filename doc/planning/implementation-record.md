@@ -2,7 +2,8 @@
 
 Moved from `doc/ai/implementation.md` on 21 October 2026; it is history, not agent guidance.
 
-Current status: [migration continuation, 8 October 2026](migration-continuation-20261008.md).
+Historical status snapshot: [migration continuation, 8 October 2026](migration-continuation-20261008.md);
+current open work is tracked in [remaining work](remaining-work.md).
 The [5 October station-only record](station-only-targets-implementation.md)
 retains that implementation's checks and limits.
 The dated records below retain earlier implementation and validation evidence; they are
@@ -30,6 +31,62 @@ The paper's 128 artifacts were exported from `20261204T143130` on 4 December.
 `part1_methods_appendix.tex`, whose macros and path directives it cannot resolve, for
 review by hand. The tracked `results/` was built locally on 29 November, before the
 hour-interval fix: 8 of the 24 tables the verified run builds differ from it.
+
+## Archived historical notes moved from current documentation — 4 December 2026
+
+Moved once from present-tense documents during the December 2026 documentation cleanup
+(each item retains its original date, path and measurements):
+
+- **Three-group robustness results on the pre-recode census (19 November 2026; 71 lines
+  moved from `scripts/process_data/robustness/README.md`).** Built on the 19 November
+  census (before the completed-level recode; Bogotá PM10 sample 4,255,038 adults; group
+  shares from least to most educated: Bogotá 29.5 / 41.3 / 29.2%, Mexico City 42.6 /
+  44.0 / 13.4%, Santiago 36.6 / 49.4 / 14.0%, São Paulo 50.2 / 28.0 / 21.8%). Annual
+  mean 3 km gaps relative to Bachelor's or more (with 95% intervals) vs the earlier
+  six-level None-vs-Graduate main run:
+  - Bogotá PM10: Below secondary 0.197 [0.189, 0.205], Secondary–some tertiary 0.171
+    [0.164, 0.177] (old main None vs Graduate: 0.223 [0.215, 0.232]).
+  - Bogotá PM2.5: 0.138 [0.131, 0.145], 0.125 [0.119, 0.130] (old main: 0.152 [0.145, 0.159]).
+  - Mexico City PM10: 0.108 [0.014, 0.202], 0.045 [−0.010, 0.101] (old main: 0.131 [0.049, 0.212]);
+    IT1 hours fell to 1.318 [−0.179, 2.815] vs 1.746 [0.189, 3.303] (10 clusters).
+  - Mexico City PM2.5: −0.004 [−0.080, 0.072], −0.005 [−0.034, 0.023] (old main: 0.010,
+    no interval on 6 clusters for 6 coefficients).
+  - Santiago PM10: 0.033 [0.017, 0.049], 0.027 [0.013, 0.041] (old main: 0.071 [0.044, 0.098]).
+  - Santiago PM2.5: 0.062 [0.049, 0.075], 0.044 [0.033, 0.054] (old main: 0.101 [0.080, 0.121]).
+  - São Paulo PM10: 0.030 [0.012, 0.048], 0.023 [0.008, 0.038] (old main: 0.041 [0.017, 0.065]).
+  - São Paulo PM2.5: −0.007 [−0.039, 0.025], −0.004 [−0.030, 0.022] (old main: −0.001
+    [−0.040, 0.038]); IT1 hours: 0.208 [−0.004, 0.419] vs 0.354 [0.066, 0.642] (middle
+    group 0.183 [0.022, 0.343]).
+- **VS Code Claude Auto-mode probe gaps closed (21 October 2026; 9 lines moved from
+  `doc/ai/harnesses.md`).** Live probes in VS Code Auto mode showed Auto's classifier
+  approved, without prompting, an edit to `.claude/settings.json`, an edit to the legacy
+  `Replication_Package`, and a web fetch from an unlisted domain. Project deny rules were
+  added for `.claude/settings.json`, `.claude/settings.local.json` and `.claude/hooks/`,
+  and a local deny rule for the legacy package path; local record at
+  `doc/audits/repository/2026-10-21-agent-harness-verification.md` (local, untracked).
+- **Particulate screening bounds check and compact schema (8 October 2026; 14 lines moved
+  from `doc/reference/particulate_quality.md` and 3 lines from
+  `doc/reference/data_dictionary.md`).** Initial 500/1,000 µg/m³ bounds were superseded
+  on 8 October 2026 by 2,000 (PM2.5) and 6,000 µg/m³ (PM10). The bounded check at
+  `data/verification/particulate-bounds-20261008/` (local, untracked) withheld 44 CDMX
+  PM2.5 readings and 0 PM10 readings (CDMX: 7 IT2 episodes, 28 hours); the three
+  Primaria Revolución peaks (1,013, 899, 578 µg/m³; monthly p99 489.84) passed the
+  temporal band (differences 103, −114, 124 within (−126.26, 127.59)) and stayed
+  eligible; the two São Paulo PM10 extremes remained statistical removals (reason 3).
+  The compact five-column panel schema approved the same day removed earlier repeated
+  diagnostic columns, the duplicate statistical flag and separate QA state/eligibility/use
+  columns.
+- **Initial IDW golden-value verification (8–10 August 2026; 25 lines moved from
+  `doc/reference/idw_golden_test.md`).** On 2026-08-08 the golden toy numbers were
+  independently re-derived by simulating the DuckDB SQL CTEs (`h` → `hr_geo` → annual
+  sums) in `data.table` and testing all five `assign_socio_group()` scenarios. On
+  2026-08-10 the first local run passed all 22 expectations (7 grouping + 15 integration,
+  0 failures).
+- **Registry slots and stale-figure freshness check (August–September 2026; moved from
+  `doc/ai/architecture.md` and `tests/testthat/test-results-freshness.R`).** Unused
+  `read_raw` and `normalize` city-registry slots were removed during the September targets
+  migration (`doc/planning/targets-migration.md`); `test-results-freshness.R` was
+  introduced in August 2026 after stale June exposure figures outlived a script edit.
 
 ## Baseline documentation in its own guide — 2 December 2026
 
@@ -536,7 +593,7 @@ is at most `2 gamma_m S`, with `m` rounding steps declared per row and explained
 `rounding_steps_basis` (Higham 2002, ch. 4). `S` is the baseline value for chains of
 nonnegative terms (proven) and the column's largest magnitude for the regression and
 imputation screens. The rule and its counting are in
-[HOW_TO_RUN](../guides/verification-baseline.md#numerical-comparison-rule). The 54 exact rows stay exact.
+[the comparison-baseline guide](../guides/verification-baseline.md#numerical-comparison-rule). The 54 exact rows stay exact.
 
 Against the old rule, on the current outputs as baseline: the 29 value-scaled rows with
 rounding steps are tighter for every value (their relative bounds run from 2.2e-16 to
@@ -2077,11 +2134,11 @@ Implemented in the working tree based on revision `720f6412761bbfdcdaba008a8909b
 
 The skill-creator quick_validate.py could not start because PyYAML is unavailable. Frontmatter was independently validated with the installed R YAML parser; this is not a claim that the official Python validator ran successfully. Hooks were tested as adapters; installed-client trust and live hook operation were not verified. No hook protection is advertised as active.
 
-The first local inventory/check/export report is [data/verification/20260907T201921/report.json](../../data/verification/20260907T201921/report.json). Its development test stage took about 28 seconds (231 checks at that point, one explicitly skipped release-only check). Later tests include the additional layout and runner assertions shown above. The local [release verification](../../data/verification/release-check/report.json) additionally records the absence of a reviewed baseline and fresh isolated rebuild. Reports describe the code snapshot they captured; later documentation edits are not silently attributed to earlier runs.
+The first local inventory/check/export report is `data/verification/20260907T201921/report.json` (local, untracked). Its development test stage took about 28 seconds (231 checks at that point, one explicitly skipped release-only check). Later tests include the additional layout and runner assertions shown above. The local release verification report (`data/verification/release-check/report.json`, local, untracked) additionally records the absence of a reviewed baseline and fresh isolated rebuild. Reports describe the code snapshot they captured; later documentation edits are not silently attributed to earlier runs.
 
 ## Acceptance still outstanding
 
-- **Full container reproduction was not executed.** Docker Desktop startup was approved, but the separate Docker build/run escalation was rejected by the user and was not retried. The [attempt record](../../data/verification/full-attempt/report.json) records that boundary. No tested image or full runtime measurement exists from this task.
+- **Full container reproduction was not executed.** Docker Desktop startup was approved, but the separate Docker build/run escalation was rejected by the user and was not retried. The attempt record (`data/verification/full-attempt/report.json`, local, untracked) records that boundary. No tested image or full runtime measurement exists from this task.
 - **Revision-matched numerical parity remains unverified.** The comparison registry is intentionally empty until genuine baseline provenance, unique keys and review are supplied. The verifier reports incomplete evidence rather than fabricating a baseline. Existing historical files were preserved.
 - **Clean source-to-geography preparation requires execution evidence.** City processors now
   rebuild their geographic prerequisites from preserved local sources with acquisition disabled.

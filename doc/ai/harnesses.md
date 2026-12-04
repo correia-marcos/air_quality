@@ -122,15 +122,11 @@ The extension bundles its own binary, so `/status` in the panel reports the vers
   (`/opt/homebrew/bin/Rscript`). That R does not see the renv library, tries to download
   renv, is refused by the sandbox, and continues **without the project environment**
   after only a warning. Until Framework R comes first on the PATH, call it explicitly.
-- **Auto gaps, closed 21 October 2026.** Probes in the VS Code panel showed that Auto's
-  classifier approved, without a prompt, an edit to `.claude/settings.json`, an edit to
-  the legacy `Replication_Package` and a web fetch from an unlisted domain. Project deny
-  rules now refuse edits to `.claude/settings.json`, `.claude/settings.local.json` and
-  `.claude/hooks/`, so Claude cannot change its own boundary. A local deny rule refuses
-  edits to the legacy package; its machine-specific path stays out of the shared file.
-  WebFetch runs outside the Bash sandbox, so its network access is governed only by
-  the permission mode. The probe record is in
-  `doc/audits/repository/2026-10-21-agent-harness-verification.md` (local).
+- **Active Auto-mode boundary rules.** Project deny rules refuse edits to
+  `.claude/settings.json`, `.claude/settings.local.json` and `.claude/hooks/`, so Claude
+  cannot change its own boundary. A local deny rule refuses edits to the external legacy
+  package (its machine-specific path stays out of the shared file). WebFetch runs outside
+  the Bash sandbox, so its network access is governed only by the permission mode.
 
 ### Claude machine policy
 

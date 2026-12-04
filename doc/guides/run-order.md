@@ -20,9 +20,10 @@ its processing.
 - Run a recipe whole with *Source*, or line by line to inspect each named object. Each
   recipe's header lists its sections, from I. Import data to the saving of its outputs.
 
-Every analysis reads the inputs of steps 1–6. Two steps also read another analysis, as noted:
-step 25 needs step 12, and step 32 needs step 17. The exact manuscript files each recipe
-writes are listed in [`config/paper_artifacts.csv`](../../config/paper_artifacts.csv).
+Every analysis reads the inputs of steps 1–6. Four steps also read another analysis, as
+noted: step 25 needs step 12, and steps 32, 33 and 35 need step 17. The exact manuscript
+files each recipe writes are listed in
+[`config/paper_artifacts.csv`](../../config/paper_artifacts.csv).
 
 <!-- run-order:start -->
 
@@ -73,7 +74,7 @@ Residents' exposure, estimated by inverse-distance weighting
 
 | Step | Recipe | Produces |
 |---|---|---|
-| 17 | [estimate_idw.R](../../scripts/process_data/exposure/estimate_idw.R) | Exposure of each geographic unit at 3 and 20 km, and its population groups |
+| 17 | [estimate_idw.R](../../scripts/process_data/exposure/estimate_idw.R) | Exposure of each geographic unit at 3 and 20 km, and the census adults |
 | 18 | [estimate_exposure.R](../../scripts/process_data/exposure/estimate_exposure.R) | Exposure levels and gaps between socioeconomic groups at 3 km |
 | 19 | [generate_exposure_plots.R](../../scripts/tables_images/exposure/generate_exposure_plots.R) | Exposure level and gap figures |
 | 20 | [render_exposure_tables.R](../../scripts/tables_images/exposure/render_exposure_tables.R) | Appendix exposure tables |

@@ -1,6 +1,6 @@
 # Methods to tests
 
-This is a coverage map, not a claim of exhaustive correctness. All new checks refer to the structural-migration working tree based on 720f6412761bbfdcdaba008a8909bc2ce71b4889. Existing tests keep their original numerical explanations in tests/testthat/ and [the IDW reference](../reference/idw_golden_test.md).
+This is a coverage map, not a claim of exhaustive correctness. Tests keep their numerical explanations in `tests/testthat/` and [the IDW worked example](../reference/idw_golden_test.md).
 
 | Procedure / code in src/ | Independent evidence | Remaining limitation |
 |---|---|---|
@@ -14,4 +14,4 @@ This is a coverage map, not a claim of exhaustive correctness. All new checks re
 | process/geo_ids.R | Existing canonical-name/schema tests and retained Parquet provenance. | Full-data schemas require local inputs. |
 | Export and harness adapters | test-export.R, test-test-runner.R, tests/harness/test_guard.py | Hooks supplement stronger OS boundaries; client trust must be verified. |
 
-New structural-parity comparisons use abs(actual-expected) <= 1e-10 + 1e-8*abs(expected). Existing stricter numerical tolerances are retained. Identifiers, schemas, counts, integer values and missingness masks compare exactly. Any domain-specific exception needs a written justification before acceptance; do not enlarge a tolerance after seeing failure. PDF checksums establish copying integrity, not scientific equivalence. Compare plot data and inspect rendering separately.
+Baseline comparisons use the derived rounding-step rule in [the comparison-baseline guide](../guides/verification-baseline.md#numerical-comparison-rule). Identifiers, schemas, counts, integer values and missingness masks compare exactly. Any domain-specific exception needs a written justification before acceptance; do not enlarge a tolerance after seeing failure. PDF checksums establish copying integrity, not scientific equivalence. Compare plot data and inspect rendering separately.

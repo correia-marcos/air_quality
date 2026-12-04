@@ -12,7 +12,7 @@ agreement, scientific validity, and independent reproduction are separate claims
 | Supporting research | [Specification sensitivity](RESOLUTION_SENSITIVITY.md) (geographic support, IDW buffer and exponent, education groups) → [file map](../scripts/process_data/specification_sensitivity/README.md); optional, separate from manuscript production |
 | Particulate quality | [Outlier cleaning, worked by hand](reference/outlier_cleaning.md) → [screening and provenance](reference/particulate_quality.md) → [remaining acceptance work](planning/remaining-work.md) |
 | Agent setup | [Git boundary](ai/rules/git-safety.md) → [harness controls](ai/harnesses.md) → [Codex machine policy](ai/harnesses.md#codex-machine-policy) |
-| Repository assessment | [Current review](REPO_REVIEW.md) → [review catalog](reviews/README.md) |
+| Repository assessment | [21 September 2026 review](reviews/repository/2026-09-21.md) → [review catalog](reviews/README.md) |
 
 ## Where documents belong
 
@@ -34,7 +34,7 @@ and the [targets proposal](planning/targets-migration.md) retain their original 
 qualifications. Recheck their evidence before acting. Historical findings are not silently
 promoted to current specifications.
 
-`HOW_TO_RUN.md`, `REPO_REVIEW.md`, and `RESOLUTION_SENSITIVITY.md` retain stable entry paths.
+`HOW_TO_RUN.md` and `RESOLUTION_SENSITIVITY.md` retain stable entry paths.
 Use the maintained destinations linked above; the seven former root redirect pages were
 removed on 22 September 2026. The [move ledger](reviews/document-moves.csv) preserves source
 paths, revisions, and checksums as historical evidence, not current navigation. Local
