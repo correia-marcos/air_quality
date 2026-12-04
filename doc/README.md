@@ -1,51 +1,55 @@
 # Documentation
 
-Start with the route that matches your task. Computational repeatability, numerical
-agreement, scientific validity, and independent reproduction are separate claims.
+Start with the route that matches your role. New to repository terms such as *baseline*,
+*isolated run*, or *plot layers*? Read the [10-term glossary](reference/glossary.md) first.
+
+Computational repeatability, numerical agreement, scientific validity, and independent
+reproduction are separate claims.
+
+## Routes by reader
 
 | Reader or task | Route |
 |---|---|
-| Student / first encounter | [First run](guides/first-run.md) → [run order](guides/run-order.md) → [data dictionary](reference/data_dictionary.md) → [outlier](reference/outlier_cleaning.md) and [IDW](reference/idw_golden_test.md) worked examples |
-| Reviewer / replicator | [Run and verify](HOW_TO_RUN.md) → [comparison baseline](guides/verification-baseline.md) → [artifact manifest](../config/paper_artifacts.csv) → [evidence and decisions](ai/evidence.md) |
-| New contributor | [Contributing](guides/contributing.md) → [agent instructions](../AGENTS.md) → [architecture](ai/architecture.md) |
-| Procedure audit | [Human guide](guides/procedure-audit.md) → [canonical workflow](ai/workflows/audit-procedure.md) → [report template](reviews/procedure-template.md) |
-| Supporting research | [Specification sensitivity](RESOLUTION_SENSITIVITY.md) (geographic support, IDW buffer and exponent, education groups) → [file map](../scripts/process_data/specification_sensitivity/README.md); optional, separate from manuscript production |
-| Particulate quality | [Outlier cleaning, worked by hand](reference/outlier_cleaning.md) → [screening and provenance](reference/particulate_quality.md) → [remaining acceptance work](planning/remaining-work.md) |
-| Agent setup | [Git boundary](ai/rules/git-safety.md) → [harness controls](ai/harnesses.md) → [Codex machine policy](ai/harnesses.md#codex-machine-policy) |
-| Repository assessment | [21 September 2026 review](reviews/repository/2026-09-21.md) → [review catalog](reviews/README.md) |
+| **Reviewer / referee** | 1. [Artifact manifest](../config/paper_artifacts.csv) & [run order](guides/run-order.md) *(which script makes each figure and table)* → 2. [Run, verify, and export](HOW_TO_RUN.md) *(how to verify and what a match shows)* → 3. [Data dictionary](reference/data_dictionary.md), [IDW worked example](reference/idw_golden_test.md), [outlier cleaning](reference/outlier_cleaning.md), and [particulate screening](reference/particulate_quality.md) → 4. [Evidence and decisions](ai/evidence.md) |
+| **Student / first encounter** | [First run](guides/first-run.md) → [glossary](reference/glossary.md) → [run order](guides/run-order.md) → [data dictionary](reference/data_dictionary.md) → [IDW](reference/idw_golden_test.md) and [outlier](reference/outlier_cleaning.md) worked examples |
+| **Maintainer / release** | [Comparison baseline & rounding rule](guides/verification-baseline.md) → [remaining work](planning/remaining-work.md) → [implementation record](planning/implementation-record.md) → [deletion candidates](planning/deletion-candidates.md) |
+| **New contributor** | [Contributing](guides/contributing.md) → [agent instructions](../AGENTS.md) → [architecture](ai/architecture.md) |
+| **Procedure audit** | [Human guide](guides/procedure-audit.md) → [canonical workflow](ai/workflows/audit-procedure.md) → [report template](reviews/procedure-template.md) |
+| **Supporting research** | [Specification sensitivity](RESOLUTION_SENSITIVITY.md) *(geographic support, IDW buffer and exponent, education groups)* → [file map](../scripts/process_data/specification_sensitivity/README.md) |
+| **Particulate quality** | [Outlier cleaning, worked by hand](reference/outlier_cleaning.md) → [screening and provenance](reference/particulate_quality.md) → [remaining work](planning/remaining-work.md) |
+| **Agent setup** | [Git boundary](ai/rules/git-safety.md) → [harness controls](ai/harnesses.md) → [Codex machine policy](ai/harnesses.md#codex-machine-policy) |
+| **Repository assessment** | [21 September 2026 review](reviews/repository/2026-09-21.md) → [review catalog](reviews/README.md) |
+
+## Two layers of documentation
+
+The repository separates documents by how often they are read:
+
+- **Human layer** (`README.md`, `doc/guides/`, `doc/reference/`, `doc/HOW_TO_RUN.md`,
+  `scripts/*/README.md`): short, present-tense explanations for referees, students, and
+  coauthors.
+- **Record layer** (`doc/planning/`, `doc/reviews/`, `doc/ai/`, `doc/audits/`,
+  `doc/notes/`): dated decisions, run measurements, hashes, and agent specifications that
+  anchor claims for verification.
 
 ## Where documents belong
 
-- `guides/`: the first-run tutorial and task-oriented how-to guides.
-- `reference/`: definitions and worked analytical reference material.
-- `planning/`: dated findings and proposals; inclusion is not implementation authorization.
+- `guides/`: task-oriented how-to guides (`first-run.md`, `run-order.md`,
+  `verification-baseline.md`, `contributing.md`, `procedure-audit.md`).
+- `reference/`: lookup definitions (`glossary.md`, `data_dictionary.md`,
+  `particulate_quality.md`) and worked-by-hand method checks (`idw_golden_test.md`,
+  `outlier_cleaning.md`).
+- `planning/`: dated implementation history ([implementation record](planning/implementation-record.md)),
+  [remaining work](planning/remaining-work.md), [deletion candidates](planning/deletion-candidates.md),
+  and the [targets migration record](planning/targets-migration.md). Inclusion in
+  `planning/` is not implementation authorization.
 - `reviews/`: public assessments, report templates, and preserved historical reviews.
-- `ai/`: the sole canonical source of shared agent instructions, roles, and workflows.
-- `audits/`: local reports, ignored except its README. See [audit storage](audits/README.md).
-- `notes/`: local explanatory/research notes, ignored except its README.
-- `paper/`: local manuscript sources, ignored except its README.
+- `ai/`: shared agent instructions, rules, roles, workflows, and the
+  [evidence index](ai/evidence.md).
+- `audits/`, `notes/`, `paper/`: local, git-ignored working folders (only their `README.md`
+  files are tracked; see [audit storage](audits/README.md), [notes](notes/README.md), and
+  [manuscript storage](paper/README.md)).
 
-Guides, reference pages, READMEs and `ai/` rules describe the present. What was different
-before goes to the [implementation record](planning/implementation-record.md), dated and
-with its size ([rule](../AGENTS.md#writing-documentation)).
-
-[Remaining work](planning/remaining-work.md), [deletion candidates](planning/deletion-candidates.md),
-and the [targets proposal](planning/targets-migration.md) retain their original scope and
-qualifications. Recheck their evidence before acting. Historical findings are not silently
-promoted to current specifications.
-
-`HOW_TO_RUN.md` and `RESOLUTION_SENSITIVITY.md` retain stable entry paths.
-Use the maintained destinations linked above; the seven former root redirect pages were
-removed on 22 September 2026. The [move ledger](reviews/document-moves.csv) preserves source
-paths, revisions, and checksums as historical evidence, not current navigation. Local
-evidence links may be unavailable in a clone;
-they are not a claim that restricted data or unpublished drafts are distributed.
-
-The [Diátaxis framework](https://diataxis.fr/start-here/) distinguishes learning tutorials,
-practical how-to guides, lookup reference and explanation. This repository already has a
-[first-run tutorial](guides/first-run.md). Its synthetic example leads into a production
-recipe. [HOW_TO_RUN](HOW_TO_RUN.md) explains operational tasks; the data dictionary defines
-fields; the architecture explains design choices. Human guides use connected explanations
-and links to details. Shared agent rules keep explicit requirements and references concise.
-The worked IDW calculation combines explanation and reference; it need not be split merely
-to make these categories uniform.
+Guides, reference pages, READMEs, and `doc/ai/` rules describe the repository as it stands
+now; what was different earlier is recorded once, dated and with its size, in the
+[implementation record](planning/implementation-record.md)
+([documentation rule](../AGENTS.md#writing-documentation)).

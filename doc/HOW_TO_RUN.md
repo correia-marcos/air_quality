@@ -1,86 +1,305 @@
-# Run, verify and export
+# Run, verify, and export
 
-Navigation: [documentation index](README.md) · [first run](guides/first-run.md) ·
-[data dictionary](reference/data_dictionary.md) · [resolution sensitivity](RESOLUTION_SENSITIVITY.md).
+Navigation: [documentation index](README.md) · [glossary](reference/glossary.md) ·
+[first run](guides/first-run.md) · [data dictionary](reference/data_dictionary.md) ·
+[specification sensitivity](RESOLUTION_SENSITIVITY.md).
 
-This is the operational guide for the repository. Infrastructure changes preserve methods;
-the separately approved particulate quality holds change observed analytical eligibility.
-See [particulate screening](reference/particulate_quality.md) for settings and review records.
-Passing tests, a completed pipeline, reviewed numerical parity, and
-independent researcher reproduction are different forms of evidence. Complete scientific
-reproduction is not yet claimed.
+This guide starts with the **referee / verification route** (isolated rebuild, memory
+settings, manuscript export, and portable tests), then covers **interactive RStudio
+inspection**, **developer setup and data acquisition**, and **optional supporting
+analyses**.
+
+Passing tests, a completed rebuild, reviewed numerical parity, and independent researcher
+reproduction are separate claims. Matching a baseline shows repeatability on these inputs,
+not that the scientific specification is right.
+
+## Isolated batch verification
+
+```sh
+Rscript tools/reproduction/verify.R --full
+```
+
+This command rebuilds every manuscript product from its preserved source files inside
+Docker and compares the outputs against a **baseline** (a human-reviewed snapshot of an
+earlier run of the same code revision). Three pieces hold the environment fixed: Git fixes
+the code, `renv.lock` fixes every R package, and the Docker image fixes the operating
+system, R, and the spatial libraries (GDAL, GEOS, PROJ).
+
+The comparison covers all **330** products registered in
+[`config/verification_comparisons.csv`](../config/verification_comparisons.csv):
+numerical tables, spatial layers, manuscript `.tex` tables, and the plotted data behind
+every figure ([plot layers](reference/glossary.md)). Counts, identifiers, and manuscript
+`.tex` tables must match identically; floating-point values must stay within a bound
+derived from each calculation's rounding steps (since multithreaded sums add terms in
+different orders across runs).
+
+- A matching run shows that this code, on these inputs, reproduces the reviewed results.
+- It does not prove that the scientific choices are right, and it is not an independent
+  reproduction by another researcher.
+- A baseline belongs to one exact Git revision and code hash (`candidate_revision` and
+  `candidate_code_sha256` in `data/verification/baseline/baseline-review.json`), so run
+  that revision. Maintainer details on deriving bounds and installing a baseline are in
+  the [comparison-baseline guide](guides/verification-baseline.md).
+
+`--full` builds the Docker image and runs `docker-compose.verify.yml`. It mounts
+`data/raw/`, `data/downloads/`, and `data/_legacy/` read-only, starts `data/interim/`,
+`data/processed/`, `results/`, and the targets store empty, uses code baked into the
+image, and disables runtime networking. Inside the container it runs
+`Rscript scripts/run_targets.R all`, recreating geography and all analytical products from
+the preserved source files.
+
+At the end, the verifier prints its exit status, reproduction status, failed stages, and
+log paths. Read both the outer `report.json` and the nested `report/report.json`: a
+successful Docker connection or image build does not mean rebuilding, release tests, or
+export succeeded. When a container R worker crashes, Linux cgroup counters
+(`memory_events_before` / `memory_events_after` and `memory_peak_gb` in
+`report/report.json`) indicate whether an out-of-memory kill occurred.
+
+### Machine memory
+
+The largest manuscript step, Bogotá's 20 km IDW, joins about 57,000 census units with 48
+stations for every hour of a month in DuckDB. Two settings govern whether it fits:
+
+- **Docker's memory.** On macOS and Windows, Docker Desktop allocates a fixed RAM share to
+  containers (*Settings → Resources → Memory*). Set **at least 24 GB** and leave about
+  8 GB for the operating system (more does no harm, though 32 GB was not faster). On
+  Linux, containers use host RAM directly.
+- **DuckDB's limit.** `idw_duckdb_mem_gb` in `config/analysis_settings.R` is `"auto"`:
+  each IDW run takes machine/container RAM minus an 8 GB reserve for R (`DuckDB memory
+  limit: 15 GB` with Docker at 24 GB) and spills to disk above that limit. Set a numeric
+  value in `config/analysis_settings.R` to override it.
+
+`verify.R --full` checks Docker memory before building and stops below
+`required_docker_memory_gb` (`23`, since Docker Desktop at 24 GB reports ~23.4 GB). At
+24 GB Docker RAM, full isolated rebuilds of revision `94bb08b` (1–4 December 2026) ran in
+~2 hours and peaked at 22.8–23.0 GB with zero out-of-memory events; 16 GB is not enough
+because R itself holds large census tables in memory (Bogotá's census has 9 million
+records). Runs at other memory settings are logged in the
+[implementation record](planning/implementation-record.md).
+
+To archive a verified Docker image by its content digest rather than a mutable tag:
+
+```sh
+docker image inspect air-monitoring-verification:local --format '{{.Id}}'
+docker save -o air-monitoring-tested-image.tar air-monitoring-verification:local
+shasum -a 256 air-monitoring-tested-image.tar
+```
+
+## Results and manuscript export
+
+[`config/paper_artifacts.csv`](../config/paper_artifacts.csv) maps each of the 128
+selected manuscript files (117 figures + 11 tables) to its destination path and producer
+script. Export only from a verified isolated run (`--source` names that run's folder;
+omitting `--source` exports the local development `results/` tree):
+
+```sh
+RUN="data/verification/<verified-run-id>"   # e.g. 20261204T143130 on revision 94bb08b
+PAPER="$HOME/paper_export"                  # local manuscript copy, or a new folder
+Rscript tools/reproduction/export_paper.R --source "$RUN" --destination "$PAPER" --dry-run
+Rscript tools/reproduction/export_paper.R --source "$RUN" --destination "$PAPER" --overwrite
+Rscript tools/reproduction/check_manuscript.R doc/paper/paper_draft_part1.tex
+```
+
+The exporter validates the manifest, verifies copied-file SHA-256 hashes, and never edits
+TeX or deletes unrelated files. `check_manuscript.R` reports absent includes and dynamic
+TeX macros it cannot resolve (such as `part1_methods_appendix.tex`) for manual inspection;
+it is not a full TeX compiler.
+
+## Acceptance limits
+
+An accepted release reproduction requires a fresh isolated run, declared and unchanged
+inputs of record, a revision-matched reviewed baseline (including plot layers), a
+page-by-page rendering review (`pdftoppm`), and a recorded independent researcher run.
+Never fill review flags on another person's behalf, raise a row's `rounding_steps` without
+a documented mathematical basis
+([comparison-baseline guide](guides/verification-baseline.md#numerical-comparison-rule)),
+or silently substitute newer provider inputs.
+
+## Checks
+
+```sh
+Rscript tests/testthat.R --mode=synthetic
+Rscript tests/testthat.R --mode=release
+Rscript tools/reproduction/verify.R
+```
+
+- `--mode=synthetic` runs portable tests on small fixtures with no source data needed.
+- `--mode=release` checks full-data contracts and treats missing local data as incomplete.
+- `verify.R` (without `--full`) records local code and input inventories, test results,
+  export status, and limitations without starting Docker.
+
+## Manuscript pipeline
+
+To build all manuscript outputs locally once preserved inputs are in `data/downloads/`:
+
+```sh
+Rscript scripts/run_pipeline.R
+# or, inside RStudio:
+source(here::here("scripts", "run_pipeline.R"))
+```
+
+This runs the manuscript [targets graph](#the-targets-graph) (`_targets.R` and
+`config/targets/`): city processing, distances, outlier cleaning, descriptives,
+monitoring, exposure, imputation, station-only hourly temporal profiles, all four
+robustness checks (`buffer_5km`, `individual_regression`, `education_group3`,
+`education_level6`), manuscript figures and tables, and `verification_records`
+(particulate screening records, imputation counts, and IT2 episodes compared by the
+verifier).
+
+Targets compares content hashes rather than timestamps, so reruns skip unchanged steps.
+Build one stage or inspect what would rerun:
+
+```sh
+Rscript scripts/run_targets.R robustness
+Rscript scripts/run_targets.R all --outdated
+```
+
+The temporal appendix reads the cleaned observed station partitions for `analysis_year`
+(no imputation or satellite inputs required): `prepare_station_hourly.R` computes city-hour
+PM2.5 means and `figure_station_temporal.R` draws the four ridgelines, the IT2 episode
+figure, and `episodes_it2_<year>.csv` (missing hours break episodes; values ≥ 50 µg/m³
+count toward IT2).
+
+## Inspect the analysis in RStudio
+
+Every manuscript step has a standalone recipe in `scripts/` calling the same functions as
+the targets graph. Follow [Run order](guides/run-order.md) to run them one at a time.
+
+For a quick walkthrough, open `Coding.Rproj` and then
+`scripts/process_data/inputs/generate_distance_matrices.R`:
+
+1. Run **Section I** to load functions, settings, and the eight geographic/station files.
+2. Run **Section II** to compute `bogota_distances` (containing `station_matrix` and
+   `geo_station_matrix`) via `compute_distance_matrices()` in
+   `src/general_utilities/process/distances.R` using choices from
+   `config/analysis_settings.R`.
+3. Run **Section III** to save the Parquet matrices.
+
+Other direct inspection entry points:
+
+- **City processing (`scripts/process_data/inputs/process_<city>_data.R`):** exposes
+  `station_locations`, `metro_<year>`, and `stations_<year>` before Section III saves
+  GeoPackages. Large Arrow datasets (`pollution`) and file-backed census outputs
+  (`census_2018[["collapsed"]]`) can be sampled lazily without loading everything into RAM:
+
+```r
+preview <- pollution |>
+  dplyr::filter(year == 2023L) |>
+  utils::head(10L) |>
+  dplyr::collect()
+
+census_2018_summary <- arrow::read_parquet(census_2018[["collapsed"]])
+```
+
+- **Analysis and tables:** inspect named summaries in `compute_descriptive_tables.R` and
+  `estimate_exposure.R`, named LaTeX objects in `render_*_tables.R`, and named ggplot
+  lists in `figure_station_scatter.R` and `generate_exposure_plots.R`.
+- **Optional specification sensitivity:** inspect `robustness[[id]][[city]]` in
+  `estimate_resolution_sensitivity.R` and `sample_ids`, `contrasts`, `decomposition`, and
+  `checks` in `estimate_design_a_grid.R`.
+- **Legacy validation:** `compare_bogota.R` exposes comparison objects read by
+  `bogota_report.qmd`.
+
+If you do not have the preserved city inputs locally, start with the synthetic
+[first-run guide](guides/first-run.md).
+
+## The targets graph
+
+`_targets.R` combines plain `tar_target()` modules from `config/targets/`, tracks files
+and directory membership, and never downloads inputs or installs packages.
+
+```sh
+Rscript scripts/run_targets.R bogota_geography   # one target and its prerequisites
+Rscript scripts/run_targets.R all                # same full build as run_pipeline.R
+Rscript scripts/run_targets.R all --outdated     # preview what would rerun
+```
+
+Each runtime keeps its own targets store because `targets` records absolute paths:
+
+- Local runs use `_targets/`.
+- Development and release Docker containers share `_targets_docker/` (mounted as
+  `_targets/` inside `/air_monitoring`).
+- `verify.R --full` creates a fresh store inside each run folder under
+  `data/verification/`.
+
+`AIR_TARGETS_STORE` overrides the store path only; it does not isolate `data/` or
+`results/` writes (use `verify.R --full` for isolated comparison runs).
+
+City stages can also be called manually through the city registry:
+
+```r
+source(here::here("src", "general_utilities", "base_utils.R"))
+source(here::here("src", "city_specific", "registry.R"))
+load_city_modules()
+processed <- city_process("bogota")
+geography <- city_process("santiago", steps = "geography")
+```
+
+Common stages are `geography`, `stations_filter`, `pollution_parquet`, and `census`
+(prerequisites run automatically; inspect `city_processing_inputs("bogota",
+city_cfg("bogota"))` for the stage input contract). Bogotá's main pipeline builds its 2018
+geography and census; the 2005 inputs for legacy validation come from
+`scripts/process_data/not_in_paper/legacy_validation/prepare_bogota_2005_inputs.R`.
+Outlier datasets retain all years, and each IDW city/vintage target writes exposure and
+census adults for its declared buffers.
 
 ## Development and acquisition
 
-Restore the recorded R environment before running locally:
+### Local R setup
+
+Restore the locked R package library before running locally:
 
 ```r
 renv::restore()
 ```
 
-Use an R executable matching the restored library. The local audit used Framework R
-4.6.1 with the existing R-4.6 aarch64 project library; a Homebrew R attempt failed loading
-data.table. Its root cause is unresolved. Record `R.home()`, `Sys.which("Rscript")`,
-`.libPaths()` and `sessionInfo()` in both terminal and RStudio. A deliberate diagnostic
-using `Rscript --vanilla` and `R_LIBS_USER` is recorded separately from normal renv startup;
-do not upgrade dependencies to hide a binary mismatch.
+Use an R binary matching the restored library. On macOS arm64, this project's library uses
+Framework R 4.6.1 (`/Library/Frameworks/R.framework/Versions/4.6/Resources/bin/Rscript`);
+check `R.home()`, `Sys.which("Rscript")`, `.libPaths()`, and `sessionInfo()` in both
+terminal and RStudio rather than upgrading packages to mask a binary mismatch.
 
-Use `docker compose up --build` for interactive RStudio server with live code. Run
-`docker compose --profile acquisition up --build` when a download script needs Selenium.
-The release Compose file starts interactive RStudio from code baked into the image:
+### Interactive Docker Compose
 
 ```sh
-docker compose -f docker-compose.release.yml up --build
+docker compose up --build                               # live-code RStudio for development
+docker compose --profile acquisition up --build         # development + Selenium for scraping
+docker compose -f docker-compose.release.yml up --build # image-baked RStudio, read-only inputs
 ```
 
-`--build` brings the image up to date with the current folder; unchanged steps come from
-Docker's cache. Without it, Compose reuses the image it built last, however old. Both
-containers keep their own targets store in `_targets_docker/` (see
-[The targets graph](#the-targets-graph)).
+Pass `--build` whenever the code or Dockerfile changes (without it, Compose reuses its
+last cached image). Copy `.env.example` to `.env` only for interactive RStudio settings;
+keep NASA Earthdata and provider credentials outside the repository.
 
-Copy `.env.example` to `.env` only for interactive RStudio configuration. Keep Earthdata
-and other source credentials outside the repository. The batch verifier needs neither
-credentials nor Selenium.
+### Online acquisition
 
-Acquisition is a deliberate, online first step. Use the relevant script in
-`scripts/download_data/`, retain the authorized source files in `data/downloads/`, and record
-provider, requested year/version, retrieval date and checksum. Preserve `data/raw/`,
-`data/downloads/`, `data/_legacy/`, and `renv.lock`; do not regenerate or overwrite them as
-a routine processing step.
-
-Some inputs have restricted access, laboratory-only availability, or non-redistributable
-licenses. File hashes identify the local input used; they do not establish public access,
-provider provenance, or scientific equivalence to an unavailable historical version.
+Online downloading is separate from analysis. Run the city download recipes in
+`scripts/download_data/inputs/` with network access to save authorized provider files
+under `data/downloads/`. Preserve `data/raw/`, `data/downloads/`, `data/_legacy/`, and
+`renv.lock` as read-only inputs of record. File hashes record what local file was used;
+they do not confer redistribution rights or certify equivalence to an unavailable earlier
+provider version.
 
 ## Input preparation
 
-Each city processing script first prepares the geographic layers it consumes from declared
-local sources. Processing passes `allow_download = FALSE`: it must report a missing source and
-the acquisition route instead of contacting a provider or accepting an old generated layer.
-The geographic definitions remain the city modules' responsibility, including their current
-years, identifiers, clipping, CRS transformations, and membership rules.
+City processing prepares geographic layers from preserved local archives with
+`allow_download = FALSE` — missing sources fail with an actionable error instead of
+contacting a provider or reusing stale derived layers.
 
-For a clean run:
+For a clean rebuild:
 
-1. Acquire all authorized sources online through the existing acquisition functions.
-2. Preserve the downloaded files and record their metadata and hashes.
-3. Start with empty `data/interim/`, `data/processed/`, and `results/` directories.
-4. Run the city processors; they regenerate geography and the downstream products from local
-   sources.
+1. Acquire authorized sources online into `data/downloads/`.
+2. Preserve the downloaded files and their `.source.json` metadata/hashes.
+3. Start from empty `data/interim/`, `data/processed/`, and `results/` directories (or use
+   `verify.R --full`, which isolates them automatically).
+4. Run city processing (or `scripts/run_pipeline.R`) offline.
 
-Santiago's package-managed census database and São Paulo's package-managed census data are
-also declared inputs. Their source copies must be available locally; any writable database
-working copy belongs in `data/interim/`. Do not rely on an installed package cache or runtime
-download during processing or verification.
+Santiago's `censo2017` database and São Paulo's `censobr` population file are declared
+local sources; never rely on an unmanaged package cache during processing.
 
-If an historical provider version is unavailable, do not treat a newly retrieved version as
-equivalent without scientific review. Existing geographic intermediates may aid comparison but
-do not replace the source-based preparation step.
+### Acquire missing package/provider sources only
 
-### Acquire the missing package/provider sources only
-
-After loading the download configuration and the relevant city module, the calls below
-preserve sources without running the station-download workflow. For example:
+To preserve geographic and package-managed census sources without re-running station
+downloads:
 
 ```r
 source(here::here("src", "general_utilities", "config_utils_download_data.R"))
@@ -95,160 +314,43 @@ sao_paulo_download_weighting_areas(
 sao_paulo_acquire_census_2010()
 ```
 
-These calls contact providers when sources are absent. For historical replication, supply the
-reviewed `version` to `santiago_acquire_census_2017(version = ...)`; the default uses the
-package provider default and does not establish equivalence to an old run. Existing source
-copies are reused. Refreshing them requires explicit `overwrite_source` (geography) or
-`overwrite` (census). Bogotá, CDMX and the other geographic archives are acquired by the
-geography sections of their existing download scripts, using each city's configured paths.
-
-An existing unfiltered package-cache file can instead be preserved explicitly, without any
-download. Identify its release and retain its provenance before treating it as a replication
-input:
+Existing copies are reused unless `overwrite_source = TRUE` (geography) or
+`overwrite = TRUE` (census). You can also preserve an already-cached local file offline
+with checksum verification:
 
 ```r
 santiago_acquire_census_2017(local_source = "/path/to/censo2017_duckdb_v155.sql")
 sao_paulo_acquire_census_2010(local_source = "/path/to/2010_population_v0.5.0.parquet")
 ```
 
-These helpers verify the original and copied SHA-256 hashes. Their sidecars distinguish the
-local preservation date from the unknown original provider retrieval date. They do not certify
-that a cached file produced a historical manuscript result.
-
-The declared additional sources are:
+Declared additional sources under `data/downloads/`:
 
 | Source | Preserved location under `data/downloads/` |
 |---|---|
 | Santiago 2017 ArcGIS responses | `santiago/metro_area/2017/GRAN_SANTIAGO_13_metro.geojson`, `GRAN_SANTIAGO_13_zonas.geojson`, `GRAN_SANTIAGO_13_count.json` |
-| São Paulo 2010 weighting areas before metro filtering | `sao_paulo/metro_area/sp_weighting_areas_2010.rds` |
-| Santiago census before project filtering | `santiago/census/2017/censo2017.duckdb` |
-| São Paulo population before project filtering | `sao_paulo/census/2010_population.parquet` |
+| São Paulo 2010 weighting areas (unfiltered) | `sao_paulo/metro_area/sp_weighting_areas_2010.rds` |
+| Santiago 2017 census database | `santiago/census/2017/censo2017.duckdb` |
+| São Paulo 2010 population Parquet | `sao_paulo/census/2010_population.parquet` |
 
-New acquisitions write `.source.json` sidecars with provider, requested version, acquisition
-time and SHA-256. Preserved cache copies record preservation time separately. Older archives
-without sidecars retain their original files; their retrieval
-dates are not invented. The verifier's `preparation-inputs.csv` reports these geographic and
-package-managed census prerequisites; it is not an exhaustive analytical-input certification.
-Use the isolated verifier to create fresh derived directories without deleting existing work.
+New acquisitions write `.source.json` sidecars recording provider, requested version,
+acquisition timestamp, and SHA-256 (preserved cache copies record preservation time
+separately; older archives without sidecars keep retrieval dates unknown). The verifier's
+`preparation-inputs.csv` reports these geographic and census prerequisites.
 
-## Inspect the analysis in RStudio
+## Dependency snapshots
 
-The [run order](guides/run-order.md) lists every manuscript recipe in the order to run
-them one at a time. To start with one recipe, open `Coding.Rproj`, then
-`scripts/process_data/inputs/generate_distance_matrices.R`.
-Section I shows the source functions, shared settings and eight geographic input files.
-Run those lines to create the station and geographic `sf` objects. Section II makes four
-calls to `compute_distance_matrices()`; each result has `station_matrix` and
-`geo_station_matrix` tables. Section III saves those results in the same order.
-
-For Bogotá, inspect `bogota_stations_2018_sf`, `bogota_metro_2018_sf`, and then
-`bogota_distances$geo_station_matrix`. The calculation is defined in
-`src/general_utilities/process/distances.R`; the method choices are named in
-`config/analysis_settings.R`. No targets cache or registry lookup is needed.
-
-The saved station matrix feeds outlier detection; the geographic matrix feeds IDW.
-Both are written under `data/processed/distances_matrices/bogota_2018/`, with the same
-structure for the other contexts. See the [small first-run example](guides/first-run.md)
-if you do not have the prepared city inputs. The
-[complete workflow inventory](planning/remaining-work.md) is a maintainer reference.
-
-The four city-processing scripts follow the same three-section layout. For example,
-`process_bogota_data.R` exposes `station_locations`, `metro_2018`, and `stations_2018`.
-Section III saves the spatial objects. Pollution and census functions write during
-processing; their returned `pollution` and `census_2018` objects remain available.
-The 20 km station radius and UTC processing timezone are named in each city's configuration.
-All declared sources must be present; processing never downloads missing files.
-
-For Bogotá, `download_bogota_data.R` acquires the geographic source files.
-`process_bogota_data.R` lists their paths in Section I, calls
-`bogota_prepare_metro_area()` in Section II, and saves the three layers in Section III.
-The download recipe prepares one temporary footprint for its source-region diagnostic;
-it does not write the processing workflow's geographic products.
-The other cities follow the same acquisition/preparation split. Geographic preparation
-reads explicit local sources and returns spatial objects; saving is a separate call.
-For the optional administrative-commune Santiago boundary, run
-`Rscript scripts/process_data/not_in_paper/supporting/prepare_santiago_alternative_geography.R`.
-This does not rebuild manuscript inputs or start acquisition.
-
-Other inspection routes still awaiting simplification:
-
-- Analysis: inspect missingness and station-count objects in `compute_descriptive_tables.R`,
-  and `estimates_by_buffer` in `estimate_exposure.R`.
-- Figures: inspect input tables and the named plot collections in `figure_station_scatter.R`.
-- Optional specification sensitivity: the robustness recipe keeps every declared variant's
-  city tables in `robustness[[id]][[city]]`; the Design A grid recipe exposes
-  `sample_ids`, `contrasts`, `decomposition` and `checks`. Input checks never refresh
-  manuscript inputs.
-- Validation: `compare_bogota.R` exposes comparison objects; `bogota_report.qmd` reads named
-  artifacts in narrative chunks. Missing comparison files remain pending evidence.
-
-After running Bogotá's pollution function, `pollution` is already an Arrow Dataset.
-To inspect a few rows without loading the whole dataset:
-
-```r
-preview <- pollution |>
-  dplyr::filter(year == 2023L) |>
-  utils::head(10L) |>
-  dplyr::collect()
-```
-
-Likewise, read a saved census summary using its returned path when you need it:
-
-```r
-census_2018_summary <- arrow::read_parquet(census_2018[["collapsed"]])
-```
-
-Functions that write while processing say so in their contract. Do not rerun a whole recipe
-merely to inspect an existing file. Use the visible reading calls with existing products.
-Actual RStudio walkthroughs and full scientific parity remain acceptance requirements.
-
-## Manuscript pipeline
-
-From the repository root, after inputs are available:
-
-```sh
-Rscript scripts/run_pipeline.R
-```
-
-In RStudio, `source(here::here("scripts", "run_pipeline.R"))` does the same. It builds the
-targets graph declared in `_targets.R`, whose modules are in `config/targets/`: city
-processing, the core station/census analysis, station-only hourly preparation, manuscript
-figures and tables, the reported robustness checks (the 5 km buffer, the individual-level
-regression and the three education groups, in `scripts/*/robustness/`) and `verification_records` (each
-city's particulate screening, the imputation counts and the IT2 episodes, which the
-verification registry compares but no figure or table reads). Station counts,
-missingness, census summaries, exposure tables and figure inputs have named data targets.
-
-Targets reruns only the targets whose code, settings or input files changed since the last
-build. It compares file contents, so a newer timestamp alone reruns nothing. Each recipe in
-`scripts/` still runs on its own and calls the same functions as its targets, so a reader
-can follow one analysis line by line. Run one stage, or list what would rerun:
-
-```sh
-Rscript scripts/run_targets.R robustness
-Rscript scripts/run_targets.R all --outdated
-```
-
-Distance targets separate input reading, calculation and file writing. For example,
-`bogota_2018_distance_matrices` stores the computed tables and `bogota_2018_distances`
-owns the two Parquet files. The `distances` selection still requests all four contexts.
-The graph retains upstream city preparation: an existing derived file alone
-does not bypass missing preserved sources in a fresh targets run.
-
-The temporal appendix uses the cleaned observed station partitions, filtered by
-`analysis_year`. `prepare_station_hourly.R` exposes four city-hour summaries, reporting-station
-counts and small Parquet checkpoints. `figure_station_temporal.R` produces the four ridgelines,
-the IT2 episode figure and its underlying episode CSV. Missing hours break episodes; equality
-at 50 is included. No imputation or satellite input is required. The stored UTC-labelled
-convention is retained; source-timezone methodology remains a separate review.
+`renv/settings.json` uses explicit snapshots with `snapshot.dev = TRUE`, so `DESCRIPTION`
+`Suggests` (including `testthat`) enter `renv.lock`. Runtime dependencies remain in
+`Imports`, `Depends`, and `LinkingTo`. Update `renv.lock` only via `renv`, reviewing
+analytical package changes separately from test-only additions.
 
 ## Supporting analyses
 
-These workflows stay outside the manuscript graph. The inventory records each one's direct
-command and prerequisites, including resolution, manual diagnostics and legacy validation.
+These optional workflows stay outside the manuscript graph (every script's prerequisites
+are listed in [remaining work](planning/remaining-work.md)):
 
-Satellite comparisons need their additional MERRA-2/NASA inputs and the station-hourly
-checkpoints of the manuscript build. Run, in order:
+- **Satellite comparisons (MERRA-2):** require additional MERRA-2/NASA inputs and the
+  manuscript station-hourly checkpoints. Run in order:
 
 ```sh
 Rscript scripts/process_data/not_in_paper/satellite/generate_panel_air_quality_merra2.R
@@ -258,258 +360,44 @@ Rscript scripts/tables_images/not_in_paper/satellite/figure_merra2_vs_stations.R
 Rscript scripts/tables_images/not_in_paper/satellite/figure_aerosol_composition.R
 ```
 
-This prepares optional aerosol panels with current generated city geography and joins them
-to the station-hourly checkpoints. It adds country/NASA comparisons, satellite
-correlations, aerosol figures, thermal-inversion comparisons, and grid illustrations. It is
-supporting analysis, not part of the manuscript.
-
-Context maps are also optional: after the manuscript build, run
-`Rscript scripts/tables_images/not_in_paper/supporting/figure_study_area_maps.R`. Its Stadia
-basemap may require online access and credentials; these unselected figures are outside
-offline manuscript verification. Legacy comparison runs `prepare_bogota_2005_inputs.R`, then
-`compare_bogota.R`, both in `scripts/process_data/not_in_paper/legacy_validation/`, with
-their separate authorized legacy inputs.
-
-Santiago with the 2024 census communes is not in the paper. After the manuscript build, run
-`process_santiago_2024_data.R` and `estimate_santiago_2024_exposure.R` (in
-`scripts/process_data/not_in_paper/santiago_2024/`), then `figure_santiago_2024_exposure.R`
-(in `scripts/tables_images/not_in_paper/santiago_2024/`). They build the 2024 communes and
-census, their distances, IDW and exposure tables
-(`data/processed/idw_regressions/santiago_2024/`) and six figures. They need the preserved
-2024 census cartography and census archive, and the main Santiago products.
-
-## Checks
-
-```sh
-Rscript tests/testthat.R --mode=synthetic
-Rscript tests/testthat.R --mode=release
-Rscript tools/reproduction/verify.R
-```
-
-Synthetic mode runs portable checks. Release test mode treats missing full-data requirements as
-incomplete. `verify.R` records local code and input inventories, checks, export status, and
-known limitations; it is not a clean-room reproduction claim.
-
-## Isolated batch verification
-
-```sh
-Rscript tools/reproduction/verify.R --full
-```
-
-This command rebuilds the whole paper from its source data and compares the results with a
-**baseline**: the results of an earlier run of the same code, reviewed by a coauthor. Three
-things hold the environment fixed: Git fixes the code, `renv.lock` fixes every R package,
-and the Docker image fixes the operating system, R and the geographic libraries.
-
-The comparison covers 330 products, listed in `config/verification_comparisons.csv`:
-tables, datasets and the data each figure draws. Counts, identifiers and the manuscript
-tables must match exactly. Other numbers may differ only in their last digits, within a
-bound derived from the arithmetic behind each value: computers round every operation, and
-a multithreaded sum adds its terms in a different order on each run.
-
-A run that matches shows that this code, on these inputs, reproduces the reviewed results.
-It does not show that the analysis is right, and it is not an independent reproduction.
-The baseline belongs to one code revision (`candidate_revision` in
-`data/verification/baseline/baseline-review.json`), so run that revision. How results are
-compared and how a baseline is made and reviewed:
-[comparison baseline](guides/verification-baseline.md).
-
-`--full` builds the image and invokes `docker-compose.verify.yml`. The verifier mounts
-`data/raw/`, `data/downloads/`, and `data/_legacy/` read-only; starts generated directories
-and the targets store empty; uses image-baked code; and disables runtime networking. It
-builds the manuscript graph with `Rscript scripts/run_targets.R all`, recreating geography
-and derived products from the declared source copies.
-
-The verifier prints its exit status, reproduction status, failed stages and log paths.
-It also reports failures from the nested container report. Read the outer `report.json`
-and `report/report.json`: a successful Docker connection or image build does not establish
-that rebuilding, release tests or manuscript export completed. Detailed output remains in
-the stage logs. The [14 October verification record](planning/migration-verification-20261014.md)
-describes the current CDMX census repair and pending acceptance work.
-
-The verifier reports missing prerequisites before expensive stages where possible. It records
-the supplied code revision and patch separately from the container's code inventory; it only
-queries Git when repository metadata is present. A failed stage, missing source, skipped
-required check, incomplete manuscript inspection, or missing reviewed baseline remains a
-failure or limitation in the report.
-
-If a container R worker crashes, its stage record includes `memory_events_before` and
-`memory_events_after` when Linux cgroup counters are available. An increase in `oom_kill`
-supports a container memory-limit kill; the generic callr crash message alone does not.
-These counters describe the container rather than an individual R process. The summary
-says when a stage was killed for memory, and prints the container's peak memory
-(`memory_peak_gb` in the rebuild stage of `report/report.json`). For the current
-human-run Docker command and pending acceptance work, see
-[the continuation handoff](planning/migration-continuation-20261008.md).
-
-### Machine memory
-
-The largest manuscript step, Bogotá's 20 km IDW, joins about 57,000 census units with 48
-stations for every hour of a month in DuckDB. Two settings decide whether it fits:
-
-- **Docker's memory.** On macOS and Windows, Docker Desktop gives containers a fixed share
-  of the computer's memory (Settings → Resources → Memory). Set at least 24 GB and leave
-  about 8 GB for the operating system. More does no harm, but 32 GB was not faster.
-  On Linux, containers use the machine's memory directly. The repository cannot change
-  this setting.
-- **DuckDB's limit.** `idw_duckdb_mem_gb` in `config/analysis_settings.R` is `"auto"`:
-  every IDW run takes the memory of the machine or container minus 8 GB left for R, and
-  DuckDB spills to disk above it. The log prints the limit used (`DuckDB memory limit:
-  15 GB` with Docker at 24 GB). Set a number to override it; the same setting applies to
-  runs outside Docker.
-
-`verify.R --full` prints Docker's memory before building the image and records it as
-`docker_memory_gb` in `report.json`. It stops before the build if Docker has less than
-`required_docker_memory_gb` in `tools/reproduction/verify.R`, which is 23: Docker reports
-memory as the virtual machine's total, so Docker Desktop set to 24 GB reports 23.4 GB.
-A run's recorded peak is not the minimum, because DuckDB fills whatever "auto" limit it is
-given; only a run with less memory can lower the requirement.
-
-At 24 GB, the smallest setting tested that works, the runs of 1 and 2 December 2026
-(DuckDB at 15 GB) rebuilt the graph in about 2 h and peaked at 22.75 GB, with no
-out-of-memory events; at 32 GB (DuckDB at 23 GB) the rebuild took 1 h 54 min to 2 h 4 min.
-16 GB is not enough. R and the rest use at least 5.9 GB beside DuckDB (measured at 47 GB
-on 15 November 2026), hence the 8 GB reserve. The DuckDB steps can run under a small limit
-by spilling to disk, more slowly, but several R steps hold large tables in memory
-(Bogotá's census has 9 million person records). The runs at other settings are in the
-[implementation record](planning/implementation-record.md).
-
-Keep a tested image by identity rather than mutable tag:
-
-```sh
-docker image inspect air-monitoring-verification:local --format '{{.Id}}'
-docker save -o air-monitoring-tested-image.tar air-monitoring-verification:local
-shasum -a 256 air-monitoring-tested-image.tar
-```
-
-Record the image identifier and checksum with the code revision/patch, lockfile hash,
-installed package/system-library versions, declared input inventory, run report, numerical
-comparisons, and rendering review.
-
-## Results and manuscript export
-
-`config/paper_artifacts.csv` maps each selected product to its unchanged manuscript path and
-producer script. Export only to an authorized local manuscript copy. The paper's figures
-and tables come from a verified isolated run, whose folder holds the `results/` tree built
-in the image; `--source` names that folder. Without it, the exporter copies the local
-`results/`, which is for development:
-
-```sh
-RUN=data/verification/20261204T143130   # a run that matched the reviewed baseline
-PAPER="$HOME/paper_export"               # your local manuscript copy, or a new folder
-Rscript tools/reproduction/export_paper.R --source "$RUN" --destination "$PAPER" --dry-run
-Rscript tools/reproduction/export_paper.R --source "$RUN" --destination "$PAPER" --overwrite
-Rscript tools/reproduction/check_manuscript.R doc/paper/paper_draft_part1.tex
-```
-
-Producer scripts are checked in the repository, since a run folder holds outputs only.
-
-The exporter validates the manifest, checks copied-file hashes, and never edits TeX or deletes
-unrelated manuscript files. The scanner reports absent includes and dynamic constructs; it is
-not a TeX interpreter. Complete compilation and rendering of the manuscript, including
-`data_appendix.tex`, require recorded review.
-
-## Acceptance limits
-
-An accepted scientific reproduction still needs a fresh isolated run, declared and unchanged
-inputs, revision-matched numerical baselines (which include the data each figure draws),
-a rendering review, and a recorded independent researcher run. Do not fill comparison or review evidence on another person's
-behalf, manufacture a baseline, raise a row's `rounding_steps` without recording the reason
-(see the [numerical comparison rule](guides/verification-baseline.md#numerical-comparison-rule)), or substitute newer inputs
-silently.
-
-## Dependency snapshots
-
-`renv/settings.json` keeps explicit snapshots and enables `snapshot.dev`, so the project's
-`Suggests` (including testthat) enter the lockfile. Required dependency fields remain
-`Imports`, `Depends`, and `LinkingTo`; adding `Suggests` globally would also pull optional
-packages from downstream dependencies. Dependency changes use renv, with analytical versions
-reviewed separately from the testing additions.
-
-## The targets graph
-
-The graph uses the same reusable transformations as the recipes, tracks files and directory
-membership, and never downloads inputs or installs packages. Restore the full project
-environment before execution; installing `targets` alone is insufficient. Changing one
-function, one setting or one input file reruns only the targets that depend on it. Its
-acceptance against the earlier Make route is in the
-[implementation record](planning/implementation-record.md).
-
-```sh
-Rscript scripts/run_targets.R bogota_geography   # one target and its prerequisites
-Rscript scripts/run_targets.R all                # the same build as run_pipeline.R
-Rscript scripts/run_targets.R all --outdated     # list what would rerun, without running
-```
-
-Each place that runs the graph keeps its own store. On your computer it is `_targets/`.
-The development and release containers share `_targets_docker/`, which they see as
-`_targets/`. The verification service starts a fresh store in each run folder. targets
-records full file paths, and inside a container the project sits at `/air_monitoring`, so a
-store built in one place would look entirely out of date in the other. The data and
-results folders are shared, though: after a build in a container, the next build on your
-computer reruns the targets whose files the container rewrote (Linux and macOS write
-slightly different bytes for the same results), and the other way round.
-`AIR_TARGETS_STORE` overrides the store location, not the data/output roots. Selecting a
-different store does **not** isolate data writes; use verification Compose for comparison
-runs.
-The complete graph requires canonical data roots because downstream analytical readers use
-that layout. A noncanonical city output root is rejected; manual city wrappers can use separate
-configured roots for city-level comparisons.
-
-The four manual interfaces are complete:
-
-```r
-source(here::here("src", "general_utilities", "base_utils.R"))
-source(here::here("src", "city_specific", "registry.R"))
-load_city_modules()
-processed <- city_process("bogota")
-geography <- city_process("santiago", steps = "geography")
-```
-
-Common stages are `geography`, `stations_filter`, `pollution_parquet`, and `census`; prerequisites
-run first. `inputs = NULL` resolves configured local sources. An explicit input list overrides
-whole named stages; inspect `city_processing_inputs("bogota", city_cfg("bogota"))` for the shape.
-Bogotá builds only its 2018 geography and census here; the 2005 inputs of the legacy validation
-come from `scripts/process_data/not_in_paper/legacy_validation/prepare_bogota_2005_inputs.R`.
-Missing inputs fail preflight,
-and required stage failures stop processing. Results contain named path vectors for every stage.
-Reusable transformation functions retain manageable data returns and named local inspection
-points. Writers return paths; large partitioned datasets are reopened by their consumers.
-
-The graph keeps pollution years together and serializes each city/vintage's IDW buffers and
-income reuse. It includes imputation, descriptions, scatter inputs and observed station-hourly inputs.
-Optional resolution, acquisition, context maps, satellite comparison and validation retain their
-existing entry points. Frozen resolution inputs are not regenerated by this graph.
-
-The public development record in `doc/planning/targets-migration.md` lists acceptance gaps and
-model responsibility; that planning file is deliberately excluded from runtime images.
+- **Context maps:** run
+  `Rscript scripts/tables_images/not_in_paper/supporting/figure_study_area_maps.R` after
+  the manuscript build (Stadia basemap tiles may require network access and credentials).
+- **Santiago 2024 communes (not in paper):** after the manuscript build, run
+  `process_santiago_2024_data.R` and `estimate_santiago_2024_exposure.R` in
+  `scripts/process_data/not_in_paper/santiago_2024/`, then
+  `scripts/tables_images/not_in_paper/santiago_2024/figure_santiago_2024_exposure.R`.
+- **Optional alternative Santiago administrative-commune layer:**
+  `Rscript scripts/process_data/not_in_paper/supporting/prepare_santiago_alternative_geography.R`.
+- **Legacy validation (Step 0–4):** run `prepare_bogota_2005_inputs.R` and then
+  `compare_bogota.R` in `scripts/process_data/not_in_paper/legacy_validation/` with
+  authorized legacy inputs in `data/_legacy/`.
 
 ## Optional three-city specification sensitivity
 
-The specification-sensitivity analysis for Bogotá, Santiago and São Paulo runs from frozen
-derived inputs and never invokes or exports the manuscript workflow:
+The specification-sensitivity analysis for Bogotá, Santiago, and São Paulo reads frozen
+derived inputs and never modifies or exports manuscript outputs:
 
 ```sh
-# Freeze the inputs, then designs A/B/C for every declared variant
+# Freeze inputs, then run Designs A/B/C for all declared variants
 Rscript scripts/process_data/specification_sensitivity/prepare_resolution_inputs.R
 Rscript scripts/process_data/specification_sensitivity/estimate_resolution_sensitivity.R
 Rscript scripts/tables_images/specification_sensitivity/figure_resolution_sensitivity.R
-# One declared variant, with its prerequisites
+
+# Or run one declared variant via the separate specification targets graph
 Rscript scripts/run_targets.R resolution_quintile_20km
-# Primary Design A: IDW buffer x exponent grid
+
+# Primary Design A: IDW buffer x exponent grid, panel, variance decomposition, and figures
 Rscript scripts/process_data/specification_sensitivity/estimate_idw_specification_grid.R
 Rscript scripts/process_data/specification_sensitivity/estimate_design_a_grid.R
-# Panel, variance decomposition and grid figures
 Rscript scripts/process_data/specification_sensitivity/build_specification_panel.R
 Rscript scripts/process_data/specification_sensitivity/estimate_specification_variance_decomposition.R
 Rscript scripts/tables_images/specification_sensitivity/figure_design_a_grid.R
 ```
 
-The recipes read no options; the variants (IDW buffer × education grouping) are declared
-in `config/analysis_settings.R` as `resolution_specifications`. The panel's parity check
-reads the 3 and 20 km variants. Undeclared values run with
-`Rscript tools/explore/run_resolution_sensitivity.R --run-id=<id> --buffer-km=<km>
---grouping=<g>`, which writes only to `data/exploration/<id>/`. Scripts,
-functions and outputs are mapped in
-[the folder README](../scripts/process_data/specification_sensitivity/README.md);
-definitions, outputs and limitations are in [RESOLUTION_SENSITIVITY.md](RESOLUTION_SENSITIVITY.md).
+Variants (IDW buffer × education grouping) are declared in `config/analysis_settings.R`
+(`resolution_specifications`). Undeclared values run through
+`Rscript tools/explore/run_resolution_sensitivity.R --run-id=<id> --buffer-km=<km> --grouping=<g>`,
+which writes only under `data/exploration/<id>/`. See the
+[folder file map](../scripts/process_data/specification_sensitivity/README.md) and the
+[specification-sensitivity guide](RESOLUTION_SENSITIVITY.md).
