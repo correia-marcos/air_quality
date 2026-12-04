@@ -24,7 +24,8 @@
 #  14. latex_who_exceedances
 #  15. latex_missing_dimension
 #  16. latex_station_counts
-#  17. write_latex_table
+#  17. format_city_display_label
+#  18. write_latex_table
 #
 #' @Date: September 2026
 #' @Author: Marcos Paulo
@@ -725,16 +726,17 @@ write_station_count_latex <- function(station_counts, out_file) {
 #
 #' @param dt     data.table from compute_missing_by_group(), stacked across cities.
 #' @param group_labels character; column heading of each group, lowest first
-#                (education_level_labels).
+#                (education_group5_labels).
 #' @param digits integer; decimal places for the shares. Default 3.
+#' @param city_labels named character vector or NULL; optional city display labels.
 #
 #' @return  character scalar; the LaTeX tabular, ready for writeLines(). A group with no
 #           value prints "--".
 #
 #' @Written_by : Marcos Paulo
-#' @Updated_on : November 2026
-# --------------------------------------------------------------------------------------------
-latex_missing_by_group <- function(dt, group_labels, digits = 3L) {
+#' @Updated_on : December 2026
+# ------------------------------------------------------------------------------------------
+latex_missing_by_group <- function(dt, group_labels, digits = 3L, city_labels = NULL) {
   wide <- data.table::dcast(
     dt,
     pollutant + city_order + city ~ group,
@@ -775,8 +777,9 @@ latex_missing_by_group <- function(dt, group_labels, digits = 3L) {
       vals <- fmt(as.numeric(block[i, ..q_cols]))
       pol <- if (i == 1L) pol_lab[[p]] else ""
       
+      city_label <- format_city_display_label(block$city[i], city_labels)
       line <- paste0(
-        pol, " & ", block$city[i], " & ",
+        pol, " & ", latex_escape(city_label), " & ",
         paste(vals, collapse = " & "), " \\\\"
       )
       
@@ -904,6 +907,7 @@ render_missing_dimension_table <- function(dir_missing, city_id, panel, dim, out
 #' @param panel_cities character of length two; the cities for Panel A and Panel B.
 #' @param education_rows character; labels of the adults' education-level shares, lowest
 #                    level first (names(band_education_shares)). Default none.
+#' @param panel_labels named character vector or NULL; optional city display labels.
 #
 #' @return  character vector; the LaTeX tabular lines, ready for writeLines().
 #
@@ -917,10 +921,11 @@ render_missing_dimension_table <- function(dir_missing, city_id, panel, dim, out
 #
 #' @Written_on : August 2026
 #' @Written_by : Marcos Paulo
-#' @Updated_on : November 2026
-# --------------------------------------------------------------------------------------------
+#' @Updated_on : December 2026
+# ------------------------------------------------------------------------------------------
 latex_distance_band_table <- function(bands_dt, panel_cities,
-                                      education_rows = character()) {
+                                      education_rows = character(),
+                                      panel_labels = NULL) {
   dt <- data.table::as.data.table(bands_dt)
 
   band_order <- c("All", "Within 1 km", "Within 3 km", "Within 5 km",
@@ -949,9 +954,10 @@ latex_distance_band_table <- function(bands_dt, panel_cities,
 
     if (nrow(sub) == 0L) stop("No distance-band rows for city: ", city_i)
 
+    panel_label <- format_city_display_label(city_i, panel_labels)
     body <- c(body,
               sprintf("    \\multicolumn{7}{l}{\\textbf{Panel %s. %s}} \\\\",
-                      LETTERS[i], latex_escape(city_i)),
+                      LETTERS[i], latex_escape(panel_label)),
               "    \\midrule")
 
     # The unit-count row is named after the unit, so it is found rather than listed.
@@ -985,6 +991,7 @@ latex_distance_band_table <- function(bands_dt, panel_cities,
 #' @param measure   string; "days" for the day counts, "hours" for the mean hours per
 #                    exceeding day.
 #' @param city_order character; cities in the order the manuscript prints them.
+#' @param city_labels named character vector or NULL; optional city display labels.
 #
 #' @return  character vector; a bare LaTeX tabular, ready for writeLines().
 #
@@ -1002,11 +1009,13 @@ latex_distance_band_table <- function(bands_dt, panel_cities,
 #
 #' @Written_on : September 2026
 #' @Written_by : Marcos Paulo
-# --------------------------------------------------------------------------------------------
+#' @Updated_on : December 2026
+# ------------------------------------------------------------------------------------------
 latex_threshold_exceedance_table <- function(exceed_dt, measure = c("days", "hours"),
                                              city_order = c("Bogota", "Santiago",
                                                             "Mexico City",
-                                                            "Sao Paulo")) {
+                                                            "Sao Paulo"),
+                                             city_labels = NULL) {
   measure <- match.arg(measure)
   dt      <- data.table::as.data.table(exceed_dt)
 
@@ -1071,7 +1080,8 @@ latex_threshold_exceedance_table <- function(exceed_dt, measure = c("days", "hou
         }
       }, character(1))
 
-      body <- c(body, paste0("    ", latex_escape(city_i), " & ",
+      city_label <- format_city_display_label(city_i, city_labels)
+      body <- c(body, paste0("    ", latex_escape(city_label), " & ",
                              paste(vals, collapse = " & "), " \\\\"))
     }
 
@@ -1187,6 +1197,28 @@ latex_station_counts <- function(station_counts) {
   latex_lines
 }
 
+
+# ------------------------------------------------------------------------------------------
+# Function: format_city_display_label
+#' @param city        character; internal city keys from processed tables.
+#' @param city_labels named character vector or NULL; custom mapping overriding defaults.
+#' @return character vector of publication city labels, leaving unmapped names unchanged.
+#' @details Keeps internal Parquet join keys ASCII while rendering standardized UTF-8 city
+#   names (`Bogotá`, `Mexico City`, `Santiago`, `São Paulo`) in manuscript tables.
+# ------------------------------------------------------------------------------------------
+format_city_display_label <- function(city, city_labels = NULL) {
+  defaults <- c(
+    Bogota          = "Bogotá",
+    CDMX            = "Mexico City",
+    `Mexico City`   = "Mexico City",
+    `Gran Santiago` = "Santiago",
+    Santiago        = "Santiago",
+    `Sao Paulo`     = "São Paulo"
+  )
+  labels <- if (is.null(city_labels)) defaults else city_labels
+  idx <- match(as.character(city), names(labels))
+  ifelse(is.na(idx), as.character(city), unname(labels[idx]))
+}
 
 # ------------------------------------------------------------------------------------------
 # Function: write_latex_table

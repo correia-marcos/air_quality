@@ -54,10 +54,10 @@ station_sp       <- safe_read_parquet(station_sp_pq)
 # II: Process data
 # ========================================================================================
 # Apply the existing schooling-unit correction before plotting
-station_bogota   <- rescale_station_education(station_bogota, "Bogota")
+station_bogota   <- rescale_station_education(station_bogota, "Bogotá")
 station_cdmx     <- rescale_station_education(station_cdmx, "Mexico City")
-station_santiago <- rescale_station_education(station_santiago, "Gran Santiago")
-station_sp       <- rescale_station_education(station_sp, "Sao Paulo")
+station_santiago <- rescale_station_education(station_santiago, "Santiago")
+station_sp       <- rescale_station_education(station_sp, "São Paulo")
 
 # Keep six education plots per city, named by the pollution outcome
 plots_bogota   <- list()

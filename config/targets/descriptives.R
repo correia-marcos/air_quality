@@ -193,7 +193,7 @@ list(
       census_path = bogota_census[
         basename(bogota_census) == "census_2018_metro_individual.parquet"],
       city = "Bogota",
-      city_latex = "Bogot\\'a",
+      city_latex = "Bogotá",
       census_year = 2018L,
       census_level = "Census tract",
       geo_id_col = "geo_id",
@@ -214,8 +214,8 @@ list(
     compute_city_census_summary(
       census_path = santiago_census[
         basename(santiago_census) == "census_individual_2017.parquet"],
-      city = "Gran Santiago",
-      city_latex = "Gran Santiago",
+      city = "Santiago",
+      city_latex = "Santiago",
       census_year = 2017L,
       census_level = "Census tract",
       geo_id_col = "geo_id",
@@ -226,7 +226,7 @@ list(
       census_path = sao_paulo_census[
         basename(sao_paulo_census) == "census_sp_individual_2010.parquet"],
       city = "Sao Paulo",
-      city_latex = "S\\~ao Paulo",
+      city_latex = "São Paulo",
       census_year = 2010L,
       census_level = "Weighting area",
       geo_id_col = "geo_id",
@@ -512,7 +512,7 @@ list(
       }
       list(dimensions = tex,
         levels = latex_missing_by_group(missing_table_data$levels,
-          group_labels = education_level_labels))
+          group_labels = education_group5_labels))
     }),
 
   targets::tar_target(render_missing_tables,
@@ -524,7 +524,8 @@ list(
       }
       c(written, write_latex_table(missing_table_tex$levels,
         here::here("results", "tables", "descriptives",
-          sprintf("missing_by_education_quintile_%d.tex", analysis_year))))
+          sprintf("missing_by_education_quintile_%d.tex", analysis_year)),
+        use_bytes = TRUE))
     }, format = "file"),
 
   targets::tar_target(census_table_data,
@@ -551,11 +552,14 @@ list(
     {
       c(
         write_latex_table(census_table_tex$census,
-          here::here("results", "tables", "descriptives", "census_summary_table.tex")),
+          here::here("results", "tables", "descriptives", "census_summary_table.tex"),
+          use_bytes = TRUE),
         write_latex_table(census_table_tex$bands_a,
-          here::here("results", "tables", "descriptives", "table_descriptives_a.tex")),
+          here::here("results", "tables", "descriptives", "table_descriptives_a.tex"),
+          use_bytes = TRUE),
         write_latex_table(census_table_tex$bands_b,
-          here::here("results", "tables", "descriptives", "table_descriptives_b.tex")))
+          here::here("results", "tables", "descriptives", "table_descriptives_b.tex"),
+          use_bytes = TRUE))
     }, format = "file"),
 
   targets::tar_target(descriptives,

@@ -240,7 +240,7 @@ list(
   targets::tar_target(bogota_imputation_station_data,
     {
       station <- arrow::read_parquet(bogota_station_socio_file)
-      rescale_station_education(station, "Bogota")
+      rescale_station_education(station, "Bogotá")
     }),
 
   targets::tar_target(bogota_imputation_ratios,
@@ -311,7 +311,7 @@ list(
   targets::tar_target(cdmx_imputation_station_data,
     {
       station <- arrow::read_parquet(cdmx_station_socio_file)
-      rescale_station_education(station, "CDMX")
+      rescale_station_education(station, "Mexico City")
     }),
 
   targets::tar_target(cdmx_imputation_ratios,
@@ -453,7 +453,7 @@ list(
   targets::tar_target(sao_paulo_imputation_station_data,
     {
       station <- arrow::read_parquet(sao_paulo_station_socio_file)
-      rescale_station_education(station, "Sao Paulo")
+      rescale_station_education(station, "São Paulo")
     }),
 
   targets::tar_target(sao_paulo_imputation_ratios,

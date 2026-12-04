@@ -60,6 +60,6 @@ tex_bands_b <- latex_distance_band_table(bands_dt       = distance_bands,
 # III: Save outputs
 # ========================================================================================
 # Save the census table, followed by the two distance-band tables
-write_latex_table(tex_census, out_census)
-write_latex_table(tex_bands_a, out_bands_a)
-write_latex_table(tex_bands_b, out_bands_b)
+write_latex_table(tex_census, out_census, use_bytes = TRUE)
+write_latex_table(tex_bands_a, out_bands_a, use_bytes = TRUE)
+write_latex_table(tex_bands_b, out_bands_b, use_bytes = TRUE)

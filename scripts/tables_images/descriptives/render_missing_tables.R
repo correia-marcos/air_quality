@@ -70,4 +70,4 @@ tex_group <- latex_missing_by_group(dt           = missing_by_group,
 for (i in seq_along(stems)) {
   write_latex_table(tex_missing[[stems[i]]], out_missing[i])
 }
-write_latex_table(tex_group, out_group)
+write_latex_table(tex_group, out_group, use_bytes = TRUE)

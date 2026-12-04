@@ -44,4 +44,4 @@ tex_removals <- latex_missing_by_group(dt           = removals_by_group,
 # ========================================================================================
 # III: Save outputs
 # ========================================================================================
-write_latex_table(tex_removals, out_removals)
+write_latex_table(tex_removals, out_removals, use_bytes = TRUE)

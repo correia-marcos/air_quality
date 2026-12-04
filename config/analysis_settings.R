@@ -157,10 +157,10 @@ exposure_paper_files  <- c(bogota = "bogota", mexico_city = "mexico",
                           santiago = "santiago", sao_paulo = "saopaulo")
 exposure_table_cities_edu <- c("Bogota", "CDMX", "Santiago", "Sao Paulo")
 exposure_table_cities_inc <- c("CDMX", "Sao Paulo")
-exposure_table_labels_edu <- c(Bogota = "Bogota", CDMX = "Mexico City",
-                              Santiago = "Santiago", `Sao Paulo` = "Sao Paulo")
+exposure_table_labels_edu <- c(Bogota = "Bogotá", CDMX = "Mexico City",
+                               Santiago = "Santiago", `Sao Paulo` = "São Paulo")
 exposure_table_labels_inc <- c(CDMX = "Mexico City (income quintiles)",
-                              `Sao Paulo` = "Sao Paulo (income deciles)")
+                               `Sao Paulo` = "São Paulo (income deciles)")
 
 # DuckDB memory limit (GB) of every IDW run. "auto" uses this machine's or container's
 # memory minus 8 GB left for R; change it with a number. Above the limit DuckDB spills to

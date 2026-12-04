@@ -259,7 +259,7 @@ missing_by_group <- data.table::rbindlist(list(missing_group_bogota, missing_gro
 # Sum person weights and count geographic units in each individual census file
 summary_bogota <- compute_city_census_summary(census_path  = micro_bogota,
                                               city         = "Bogota",
-                                              city_latex   = "Bogot\\'a",
+                                              city_latex   = "Bogotá",
                                               census_year  = 2018L,
                                               census_level = "Census tract",
                                               geo_id_col   = "geo_id",
@@ -274,8 +274,8 @@ summary_cdmx <- compute_city_census_summary(census_path  = micro_cdmx,
                                             pop_col      = "person_weight")
 
 summary_santiago <- compute_city_census_summary(census_path  = micro_santiago,
-                                                city         = "Gran Santiago",
-                                                city_latex   = "Gran Santiago",
+                                                city         = "Santiago",
+                                                city_latex   = "Santiago",
                                                 census_year  = 2017L,
                                                 census_level = "Census tract",
                                                 geo_id_col   = "geo_id",
@@ -283,7 +283,7 @@ summary_santiago <- compute_city_census_summary(census_path  = micro_santiago,
 
 summary_sp <- compute_city_census_summary(census_path  = micro_sp,
                                           city         = "Sao Paulo",
-                                          city_latex   = "S\\~ao Paulo",
+                                          city_latex   = "São Paulo",
                                           census_year  = 2010L,
                                           census_level = "Weighting area",
                                           geo_id_col   = "geo_id",
