@@ -225,16 +225,17 @@ resolution_specifications <- list(
   bachelor_20km         = list(buffer_km = 20, grouping = "edu_bachelor"))
 # Review figures are drawn for the 3 km variants, the paper baseline first.
 resolution_figure_specifications <- c("bachelor_3km", "education_group5_3km",
-                                      "education_level_3km", "quintile_3km",
-                                      "quintile_split_3km", "education_group3_3km")
+                                    "education_level_3km", "quintile_3km",
+                                    "quintile_split_3km", "education_group3_3km")
 # DuckDB memory limit (GB) of the Design B rebuild. Choose based on your machine's limits.
 resolution_duckdb_mem_gb <- 32
 
-# IDW buffer x exponent grid on which Design A is estimated.
-resolution_grid_buffers_km      <- c(1, 2, 3, 5, 8, 10, 12, 15, 17, 20)
-resolution_grid_distance_powers <- c(1, 2)
-# Exponent 2 runs on the buffers listed below (all 10 buffers, matching exponent 1).
-resolution_grid_power2_buffers_km <- c(1, 2, 3, 5, 8, 10, 12, 15, 17, 20)
+# IDW buffer x exponent grid on which Design A is estimated. All declared exponents run
+# on all declared buffers; fixed_sample_buffers_km defines the nested cohorts plotted on
+# the unnormalized level-scale decomposition figures.
+resolution_grid_buffers_km              <- c(1, 2, 3, 5, 8, 10, 12, 15, 17, 20)
+resolution_grid_distance_powers         <- c(1, 2, 3, 5)
+resolution_grid_fixed_sample_buffers_km <- c(1, 3)
 
 # Station sets keep stations with valid hours in analysis_year. A station enters a set
 # for a pollutant when that pollutant and every pollutant in `require` have valid hours

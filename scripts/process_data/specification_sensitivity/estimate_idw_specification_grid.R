@@ -6,10 +6,9 @@
 #' @Description: Specification sensitivity, inputs of the primary Design A. For Bogotá
 # 2018, Santiago 2017 and São Paulo 2010, reruns aggregate_idw_exposure() on the frozen
 # fine distance matrix and 2023 station panel at every buffer in
-# resolution_grid_buffers_km at exponent 1 and resolution_grid_power2_buffers_km at
-# exponent 2. The
-# manuscript keeps 3/5 km and exponent 1; these files serve the comparison only. Writes
-# one exposure file per city, buffer and exponent to
+# resolution_grid_buffers_km and every exponent in resolution_grid_distance_powers
+# (1, 2, 3 and 5). The manuscript keeps 3/5 km and exponent 1; these files serve the
+# comparison only. Writes one exposure file per city, buffer and exponent to
 # data/processed/resolution_sensitivity/idw_grid/power_<p>/<city>/, a grid manifest and
 # the comparison of the exponent-1 files with the manuscript files at 3, 5 and 20 km.
 #
@@ -96,8 +95,7 @@ print(eligible_pairs)
 # Each call writes one file.
 grid_runs <- list()
 for (city in cities) for (p in resolution_grid_distance_powers) {
-  buffers_p <- if (p == 1) resolution_grid_buffers_km else resolution_grid_power2_buffers_km
-  for (b in sort(buffers_p, decreasing = TRUE)) {
+  for (b in sort(resolution_grid_buffers_km, decreasing = TRUE)) {
     if (eligible_pairs[city_id == city & buffer_km == b, eligible_pairs] == 0) next
     out_dir <- file.path(dir_grid, paste0("power_", p), city)
     path    <- file.path(out_dir, paste0(city, "_", b, "km_idw_exposure.parquet"))

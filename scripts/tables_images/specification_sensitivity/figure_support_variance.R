@@ -100,7 +100,7 @@ plot_support <- plot_support_variance(x = support_points,
                   "against the variance lost"),
   caption = paste("Every coarser support of the Design A (exposure aggregation) grid:",
                   "every grouping, all",
-    "buffers, exponents 1 and 2. Change: gap at the support minus the finest gap, in",
+    "buffers and declared exponents. Change: gap at the support minus the finest gap, in",
     "\nstandard deviations of fine exposure. Variance lost: 1 minus the share of the",
     "fine-exposure variance that the support means retain."))
 
