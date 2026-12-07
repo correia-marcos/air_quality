@@ -143,46 +143,62 @@ plot_design_a_decomposition <- function(x, title, gap_label = "Q1 - Q5") {
 # ------------------------------------------------------------------------------------------
 # Function: plot_design_a_decomposition_levels
 #
-#' @param x                  data.table: panel, buffer_km, cohort (ordered factor, with
-#   the observed own-sample series first) and gap.
+#' @param x                  long data.table: panel, buffer_km, component (ordered factor,
+#   with the observed own-sample gap first, then exposure change and sample change anchored
+#   at the baseline level) and value.
 #' @param title              plot title.
 #' @param gap_label          headline contrast on the y axis.
 #' @param baseline_buffer_km numeric; buffer highlighted as the paper baseline (default 3).
 #' @param caption            optional caption text; NULL uses a default explanation.
 #
-#' @return  ggplot: actual gap levels against the IDW buffer for the observed own sample
-#   and nested fixed cohorts, with the baseline specification highlighted.
+#' @return  ggplot: actual gap levels against the IDW buffer showing the observed gap
+#   alongside the exposure-change (same people) and sample-change series anchored at the
+#   highlighted paper baseline.
 #
 #' @details
-#   Plots gap levels directly without subtracting the baseline. Moving right along a fixed
-#   cohort curve holds residents constant and isolates IDW exposure smoothing; the vertical
-#   distance between the observed own-sample curve and a fixed cohort curve shows the
-#   sample-expansion effect. The baseline point on the observed curve is drawn larger in a
-#   distinct colour so the paper's reference remains visually clear without normalization.
+#   Unnormalized twin of plot_design_a_decomposition(): adds each decomposition component
+#   to the paper baseline level (3 km, exponent 1) rather than subtracting the baseline to
+#   zero. For b >= 3 km, the exposure-change curve equals the actual gap of the fixed 3 km
+#   residents; for b < 3 km, the sample-change curve equals the 3 km exposure gap on the
+#   b-km residents. On each side, the complementary curve equals baseline + component so
+#   deviations from the highlighted 3 km dot add to the observed change exactly.
 # ------------------------------------------------------------------------------------------
 plot_design_a_decomposition_levels <- function(x, title,
                                                gap_label = "Below bachelor's - Bachelor's+",
                                                baseline_buffer_km = 3, caption = NULL) {
-  obs_level   <- if (is.factor(x$cohort)) levels(x$cohort)[1] else unique(x$cohort)[1]
-  baseline_pt <- x[cohort == obs_level & buffer_km == baseline_buffer_km]
+  obs_level   <- if (is.factor(x$component)) {
+    levels(x$component)[1]
+  } else {
+    unique(x$component)[1]
+  }
+  baseline_pt <- x[component == obs_level & buffer_km == baseline_buffer_km]
 
   if (is.null(caption)) {
     caption <- paste0(
-      "Finest support, exponent 1; actual gap levels without baseline subtraction. ",
-      "Highlighted dot: ", baseline_buffer_km, " km paper baseline.\n",
-      "Slope of a fixed-cohort line shows exposure smoothing on constant residents; ",
-      "vertical gap to the observed line shows sample expansion.")
+      "Finest support, exponent 1; gap levels anchored at the ", baseline_buffer_km,
+      " km baseline (red dot and dotted guide).\n",
+      "For b >= ", baseline_buffer_km,
+      " km, exposure change is the actual gap of fixed ", baseline_buffer_km,
+      " km residents; for b < ", baseline_buffer_km,
+      " km, sample change is the ", baseline_buffer_km,
+      " km exposure gap on b-km residents.\n",
+      "The complementary curve on each side equals baseline + component, so deviations ",
+      "from the ", baseline_buffer_km, " km dot add to the observed change exactly.")
   }
 
-  ggplot2::ggplot(x, ggplot2::aes(buffer_km, gap, colour = cohort, linetype = cohort,
-                                  shape = cohort, group = cohort)) +
+  ggplot2::ggplot(x, ggplot2::aes(buffer_km, value, colour = component,
+                                  linetype = component, shape = component,
+                                  group = component)) +
     ggplot2::geom_hline(yintercept = 0, colour = "grey70", linewidth = .3) +
+    ggplot2::geom_hline(data = baseline_pt, mapping = ggplot2::aes(yintercept = value),
+                        inherit.aes = FALSE, colour = "#c0392b", alpha = .35,
+                        linewidth = .4, linetype = "dotted") +
     ggplot2::geom_vline(xintercept = baseline_buffer_km, colour = "grey80",
                         linewidth = .3, linetype = "dashed") +
     ggplot2::geom_line(linewidth = .5, na.rm = TRUE) +
-    ggplot2::geom_point(size = 1.5, na.rm = TRUE) +
-    ggplot2::geom_point(data = baseline_pt, mapping = ggplot2::aes(buffer_km, gap),
-                        inherit.aes = FALSE, shape = 21, size = 2.0, stroke = .7,
+    ggplot2::geom_point(size = 1.3, na.rm = TRUE) +
+    ggplot2::geom_point(data = baseline_pt, mapping = ggplot2::aes(buffer_km, value),
+                        inherit.aes = FALSE, shape = 21, size = 2.3, stroke = .7,
                         fill = "#c0392b", colour = "grey15", show.legend = FALSE,
                         na.rm = TRUE) +
     ggplot2::facet_wrap(ggplot2::vars(panel), scales = "free_y", ncol = 3) +

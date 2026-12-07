@@ -228,14 +228,14 @@ test_that("plot_design_a_decomposition_levels returns a ggplot highlighting base
   d <- data.table::data.table(
     city_id   = "bogota_2018",
     outcome   = "avg_pm10",
-    buffer_km = c(1, 3, 5, 3, 5, 1, 3, 5),
-    cohort    = factor(c(rep("Observed gap (own sample)", 3),
-                         rep("Fixed 3 km residents", 2),
-                         rep("Fixed 1 km residents", 3)),
-                       levels = c("Observed gap (own sample)",
-                                  "Fixed 3 km residents",
-                                  "Fixed 1 km residents")),
-    gap       = c(2.0, 2.5, 2.2, 2.5, 2.4, 2.0, 2.1, 1.9))
+    buffer_km = rep(c(1, 3, 5), 3L),
+    component = factor(c(rep("Observed gap", 3L),
+                         rep("Exposure change, same people", 3L),
+                         rep("Sample change", 3L)),
+                       levels = c("Observed gap",
+                                  "Exposure change, same people",
+                                  "Sample change")),
+    value     = c(2.0, 2.5, 2.2, 2.4, 2.5, 2.3, 2.1, 2.5, 2.4))
   d <- design_a_panel_labels(d, c(bogota_2018 = "Bogota"))
   p <- plot_design_a_decomposition_levels(d, title = "Levels test",
                                           gap_label = "Below bachelor's - Bachelor's+")

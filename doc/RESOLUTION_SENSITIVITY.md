@@ -231,12 +231,19 @@ more stations, more smoothing and different weights. A change dominated by the s
 means the larger buffer describes a different population; it does not show that the 3 km
 estimate is biased for its own population. Headline estimates always keep each buffer's
 own sample; the common-sample gaps are supplementary. Alongside the baseline-subtracted
-change plots (`design_a_grid_decomposition_*.pdf`), `figure_design_a_grid.R` plots the
-same decomposition in unnormalized outcome levels (`design_a_grid_decomposition_levels_*.pdf`):
-the observed own-sample gap across buffers alongside the fixed 3 km and fixed 1 km cohorts
-evaluated across wider buffers, with the 3 km paper baseline highlighted. Moving right along
-a fixed-cohort line isolates exposure smoothing on constant residents; the vertical
-separation from the observed line shows sample expansion directly in outcome units.
+change plots (`design_a_grid_decomposition_change_*.pdf`), `figure_design_a_grid.R` plots
+the same decomposition in unnormalized outcome levels
+(`design_a_grid_decomposition_levels_*.pdf`): the observed own-sample gap across 1–20 km
+alongside the exposure-change (same people) and sample-change series anchored at the
+highlighted 3 km paper baseline dot and dotted horizontal guide. For `b >= 3` km, the
+exposure-change line equals the actual gap of the fixed 3 km residents (`G(b; S_3)`); for
+`b < 3` km, the sample-change line equals the 3 km exposure gap on buffer `b`'s residents
+(`G(3; S_b)`); on each side, the complementary curve adds the remaining decomposition term
+to the 3 km baseline so deviations from the 3 km dot still sum to the observed change
+exactly. The other primary grid figures follow matching names: `design_a_grid_by_exponent_*.pdf`
+(exponents 1, 2, 3, 5 at the finest support), `design_a_grid_by_support_*.pdf` (supports at
+exponent 1), `design_a_grid_exponent2_vs_1_by_support_*.pdf` (exponent 2 minus exponent 1
+by support), `design_a_grid_samples.pdf` and `variance_decomposition.pdf`.
 
 | Comparison | People | What the difference measures |
 |---|---|---|
