@@ -10,6 +10,10 @@
 #   1. specification_panel
 #   2. specification_add_baselines
 #   3. specification_variance_decomposition
+#   4. specification_overall_summary
+#   5. specification_choice_summary
+#   6. specification_level_summary
+#   7. specification_cross_city_summary
 #' @Date: October 2026
 #' @Author: Marcos Paulo
 # ==========================================================================================
@@ -177,4 +181,245 @@ specification_variance_decomposition <- function(x, factors, response = "gap") {
     }, numeric(1)))
   list(terms = terms, indices = indices, balanced = balanced,
        residual = total - sum(terms$sum_sq))
+}
+
+# ------------------------------------------------------------------------------------------
+# Function: specification_overall_summary
+#
+#' @param panel data.table; output of specification_add_baselines().
+#
+#' @return  data.table with one row per city and outcome: baseline gap, specification
+#   count, mean, SD, median, quartiles, IQR, min, max, range, baseline-exposure-SD ratios
+#   and sign stability across all finite specifications in the panel.
+#
+#' @details
+#   Summarizes overall specification sensitivity within each city and outcome in native
+#   outcome units alongside ratios scaled by sd_paper (the paper baseline's all-adult SD
+#   of fine exposure). Keeping cities separate prevents cross-city level differences and
+#   unequal support counts from being confounded with specification sensitivity.
+# ------------------------------------------------------------------------------------------
+specification_overall_summary <- function(panel) {
+  x <- data.table::as.data.table(panel)[is.finite(gap)]
+
+  out <- x[, {
+    qs     <- stats::quantile(gap, probs = c(0.25, 0.5, 0.75), names = FALSE)
+    base   <- gap_paper[1L]
+    exp_sd <- sd_paper[1L]
+    sd_g   <- stats::sd(gap)
+    rng_g  <- max(gap) - min(gap)
+    scale_ok <- is.finite(exp_sd) && exp_sd > 0
+    .(n_specs                = .N,
+      baseline_gap           = base,
+      sd_paper               = exp_sd,
+      mean_gap               = mean(gap),
+      sd_gap                 = sd_g,
+      median_gap             = qs[2L],
+      p25_gap                = qs[1L],
+      p75_gap                = qs[3L],
+      iqr_gap                = qs[3L] - qs[1L],
+      min_gap                = min(gap),
+      max_gap                = max(gap),
+      range_gap              = rng_g,
+      sd_over_exposure_sd    = if (scale_ok) sd_g / exp_sd else NA_real_,
+      range_over_exposure_sd = if (scale_ok) rng_g / exp_sd else NA_real_,
+      share_positive         = mean(gap > 0),
+      share_same_sign        = mean(sign(gap) == sign(base)))
+  }, by = .(city_id, outcome, pollutant, metric, outcome_unit)]
+
+  data.table::setorder(out, city_id, outcome)
+  out[]
+}
+
+# ------------------------------------------------------------------------------------------
+# Function: specification_choice_summary
+#
+#' @param panel            data.table; output of specification_add_baselines().
+#' @param choices          character; analytical choice columns in `panel`.
+#' @param variance_indices optional data.table; variance_decomposition_indices (uses
+#   `range == "all_buffers"` when a `range` column is present).
+#
+#' @return  data.table with one row per city, outcome and choice: one-at-a-time range and
+#   SD around the paper baseline, full-grid conditional range and SD holding the other
+#   choices fixed, exposure-SD ratios and exact ANOVA first-order and total shares.
+#
+#' @details
+#   One-at-a-time (OAT) statistics hold every other choice at the paper baseline row
+#   (`n_choices_vs_paper == 0`), while conditional statistics evaluate the spread across
+#   values of `choice` within every fixed combination of the remaining choices. Showing
+#   both reveals choices whose effect depends on another choice (such as the IDW exponent
+#   acting mainly at larger buffers where multiple stations are in range).
+# ------------------------------------------------------------------------------------------
+specification_choice_summary <- function(panel, choices, variance_indices = NULL) {
+  x    <- data.table::as.data.table(panel)[is.finite(gap)]
+  base <- x[n_choices_vs_paper == 0]
+  stopifnot(nrow(base) > 0L, !anyDuplicated(base[, .(city_id, outcome)]))
+
+  # Summarize one choice dimension at a time: OAT around baseline and conditional slices
+  rows <- lapply(choices, function(ch) {
+    others <- setdiff(choices, ch)
+    join_k <- c("city_id", "outcome", others)
+
+    oat_dt <- merge(x, base[, ..join_k], by = join_k)
+    oat <- oat_dt[, .(
+      oat_n      = .N,
+      oat_min    = min(gap),
+      oat_median = stats::median(gap),
+      oat_max    = max(gap),
+      oat_range  = max(gap) - min(gap),
+      oat_sd     = stats::sd(gap)
+    ), by = .(city_id, outcome)]
+
+    slices <- x[, .(
+      n_vals  = .N,
+      s_range = max(gap) - min(gap),
+      s_sd    = stats::sd(gap)
+    ), by = join_k][n_vals >= 2L]
+    cond <- slices[, .(
+      cond_n_slices     = .N,
+      cond_median_range = stats::median(s_range),
+      cond_mean_range   = mean(s_range),
+      cond_max_range    = max(s_range),
+      cond_median_sd    = stats::median(s_sd),
+      cond_mean_sd      = mean(s_sd)
+    ), by = .(city_id, outcome)]
+
+    part <- merge(base[, .(city_id, outcome, pollutant, metric, sd_paper)], oat,
+                  by = c("city_id", "outcome"), all.x = TRUE)
+    part <- merge(part, cond, by = c("city_id", "outcome"), all.x = TRUE)
+    part[, choice := ch]
+    part
+  })
+
+  out <- data.table::rbindlist(rows)
+  out[, `:=`(
+    oat_range_over_exposure_sd = data.table::fifelse(
+      is.finite(sd_paper) & sd_paper > 0, oat_range / sd_paper, NA_real_),
+    cond_median_range_over_exposure_sd = data.table::fifelse(
+      is.finite(sd_paper) & sd_paper > 0, cond_median_range / sd_paper, NA_real_),
+    cond_median_sd_over_exposure_sd = data.table::fifelse(
+      is.finite(sd_paper) & sd_paper > 0, cond_median_sd / sd_paper, NA_real_))]
+
+  if (!is.null(variance_indices)) {
+    vi <- data.table::as.data.table(variance_indices)
+    if ("range" %in% names(vi)) vi <- vi[range == "all_buffers"]
+    vi <- vi[, .(city_id, outcome, choice = factor,
+                 first_order_share = first_order, total_share = total)]
+    out <- merge(out, vi, by = c("city_id", "outcome", "choice"), all.x = TRUE)
+  } else {
+    out[, `:=`(first_order_share = NA_real_, total_share = NA_real_)]
+  }
+
+  out[, choice_order := match(choice, choices)]
+  data.table::setorder(out, city_id, outcome, choice_order)
+  out[, choice_order := NULL]
+  data.table::setcolorder(out, c("city_id", "outcome", "pollutant", "metric", "choice",
+                                 "sd_paper"))
+  out[]
+}
+
+# ------------------------------------------------------------------------------------------
+# Function: specification_level_summary
+#
+#' @param panel   data.table; output of specification_add_baselines().
+#' @param choices character; analytical choice columns in `panel`.
+#
+#' @return  data.table with one row per city, outcome, choice and choice value: count,
+#   mean, SD, median, quartiles, min, max, range and sign stability across specifications
+#   fixing that choice to that value.
+#
+#' @details
+#   Provides the level-by-level marginal distributions behind the choice summary, allowing
+#   direct comparison of specific values (such as IDW exponents 1, 2, 3 and 5 or
+#   individual buffer radii) within each city and outcome.
+# ------------------------------------------------------------------------------------------
+specification_level_summary <- function(panel, choices) {
+  x <- data.table::as.data.table(panel)[is.finite(gap)]
+
+  rows <- lapply(choices, function(ch) {
+    by_cols <- c("city_id", "outcome", "pollutant", "metric", ch)
+    part <- x[, {
+      qs <- stats::quantile(gap, probs = c(0.25, 0.5, 0.75), names = FALSE)
+      .(n_specs         = .N,
+        mean_gap        = mean(gap),
+        sd_gap          = stats::sd(gap),
+        median_gap      = qs[2L],
+        p25_gap         = qs[1L],
+        p75_gap         = qs[3L],
+        min_gap         = min(gap),
+        max_gap         = max(gap),
+        range_gap       = max(gap) - min(gap),
+        share_positive  = mean(gap > 0),
+        share_same_sign = mean(sign(gap) == sign(gap_paper)))
+    }, by = by_cols]
+    data.table::setnames(part, ch, "choice_value")
+    part[, `:=`(choice = ch, choice_value = as.character(choice_value))]
+    part
+  })
+
+  out <- data.table::rbindlist(rows)
+  out[, `:=`(choice_order = match(choice, choices),
+             val_num      = suppressWarnings(as.numeric(choice_value)))]
+  out[, val_is_char := is.na(val_num)]
+  data.table::setorder(out, city_id, outcome, choice_order, val_is_char, val_num,
+                       choice_value)
+  out[, c("choice_order", "val_num", "val_is_char") := NULL]
+  data.table::setcolorder(out, c("city_id", "outcome", "pollutant", "metric", "choice",
+                                 "choice_value"))
+  out[]
+}
+
+# ------------------------------------------------------------------------------------------
+# Function: specification_cross_city_summary
+#
+#' @param choice_summary data.table; output of specification_choice_summary().
+#
+#' @return  data.table with equal-weighted cross-city statistics per metric (and across
+#   all metrics) and choice on dimensionless scales: OAT and conditional spread in
+#   baseline exposure SDs and ANOVA first-order and total variance shares.
+#
+#' @details
+#   Aggregates city-outcome rows rather than raw specification rows, so every city carries
+#   equal weight regardless of how many geographic supports its census defines. Uses only
+#   dimensionless measures (ratios to sd_paper and variance shares) so concentration and
+#   exceedance-hour outcomes can be summarized on a common scale.
+# ------------------------------------------------------------------------------------------
+specification_cross_city_summary <- function(choice_summary) {
+  x <- data.table::as.data.table(choice_summary)
+  choice_order <- unique(x$choice)
+  metric_order <- unique(x$metric)
+
+  safe_mean <- function(v) if (any(is.finite(v))) mean(v, na.rm = TRUE) else NA_real_
+  safe_med  <- function(v) {
+    if (any(is.finite(v))) stats::median(v, na.rm = TRUE) else NA_real_
+  }
+  safe_max  <- function(v) if (any(is.finite(v))) max(v, na.rm = TRUE) else NA_real_
+
+  summarise_block <- function(dt, metric_name) {
+    dt[, .(
+      metric                      = metric_name,
+      n_city_outcomes             = .N,
+      mean_oat_range_sd           = safe_mean(oat_range_over_exposure_sd),
+      median_oat_range_sd         = safe_med(oat_range_over_exposure_sd),
+      mean_cond_median_range_sd   = safe_mean(cond_median_range_over_exposure_sd),
+      median_cond_median_range_sd = safe_med(cond_median_range_over_exposure_sd),
+      max_cond_median_range_sd    = safe_max(cond_median_range_over_exposure_sd),
+      mean_cond_median_sd_sd      = safe_mean(cond_median_sd_over_exposure_sd),
+      mean_first_order_share      = safe_mean(first_order_share),
+      median_first_order_share    = safe_med(first_order_share),
+      mean_total_share            = safe_mean(total_share),
+      median_total_share          = safe_med(total_share)
+    ), by = choice]
+  }
+
+  parts <- c(
+    list(summarise_block(x, "all_metrics")),
+    lapply(metric_order, function(m) summarise_block(x[metric == m], m)))
+  out <- data.table::rbindlist(parts)
+
+  out[, `:=`(m_ord = match(metric, c("all_metrics", metric_order)),
+             c_ord = match(choice, choice_order))]
+  data.table::setorder(out, m_ord, c_ord)
+  out[, `:=`(m_ord = NULL, c_ord = NULL)]
+  data.table::setcolorder(out, c("metric", "choice", "n_city_outcomes"))
+  out[]
 }

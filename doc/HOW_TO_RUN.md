@@ -387,12 +387,13 @@ Rscript scripts/tables_images/specification_sensitivity/figure_resolution_sensit
 # Or run one declared variant via the separate specification targets graph
 Rscript scripts/run_targets.R resolution_quintile_20km
 
-# Primary Design A: IDW buffer x exponent grid, panel, variance decomposition, and figures
+# Primary Design A: IDW buffer x exponent grid, panel, variance decomposition, figures and descriptive tables
 Rscript scripts/process_data/specification_sensitivity/estimate_idw_specification_grid.R
 Rscript scripts/process_data/specification_sensitivity/estimate_design_a_grid.R
 Rscript scripts/process_data/specification_sensitivity/build_specification_panel.R
 Rscript scripts/process_data/specification_sensitivity/estimate_specification_variance_decomposition.R
 Rscript scripts/tables_images/specification_sensitivity/figure_design_a_grid.R
+Rscript scripts/tables_images/specification_sensitivity/table_specification_descriptives.R
 ```
 
 Variants (IDW buffer × education grouping) are declared in `config/analysis_settings.R`

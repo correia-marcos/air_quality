@@ -176,29 +176,31 @@ not be interpreted as the same Q1–Q5 contrast as A or B. C is supplementary an
 ## Design A over the IDW buffer and exponent grid (primary)
 
 `estimate_idw_specification_grid.R` reruns the maintained estimator,
-`aggregate_idw_exposure()`, on the frozen fine distance matrix and 2023 panel at buffers
-{1, 2, 3, 5, 8, 10, 12, 15, 17, 20} km with exponent 1, and at {1, 2, 3, 5, 10, 20} km
-with exponent 2 (`resolution_grid_*` in
-`config/analysis_settings.R`; the manuscript keeps `idw_distance_power <- 1`). Exponent-1
-files at 3, 5 and 20 km must reproduce the manuscript exposure files. Station catalogs
-extend 20 km beyond each metropolitan area, so no buffer exceeds 20 km.
-`estimate_design_a_grid.R` estimates Design A on every specification for the four
-groupings, supports and six outcomes (3,840 estimates). Exponent 2 covers six
-buffers to bound the runtime (`resolution_grid_power2_buffers_km`; Bogotá at 20 km takes
-80 minutes); the variance decomposition uses the buffers present
-at both exponents.
+`aggregate_idw_exposure()`, on the frozen fine distance matrix and 2023 panel at every
+buffer in `resolution_grid_buffers_km` ({1, 2, 3, 5, 8, 10, 12, 15, 17, 20} km) and every
+distance exponent in `resolution_grid_distance_powers` ({1, 2, 3, 5}) in
+`config/analysis_settings.R` (the manuscript keeps `idw_distance_power <- 1`). Exponent-1
+files at 3, 5 and 20 km must reproduce the manuscript exposure files. Existing files from
+the same frozen snapshot are skipped on reruns, so adding new exponents computes only the
+missing `power_<p>/` directories. Station catalogs extend 20 km beyond each metropolitan
+area, so no buffer exceeds 20 km. `estimate_design_a_grid.R` estimates Design A on every
+specification for all six education groupings, every city support and all six outcomes
+(14,400 specification-panel rows across the three cities), and also evaluates nested fixed
+cohorts (`resolution_grid_fixed_sample_buffers_km = c(1, 3)`) in outcome levels across
+wider buffers (`design_a_grid_cohort_levels.csv`).
 
 *What each choice changes.* The buffer decides which stations are eligible (`0 < d ≤ b`)
 and therefore which fine units have exposure: the Design A sample grows with the buffer
 and the samples are nested. The exponent only reweights eligible stations (`w = 1/d^p`):
-samples, coverage and observed hours are identical at both exponents, so an exponent
+samples, coverage and observed hours are identical across exponents, so an exponent
 comparison at a fixed buffer is a pure-weighting comparison on the same people. A unit
 with one eligible station has the same exposure under any exponent; the exponent matters
 where two or more stations are in range, which is rare at 3 km and common at 20 km.
-Exponent 2 approaches nearest-station assignment and damps the smoothing of large
-buffers. Annual means, threshold hours (non-linear in the hourly value), group means,
-gaps, `sd0` and the variance retained by aggregation can change; distances, station
-counts and coverage cannot.
+Higher exponents (2, 3 and 5) place progressively sharper weight on the nearest station,
+approaching nearest-station assignment and damping the smoothing of large buffers. Annual
+means, threshold hours (non-linear in the hourly value), group means, gaps, `sd0` and the
+variance retained by aggregation can change; distances, station counts and coverage
+cannot.
 
 *Threshold ties.* Threshold outcomes count interpolated hours at or above integer
 thresholds, and many station readings are integers. Where one station sets the hourly
@@ -228,7 +230,13 @@ is the only computable one, and it is not a Shapley average. The exposure term b
 more stations, more smoothing and different weights. A change dominated by the sample term
 means the larger buffer describes a different population; it does not show that the 3 km
 estimate is biased for its own population. Headline estimates always keep each buffer's
-own sample; the common-sample gaps are supplementary.
+own sample; the common-sample gaps are supplementary. Alongside the baseline-subtracted
+change plots (`design_a_grid_decomposition_*.pdf`), `figure_design_a_grid.R` plots the
+same decomposition in unnormalized outcome levels (`design_a_grid_decomposition_levels_*.pdf`):
+the observed own-sample gap across buffers alongside the fixed 3 km and fixed 1 km cohorts
+evaluated across wider buffers, with the 3 km paper baseline highlighted. Moving right along
+a fixed-cohort line isolates exposure smoothing on constant residents; the vertical
+separation from the observed line shows sample expansion directly in outcome units.
 
 | Comparison | People | What the difference measures |
 |---|---|---|
@@ -301,7 +309,7 @@ two buffers and one exponent and change several things at once.
 | `spec_id` | identifier | city, outcome, grouping, buffer, exponent, support | — |
 | `city_id`, `census_year`, `outcome`, `pollutant`, `metric`, `outcome_unit` | identifier | city and census vintage covary; metric is annual mean or hours at or above IT1/IT2 | — |
 | `grouping`, `n_groups`, `contrast_label` | choice | education grouping and its headline contrast | — |
-| `buffer_km`, `distance_power` | choice | IDW eligibility radius; IDW exponent | km; 1, 2 |
+| `buffer_km`, `distance_power` | choice | IDW eligibility radius; IDW exponent | km; 1, 2, 3, 5 |
 | `level`, `level_label`, `level_rank`, `branch` | choice | support; rank 1 is finest; Bogotá's localidad branch | — |
 | `sample_key` | sample | city, pollutant and buffer: equal keys mean identical people | — |
 | `sample_population`, `sample_fine_units`, `sample_share_city` | sample | education-reporting adults, fine units, share of the city's education-reporting adults | persons; count; 0–1 |
@@ -334,6 +342,17 @@ people and stations, not independent observations. For the same reason, and beca
 sample descriptors are functions of the choices, choices are nested in cities and adjacent
 buffers are near-duplicates, a LASSO would select arbitrarily among aliased predictors;
 the exact decomposition is preferred.
+
+`table_specification_descriptives.R` summarizes the specification panel and variance shares
+into four CSV tables and three bare booktabs LaTeX tables in
+`results/tables/specification_sensitivity/panel/`: overall spread by city and outcome
+(`specification_descriptives_overall`), one-at-a-time and conditional spread by choice
+(`specification_descriptives_by_choice`), marginal distributions by individual choice value
+(`specification_descriptives_by_level`), and an equal-weighted cross-city summary on
+dimensionless exposure-SD and variance-share scales (`specification_descriptives_cross_city`).
+Cities stay separate in native units because outcome units and census support counts differ
+across cities; only dimensionless measures are pooled across cities, with equal weight per
+city-outcome cell.
 
 ## Estimands and conditional uncertainty
 

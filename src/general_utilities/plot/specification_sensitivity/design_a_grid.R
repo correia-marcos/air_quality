@@ -12,8 +12,9 @@
 #   2. plot_design_a_gap_by_buffer
 #   3. plot_design_a_samples
 #   4. plot_design_a_decomposition
-#   5. plot_variance_shares
-#   6. plot_support_variance
+#   5. plot_design_a_decomposition_levels
+#   6. plot_variance_shares
+#   7. plot_support_variance
 #' @Date: October 2026
 #' @Author: Marcos Paulo
 # ==========================================================================================
@@ -134,6 +135,63 @@ plot_design_a_decomposition <- function(x, title, gap_label = "Q1 - Q5") {
         "the adults covered by both buffers. Sample change: adults added (b > 3) or",
         "removed (b < 3), measured with the larger buffer's exposure (or the reference's).",
         "\nThe two parts add to the total exactly.")) +
+    ggplot2::theme(legend.position = "top", panel.grid.minor = ggplot2::element_blank(),
+      strip.text = ggplot2::element_text(size = 8),
+      plot.caption = ggplot2::element_text(hjust = 0, size = 7))
+}
+
+# ------------------------------------------------------------------------------------------
+# Function: plot_design_a_decomposition_levels
+#
+#' @param x                  data.table: panel, buffer_km, cohort (ordered factor, with
+#   the observed own-sample series first) and gap.
+#' @param title              plot title.
+#' @param gap_label          headline contrast on the y axis.
+#' @param baseline_buffer_km numeric; buffer highlighted as the paper baseline (default 3).
+#' @param caption            optional caption text; NULL uses a default explanation.
+#
+#' @return  ggplot: actual gap levels against the IDW buffer for the observed own sample
+#   and nested fixed cohorts, with the baseline specification highlighted.
+#
+#' @details
+#   Plots gap levels directly without subtracting the baseline. Moving right along a fixed
+#   cohort curve holds residents constant and isolates IDW exposure smoothing; the vertical
+#   distance between the observed own-sample curve and a fixed cohort curve shows the
+#   sample-expansion effect. The baseline point on the observed curve is drawn larger in a
+#   distinct colour so the paper's reference remains visually clear without normalization.
+# ------------------------------------------------------------------------------------------
+plot_design_a_decomposition_levels <- function(x, title,
+                                               gap_label = "Below bachelor's - Bachelor's+",
+                                               baseline_buffer_km = 3, caption = NULL) {
+  obs_level   <- if (is.factor(x$cohort)) levels(x$cohort)[1] else unique(x$cohort)[1]
+  baseline_pt <- x[cohort == obs_level & buffer_km == baseline_buffer_km]
+
+  if (is.null(caption)) {
+    caption <- paste0(
+      "Finest support, exponent 1; actual gap levels without baseline subtraction. ",
+      "Highlighted dot: ", baseline_buffer_km, " km paper baseline.\n",
+      "Slope of a fixed-cohort line shows exposure smoothing on constant residents; ",
+      "vertical gap to the observed line shows sample expansion.")
+  }
+
+  ggplot2::ggplot(x, ggplot2::aes(buffer_km, gap, colour = cohort, linetype = cohort,
+                                  shape = cohort, group = cohort)) +
+    ggplot2::geom_hline(yintercept = 0, colour = "grey70", linewidth = .3) +
+    ggplot2::geom_vline(xintercept = baseline_buffer_km, colour = "grey80",
+                        linewidth = .3, linetype = "dashed") +
+    ggplot2::geom_line(linewidth = .5, na.rm = TRUE) +
+    ggplot2::geom_point(size = 1.5, na.rm = TRUE) +
+    ggplot2::geom_point(data = baseline_pt, mapping = ggplot2::aes(buffer_km, gap),
+                        inherit.aes = FALSE, shape = 21, size = 2.0, stroke = .7,
+                        fill = "#c0392b", colour = "grey15", show.legend = FALSE,
+                        na.rm = TRUE) +
+    ggplot2::facet_wrap(ggplot2::vars(panel), scales = "free_y", ncol = 3) +
+    ggplot2::scale_colour_manual(values = c("grey15", design_a_colours[1:2]), name = NULL) +
+    ggplot2::scale_linetype_manual(values = c("solid", "dashed", "dotdash"), name = NULL) +
+    ggplot2::scale_shape_manual(values = c(16, 17, 15), name = NULL) +
+    ggplot2::scale_x_continuous(breaks = c(1, 3, 5, 10, 15, 20)) +
+    ggplot2::labs(title = title, x = "IDW buffer (km)",
+                  y = paste(gap_label, "(outcome units)"), caption = caption) +
     ggplot2::theme(legend.position = "top", panel.grid.minor = ggplot2::element_blank(),
       strip.text = ggplot2::element_text(size = 8),
       plot.caption = ggplot2::element_text(hjust = 0, size = 7))
