@@ -1,6 +1,6 @@
 check,value,detail
 unique_spec_id,1,spec_id is unique
-rows,7200,rows in the panel
+rows,14400,rows in the panel
 one_paper_baseline_per_city_outcome,1,"bachelor's comparison, finest, 3 km, p = 1"
 zero_delta_at_paper_baseline,1,delta_vs_paper
 zero_delta_at_fine_reference,1,delta_resolution
