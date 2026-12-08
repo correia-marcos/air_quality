@@ -1,19 +1,19 @@
 # Inequality in Air Pollution Monitoring and Exposure
 
-Replication package for *Inequality in Air Pollution Monitoring and Exposure: Evidence from
-Four Latin American Cities* (Bogotá, Mexico City, Santiago, and São Paulo). The paper
-studies how ground air-quality monitoring (station presence, continuity, and redundancy)
-and 2023 adult PM10 and PM2.5 exposure vary across five completed-level education groups
-(and income groups in Mexico City and São Paulo), using inverse-distance weighted (IDW)
-interpolation from cleaned hourly station readings to census units.
+This repository is the replication package for *Inequality in Air Pollution Monitoring and Exposure: 
+Evidence from Four Latin American Cities* (Bogotá, Mexico City, Santiago, and São Paulo). The 
+paper studies how ground air-quality monitoring (station presence, continuity, and redundancy)
+and exposure vary across socio-economic groups. It uses 2023 PM10 and PM2.5 data for 25+ adults,
+grouped by highest level of education completed. In Mexico City and São Paulo, it also compares 
+income groups. Exposure is estimated by interpolating cleaned hourly station readings to census 
+units with inverse-distance weighting (IDW).
 
-This repository is organized around one rule: **a reader should be able to open any script
+This repository is organized around one principle: **a reader should be able to open any script
 in RStudio, run a few lines, inspect the named objects, and see what the paper actually
-computes without first learning pipeline machinery.** At the same time, a single command
+computes without first learning how the pipeline works.** At the same time, a single command
 rebuilds every manuscript figure and table from scratch inside a locked container. While
 doing so it also checks all 330 analytical products against a reviewed snapshot.
-New to the repository's terms?
-Start with the [10-term glossary](doc/reference/glossary.md).
+New to the repository's terms? Start with the [10-term glossary](doc/reference/glossary.md).
 
 ## How the pieces work together
 
