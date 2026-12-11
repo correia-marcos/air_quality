@@ -20,8 +20,8 @@
 # ==========================================================================================
 # I: Import data
 # ==========================================================================================
-source(here::here("src", "general_utilities", "plot", "imputation_diagnostics.R"))
-source(here::here("src", "general_utilities", "plot", "station_monitoring.R"))
+source(here::here("src", "general_utilities", "tables_images", "imputation_diagnostics.R"))
+source(here::here("src", "general_utilities", "tables_images", "station_monitoring.R"))
 source(here::here("src", "general_utilities", "theme_paper.R"))
 source(here::here("config", "analysis_settings.R"))
 set_paper_theme()

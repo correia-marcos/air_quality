@@ -1,11 +1,11 @@
 # ============================================================================================
 # IDB: Air monitoring — geographic identifier repair
 # ============================================================================================
-#' @Goal: Functions for geographic identifier repair.
+#' @Goal: Functions for geographic identifier repair and spatial file I/O.
 #
 #' @Description: Reconciles the geographic keys the census and the spatial layers ship,
-#   which differ in zero padding and width between providers, and renames each provider's
-#   columns to the project's canonical schema.
+#   which differ in zero padding and width between providers, renames each provider's
+#   columns to the project's canonical schema, and writes GeoPackage layers cleanly.
 #   Scripts source these shared functions directly when preparing geographic data.
 #
 #' @Summary:
@@ -15,6 +15,7 @@
 #   4. apply_canonical_names
 #   5. write_canonical_parquet
 #   6. compute_geo_area_km2
+#   7. write_geopackage
 #
 #' @Date: August 2026
 #' @Author: Marcos Paulo
@@ -466,4 +467,21 @@ compute_geo_area_km2 <- function(geo_sf, geo_id_col) {
     area_km2 = as.numeric(sf::st_area(geo_utm)) / 1e6)
 
   out[!is.na(geo_id), .(area_km2 = sum(area_km2)), by = geo_id]
+}
+
+
+# ----------------------------------------------------------------------------------------
+# Function: write_geopackage
+#
+#' @param x         An sf object; identifiers and geometry are written unchanged.
+#' @param path      Destination GeoPackage, containing one layer named after the file.
+#' @param overwrite Replace an existing GeoPackage; FALSE fails before writing.
+#' @return The path of the written file, invisibly.
+#' @details Creates the destination directory and writes the complete object.
+# ----------------------------------------------------------------------------------------
+write_geopackage <- function(x, path, overwrite = TRUE) {
+  if (file.exists(path) && !overwrite) stop("Output already exists: ", path)
+  dir.create(dirname(path), recursive = TRUE, showWarnings = FALSE)
+  sf::st_write(x, path, delete_dsn = overwrite, quiet = TRUE)
+  invisible(path)
 }

@@ -30,7 +30,8 @@
 source(here::here("src", "general_utilities", "config_utils_resolution.R"))
 source(here::here("config", "analysis_settings.R"))
 for (file in c("resolution_review.R", "design_a_grid.R", "station_sets.R")) {
-  source(here::here("src", "general_utilities", "plot", "specification_sensitivity", file))
+  source(here::here("src", "general_utilities", "tables_images",
+                    "specification_sensitivity", file))
 }
 set_paper_theme(base_size = 10)
 

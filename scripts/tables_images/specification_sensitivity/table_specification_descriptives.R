@@ -26,8 +26,8 @@
 # ========================================================================================
 # Load the specification-sensitivity functions and the LaTeX table formatters
 source(here::here("src", "general_utilities", "config_utils_resolution.R"))
-source(here::here("src", "general_utilities", "plot", "latex_tables.R"))
-source(here::here("src", "general_utilities", "plot", "specification_sensitivity",
+source(here::here("src", "general_utilities", "tables_images", "latex_tables.R"))
+source(here::here("src", "general_utilities", "tables_images", "specification_sensitivity",
                   "specification_tables.R"))
 
 # Settings: analytical choices and publication display labels

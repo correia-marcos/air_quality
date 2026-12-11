@@ -52,7 +52,7 @@ test_that("exposure checkpoints regenerate files without recomputing tables", {
   }
   writeLines(c(
     paste0("source(", quote_text(here::here(
-      "src/general_utilities/process/exposure_regressions.R")), ")"),
+      "src/general_utilities/process_data/exposure_regressions.R")), ")"),
     paste0("source(", quote_text(here::here("config/analysis_settings.R")), ")"),
     "list(", paste(declarations, collapse = ",\n"), ")"), script)
   make <- function() targets::tar_make(script = script, store = store,

@@ -197,8 +197,9 @@ test_that("descriptive summaries reproduce exact overall, choice, level and cros
   expect_equal(cross[metric == "all_metrics" & choice == "buffer_km",
                      median_cond_median_range_sd], 3)
 
-  source(here::here("src", "general_utilities", "plot", "latex_tables.R"))
-  source(here::here("src", "general_utilities", "plot", "specification_sensitivity",
+  source(here::here("src", "general_utilities", "tables_images", "latex_tables.R"))
+  source(here::here("src", "general_utilities", "tables_images",
+                    "specification_sensitivity",
                     "specification_tables.R"))
   tex_o <- latex_specification_overall(overall, c(c1 = "City 1"),
                                        c(avg_pm10 = "PM10 mean",
@@ -223,7 +224,8 @@ test_that("descriptive summaries reproduce exact overall, choice, level and cros
 })
 
 test_that("plot_design_a_decomposition_levels returns a ggplot highlighting baseline", {
-  source(here::here("src", "general_utilities", "plot", "specification_sensitivity",
+  source(here::here("src", "general_utilities", "tables_images",
+                    "specification_sensitivity",
                     "design_a_grid.R"))
   d <- data.table::data.table(
     city_id   = "bogota_2018",

@@ -22,7 +22,7 @@
 # I: Import data
 # ========================================================================================
 source(here::here("src", "general_utilities", "base_utils.R"))
-source(here::here("src", "general_utilities", "plot", "latex_tables.R"))
+source(here::here("src", "general_utilities", "tables_images", "latex_tables.R"))
 source(here::here("config", "analysis_settings.R"))
 
 # The appendix tables report the exposure analysis's buffer

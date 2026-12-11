@@ -21,7 +21,7 @@
 # I: Import data
 # ========================================================================================
 # Source the plotting functions and shared settings, then apply the paper's theme
-source(here::here("src", "general_utilities", "plot", "exposure_figures.R"))
+source(here::here("src", "general_utilities", "tables_images", "exposure_figures.R"))
 source(here::here("src", "general_utilities", "theme_paper.R"))
 source(here::here("config", "analysis_settings.R"))
 set_paper_theme()

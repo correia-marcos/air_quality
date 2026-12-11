@@ -1,6 +1,6 @@
 test_that("station joins retain active stations and distinguish unmatched context", {
   e <- new.env(parent = globalenv())
-  sys.source(here::here("src/general_utilities/process/station_socio.R"), e)
+  sys.source(here::here("src/general_utilities/process_data/station_socio.R"), e)
   pollution <- data.table::data.table(station_id = c("A", "B", "C", "D"),
     avg_pm10 = c(10, 20, 30, 40))
   context <- data.table::data.table(station_id = c("A", "B", "C", "unused"),
@@ -24,8 +24,8 @@ test_that("station joins retain active stations and distinguish unmatched contex
 test_that("exposure rainclouds consume explicit weights without changing their inputs", {
   e <- new.env(parent = globalenv())
   sys.source(here::here("src/general_utilities/base_utils.R"), e)
-  sys.source(here::here("src/general_utilities/process/geo_ids.R"), e)
-  sys.source(here::here("src/general_utilities/plot/exposure_figures.R"), e)
+  sys.source(here::here("src/general_utilities/process_data/geo_ids.R"), e)
+  sys.source(here::here("src/general_utilities/tables_images/exposure_figures.R"), e)
   root <- tempfile("group-weights-"); dir.create(root)
   on.exit(unlink(root, recursive = TRUE), add = TRUE)
   path <- file.path(root, "alternate-groups.parquet")
@@ -65,8 +65,8 @@ test_that("exposure rainclouds consume explicit weights without changing their i
 
 test_that("raincloud box rows keep their order when two groups' quantiles nearly tie", {
   e <- new.env(parent = globalenv())
-  for (file in c("base_utils.R", "process/geo_ids.R", "reproducibility.R",
-                 "plot/exposure_figures.R")) {
+  for (file in c("base_utils.R", "process_data/geo_ids.R",
+                 "tables_images/plot_layers.R", "tables_images/exposure_figures.R")) {
     sys.source(here::here("src/general_utilities", file), e)
   }
   # Each group's 5th percentile is its own unit; the two differ by about one unit in
@@ -146,7 +146,8 @@ test_that("station figure targets reuse plots and repair files from alternate in
     paste0("targets::tar_target(paper_font, ",
       quote_text(here::here("fonts/texgyrepagella-regular.otf")), ", format = 'file')"))
   modules <- here::here("src/general_utilities", c("base_utils.R", "theme_paper.R",
-    "process/station_socio.R", "plot/station_monitoring.R", "plot/exposure_figures.R"))
+    "process_data/station_socio.R", "tables_images/station_monitoring.R",
+    "tables_images/exposure_figures.R"))
   write_pipeline <- function(year = 2023L, alter_function = FALSE) {
     writeLines(c(paste0("source(", quote_text(modules), ")"),
       paste0("source(", quote_text(here::here("config/analysis_settings.R")), ")"),

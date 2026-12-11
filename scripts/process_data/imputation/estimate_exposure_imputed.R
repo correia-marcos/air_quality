@@ -22,9 +22,9 @@
 # I: Import data
 # ==========================================================================================
 source(here::here("src", "general_utilities", "base_utils.R"))
-source(here::here("src", "general_utilities", "process", "geo_ids.R"))
-source(here::here("src", "general_utilities", "process", "idw_exposure.R"))
-source(here::here("src", "general_utilities", "process", "exposure_regressions.R"))
+source(here::here("src", "general_utilities", "process_data", "geo_ids.R"))
+source(here::here("src", "general_utilities", "process_data", "idw_exposure.R"))
+source(here::here("src", "general_utilities", "process_data", "exposure_regressions.R"))
 source(here::here("config", "analysis_settings.R"))
 
 # Define input and output folders

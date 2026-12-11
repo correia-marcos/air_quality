@@ -2,7 +2,7 @@
 # of the machine's memory for R, and an unreadable machine asks for a number.
 test_that("the IDW DuckDB limit takes a number as given and sizes auto to the machine", {
   e <- new.env(parent = globalenv())
-  sys.source(here::here("src/general_utilities/process/idw_exposure.R"), e)
+  sys.source(here::here("src/general_utilities/process_data/idw_exposure.R"), e)
   expect_identical(e$duckdb_memory_limit_gb(18), 18L)
   expect_identical(e$duckdb_memory_limit_gb(0.5), 1L)
 

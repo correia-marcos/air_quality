@@ -656,7 +656,7 @@ resolution_support_exposure <- function(inputs, lv, duckdb_mem_gb = 4, reuse_b =
   b_signature <- file.path(bdir, "exposure_inputs.csv")
   matrix_file <- file.path(inputs$matrix_root, lv, "matrix_geo_station_distances.parquet")
   signature_paths <- c(inputs$paths["pollution"], matrix_file,
-    here::here("src", "general_utilities", "process", "idw_exposure.R"),
+    here::here("src", "general_utilities", "process_data", "idw_exposure.R"),
     file.path(inputs$frozen_dir, "individual_quintile_cells.parquet"))
   signature <- data.table(path = signature_paths,
                           md5 = unname(tools::md5sum(signature_paths)))

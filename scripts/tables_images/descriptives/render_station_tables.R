@@ -20,7 +20,7 @@
 # I: Import data
 # ========================================================================================
 source(here::here("src", "general_utilities", "base_utils.R"))
-source(here::here("src", "general_utilities", "plot", "latex_tables.R"))
+source(here::here("src", "general_utilities", "tables_images", "latex_tables.R"))
 source(here::here("config", "analysis_settings.R"))
 
 dir_counts <- here::here("data", "processed", "station_counts")

@@ -1,31 +1,42 @@
 # Manuscript dependencies: scientific objects and their saved checkpoints.
 # Source reusable definitions only; none of these calls installs packages or runs analysis.
 source(here::here("src", "general_utilities", "base_utils.R"), local = TRUE)
-source(here::here("src", "general_utilities", "reproducibility.R"), local = TRUE)
+source(here::here("src", "general_utilities", "source_provenance.R"), local = TRUE)
+source(here::here("src", "general_utilities", "paper_export.R"), local = TRUE)
 source(here::here("src", "general_utilities", "theme_paper.R"), local = TRUE)
-source(here::here("src", "general_utilities", "process", "geo_ids.R"), local = TRUE)
-source(here::here("src", "general_utilities", "process", "education_levels.R"),
+source(here::here("src", "general_utilities", "process_data", "geo_ids.R"), local = TRUE)
+source(here::here("src", "general_utilities", "process_data", "education_levels.R"),
        local = TRUE)
-source(here::here("src", "general_utilities", "process", "station_temporal.R"),
+source(here::here("src", "general_utilities", "process_data", "station_temporal.R"),
        local = TRUE)
-source(here::here("src", "general_utilities", "process", "distances.R"), local = TRUE)
-source(here::here("src", "general_utilities", "process", "outliers.R"), local = TRUE)
-source(here::here("src", "general_utilities", "process", "pollution_quality.R"),
+source(here::here("src", "general_utilities", "process_data", "distances.R"), local = TRUE)
+source(here::here("src", "general_utilities", "process_data", "outliers.R"), local = TRUE)
+source(here::here("src", "general_utilities", "process_data", "pollution_quality.R"),
        local = TRUE)
-source(here::here("src", "general_utilities", "process", "idw_exposure.R"), local = TRUE)
-source(here::here("src", "general_utilities", "process", "station_socio.R"), local = TRUE)
-source(here::here("src", "general_utilities", "process", "imputation.R"), local = TRUE)
-source(here::here("src", "general_utilities", "process", "diagnostics.R"), local = TRUE)
-source(here::here("src", "general_utilities", "process", "exposure_regressions.R"),
+source(here::here("src", "general_utilities", "process_data", "idw_exposure.R"),
        local = TRUE)
-source(here::here("src", "general_utilities", "plot", "maps.R"), local = TRUE)
-source(here::here("src", "general_utilities", "plot", "timeseries_hourly.R"), local = TRUE)
-source(here::here("src", "general_utilities", "plot", "exposure_figures.R"), local = TRUE)
-source(here::here("src", "general_utilities", "plot", "latex_tables.R"), local = TRUE)
-source(here::here("src", "general_utilities", "plot", "station_monitoring.R"), local = TRUE)
-source(here::here("src", "general_utilities", "plot", "imputation_diagnostics.R"),
+source(here::here("src", "general_utilities", "process_data", "station_socio.R"),
        local = TRUE)
-source(here::here("src", "general_utilities", "plot", "concentration_distributions.R"),
+source(here::here("src", "general_utilities", "process_data", "imputation.R"), local = TRUE)
+source(here::here("src", "general_utilities", "process_data", "diagnostics.R"),
+       local = TRUE)
+source(here::here("src", "general_utilities", "process_data", "exposure_regressions.R"),
+       local = TRUE)
+source(here::here("src", "general_utilities", "tables_images", "plot_layers.R"),
+       local = TRUE)
+source(here::here("src", "general_utilities", "tables_images", "maps.R"), local = TRUE)
+source(here::here("src", "general_utilities", "tables_images", "timeseries_hourly.R"),
+       local = TRUE)
+source(here::here("src", "general_utilities", "tables_images", "exposure_figures.R"),
+       local = TRUE)
+source(here::here("src", "general_utilities", "tables_images", "latex_tables.R"),
+       local = TRUE)
+source(here::here("src", "general_utilities", "tables_images", "station_monitoring.R"),
+       local = TRUE)
+source(here::here("src", "general_utilities", "tables_images", "imputation_diagnostics.R"),
+       local = TRUE)
+source(here::here("src", "general_utilities", "tables_images",
+                  "concentration_distributions.R"),
        local = TRUE)
 source(here::here("src", "city_specific", "registry.R"), local = TRUE)
 load_city_modules()

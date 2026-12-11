@@ -1,6 +1,6 @@
 test_that("missingness describes stored rows and saves all dimensions separately", {
   e <- new.env(parent = globalenv())
-  sys.source(here::here("src/general_utilities/process/diagnostics.R"), e)
+  sys.source(here::here("src/general_utilities/process_data/diagnostics.R"), e)
   root <- tempfile("missingness-"); dir.create(root)
   on.exit(unlink(root, recursive = TRUE), add = TRUE)
   panel <- file.path(root, "panel"); dir.create(panel)
@@ -115,8 +115,9 @@ test_that("descriptive targets track city inputs and regenerate individual check
       ", quote(", paste(deparse(command), collapse = "\n"), "), format = ",
       quote_text(row$format), ", packages = 'data.table')"))
   }
-  modules <- here::here("src/general_utilities", c("base_utils.R", "process/geo_ids.R",
-    "process/diagnostics.R", "process/station_socio.R", "process/exposure_regressions.R"))
+  modules <- here::here("src/general_utilities", c("base_utils.R", "process_data/geo_ids.R",
+    "process_data/diagnostics.R", "process_data/station_socio.R",
+    "process_data/exposure_regressions.R"))
   write_pipeline <- function(year = 2023L, alter_counts = FALSE) {
     writeLines(c(paste0("source(", quote_text(modules), ")"),
       paste0("source(", quote_text(here::here("config/analysis_settings.R")), ")"),

@@ -32,8 +32,8 @@ missing_quintile_fixture <- function(root) {
 quintile_functions <- function() {
   env <- new.env(parent = globalenv())
   for (path in c("src/general_utilities/base_utils.R",
-                 "src/general_utilities/process/geo_ids.R",
-                 "src/general_utilities/process/diagnostics.R")) {
+                 "src/general_utilities/process_data/geo_ids.R",
+                 "src/general_utilities/process_data/diagnostics.R")) {
     sys.source(here::here(path), env)
   }
   env

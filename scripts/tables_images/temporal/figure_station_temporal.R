@@ -19,9 +19,9 @@
 # I: Import data
 # ========================================================================================
 source(here::here("src", "general_utilities", "base_utils.R"))
-source(here::here("src", "general_utilities", "plot", "timeseries_hourly.R"))
-source(here::here("src", "general_utilities", "process", "station_temporal.R"))
-source(here::here("src", "general_utilities", "plot", "exposure_figures.R"))
+source(here::here("src", "general_utilities", "tables_images", "timeseries_hourly.R"))
+source(here::here("src", "general_utilities", "process_data", "station_temporal.R"))
+source(here::here("src", "general_utilities", "tables_images", "exposure_figures.R"))
 source(here::here("src", "general_utilities", "theme_paper.R"))
 source(here::here("config", "analysis_settings.R"))
 set_paper_theme()

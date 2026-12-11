@@ -22,8 +22,8 @@
 # ========================================================================================
 # Load the functions and their required packages
 source(here::here("src", "general_utilities", "base_utils.R"))
-source(here::here("src", "general_utilities", "process", "geo_ids.R"))
-source(here::here("src", "general_utilities", "process", "idw_exposure.R"))
+source(here::here("src", "general_utilities", "process_data", "geo_ids.R"))
+source(here::here("src", "general_utilities", "process_data", "idw_exposure.R"))
 source(here::here("config", "analysis_settings.R"))
 
 # Set input folders and the output folder

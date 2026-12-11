@@ -4,13 +4,13 @@
 
 | Candidate | Current callers / consumers | Outputs and replacement | Consequence / disposition |
 |---|---|---|---|
-| `resolution_reference_anchor()` in `src/general_utilities/process/specification_sensitivity/resolution_workflow.R` | None (retired 30 November 2026; see the implementation record) | `bogota_2018/all_levels_reference_anchor`; no replacement, the archived Bogotá tables stay read-only | Remove with its line in the file's index. |
+| `resolution_reference_anchor()` in `src/general_utilities/process_data/specification_sensitivity/resolution_workflow.R` | None (retired 30 November 2026; see the implementation record) | `bogota_2018/all_levels_reference_anchor`; no replacement, the archived Bogotá tables stay read-only | Remove with its line in the file's index. |
 
 ## Quintile plot functions after the education levels — 25 November 2026
 
 The paper's education figures use `build_exposure_ci_figures()`,
 `build_exposure_level_figures()` and `plot_exposure_raincloud()`. Three quintile plot
-functions in `src/general_utilities/plot/exposure_figures.R` have no caller in `src/`,
+functions in `src/general_utilities/tables_images/exposure_figures.R` have no caller in `src/`,
 `scripts/`, `config/` or `tests/` (checked 25 November 2026); only a provenance audit cites
 them.
 

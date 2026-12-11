@@ -63,7 +63,7 @@ test_that("a city run takes declared groups and stamps their type and reference"
 test_that("education tables label the groups, print their shares and test bachelor's", {
   e <- new.env(parent = globalenv())
   sys.source(here::here("src/general_utilities/base_utils.R"), e)
-  sys.source(here::here("src/general_utilities/plot/latex_tables.R"), e)
+  sys.source(here::here("src/general_utilities/tables_images/latex_tables.R"), e)
   labels <- c("None", "Below secondary", "Secondary", "Some tertiary",
               "Bachelor's or more")
   summary_dt <- data.table::CJ(city = "Toy", outcome = "avg", pollutant = c("pm10", "pm25"),

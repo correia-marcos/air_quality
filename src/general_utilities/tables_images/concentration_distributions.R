@@ -28,7 +28,7 @@
 #' @return    Named numeric vector c(it1, it2) in µg/m³.
 #'
 #' @details   WHO 2021 24-hour interim targets — the values the paper's Figure 1 draws.
-#'            Same numbers as who_it in process/idw_exposure.R; restated here so the
+#'            Same numbers as who_it in process_data/idw_exposure.R; restated here so the
 #'            plot stage does not source a process module.
 #'
 #' @Written_on : August 2026

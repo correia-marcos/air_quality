@@ -215,7 +215,7 @@ handles the same question are in
 Every census codes its education variables into completed years under
 the paper's rule: "12 years of education to high school completion, 17 years to a Bachelor's
 degree, 19 years to a Master's degree, and 23 years to a PhD degree." One function,
-`assign_education_levels()` (`src/general_utilities/process/education_levels.R`), then cuts the
+`assign_education_levels()` (`src/general_utilities/process_data/education_levels.R`), then cuts the
 years into the six levels with the same cut points for every city: 0; under 12; 12; 13–16; 17;
 18 or more. The census files carry `edu_level` and the six bands, so every later stage reads
 them. Codes were checked against the codebooks: DANE CNPV 2018 (catalog 643), INEGI Censo 2020

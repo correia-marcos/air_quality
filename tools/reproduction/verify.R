@@ -33,7 +33,9 @@ set.seed(20230901)
 # NA would only report Docker's memory.
 required_docker_memory_gb <- 23
 source(here::here("src", "general_utilities", "verification_cli.R"))
-source(here::here("src", "general_utilities", "reproducibility.R"))
+source(here::here("src", "general_utilities", "verification_compare.R"))
+source(here::here("src", "general_utilities", "source_provenance.R"))
+source(here::here("src", "general_utilities", "paper_export.R"))
 
 # ============================================================================================
 # II: Record provenance
@@ -164,7 +166,6 @@ mode <- if ("--release" %in% args || rebuild) "release" else "development"
 rscript <- file.path(R.home("bin"), "Rscript")
 report$stages$tests <- verification_command(rscript, c("--vanilla", "tests/testthat.R",
   paste0("--mode=", mode)), file.path(run, "tests.log"))
-source(here::here("src", "general_utilities", "reproducibility.R"))
 manifest <- artifact_manifest("config/paper_artifacts.csv")
 report$stages$export <- tryCatch({
   p <- export_paper_artifacts(manifest, root, file.path(run, "paper"), dry_run = FALSE)

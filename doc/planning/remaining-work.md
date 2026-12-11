@@ -334,7 +334,7 @@ separately from introducing the quality policy.
 | Issue and affected area | Proposed repair and completion check |
 |---|---|
 | CDMX memory reader drops primary wide CSVs; `src/city_specific/cdmx.R` | Parse station columns inside primary CSVs instead of treating the pollutant filename component as a station. Test primary-only and mixed-source fixtures, qualified station identifiers and bounded memory/DuckDB parity. The default DuckDB path is separate. |
-| Arrow year-boundary filter fails in non-UTC R sessions; `src/general_utilities/process/outliers.R` | Match timestamp literal types to stored Arrow metadata without converting the source clock. Compare boundary keys, values and removal reasons under UTC, America/Sao_Paulo and America/Mexico_City. The broader timezone-methodology decision remains deferred. |
+| Arrow year-boundary filter fails in non-UTC R sessions; `src/general_utilities/process_data/outliers.R` | Match timestamp literal types to stored Arrow metadata without converting the source clock. Compare boundary keys, values and removal reasons under UTC, America/Sao_Paulo and America/Mexico_City. The broader timezone-methodology decision remains deferred. |
 | Download/preparation directory casing differs; CDMX download/process recipes and targets inputs | Agree on canonical paths for future execution and verify them on case-sensitive Linux. Preserve existing downloaded files and their hashes. |
 | Baseline code inventory includes generated Python bytecode; `src/general_utilities/verification_cli.R` | Exclude `__pycache__` and bytecode from code identity, including runtime packaging where relevant. Running documentation checks must not change scientific code identity. Recreate a candidate inventory deliberately; do not modify the prior baseline. |
 | Integer-backed POSIXct/Arrow serialization failed in an audit fixture | Add a focused timestamp round-trip regression in the actual supported R/library combination. Production bounded-reader timestamps matched; do not infer production corruption or change `renv.lock` from that fixture alone. |
@@ -481,8 +481,8 @@ specification; recording this task does not select or implement a replacement mo
 Deliver a documented comparison and a proposed specification for scientific review before
 changing the production model. Keep observed-data main results distinct from this robustness
 analysis. Coordinate calendar definitions with the deferred timezone review below.
-Start with [imputation.R](../../src/general_utilities/process/imputation.R),
-[its diagnostics](../../src/general_utilities/plot/imputation_diagnostics.R) and
+Start with [imputation.R](../../src/general_utilities/process_data/imputation.R),
+[its diagnostics](../../src/general_utilities/tables_images/imputation_diagnostics.R) and
 [imputed exposure](../../scripts/process_data/imputation/estimate_exposure_imputed.R).
 Newly filled readings now use the label `OLS_imputed`; existing datasets retain their old
 labels until deliberately regenerated. No production dataset was rebuilt for this rename.
@@ -516,8 +516,8 @@ This finding does not establish timestamp consistency for other cities, years or
 
 Start with the parsers in [bogota.R](../../src/city_specific/bogota.R) and
 [sao_paulo.R](../../src/city_specific/sao_paulo.R), then
-[outliers.R](../../src/general_utilities/process/outliers.R) and
-[imputation.R](../../src/general_utilities/process/imputation.R).
+[outliers.R](../../src/general_utilities/process_data/outliers.R) and
+[imputation.R](../../src/general_utilities/process_data/imputation.R).
 The [30 November implementation record](implementation-record.md#bogota-hour-ending-labels)
 documents the Bogotá interval correction, its 2023 exposure check and the source-label
 checks for São Paulo and Santiago. Historical time zones, alignment with MERRA-2 and

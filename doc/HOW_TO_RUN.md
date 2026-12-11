@@ -171,7 +171,7 @@ For a quick walkthrough, open `Coding.Rproj` and then
 1. Run **Section I** to load functions, settings, and the eight geographic/station files.
 2. Run **Section II** to compute `bogota_distances` (containing `station_matrix` and
    `geo_station_matrix`) via `compute_distance_matrices()` in
-   `src/general_utilities/process/distances.R` using choices from
+   `src/general_utilities/process_data/distances.R` using choices from
    `config/analysis_settings.R`.
 3. Run **Section III** to save the Parquet matrices.
 

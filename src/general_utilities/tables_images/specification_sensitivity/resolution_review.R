@@ -2,7 +2,7 @@
 # IDB: Air monitoring — figures for the review of the resolution-sensitivity analysis
 # ==========================================================================================
 #' @Goal: Plot the review tables built by
-#   process/specification_sensitivity/resolution_review.R.
+#   process_data/specification_sensitivity/resolution_review.R.
 #' @Description: Each function takes a saved-table shape and returns a ggplot object; the
 #   calling script saves it. Education quintiles use one diverging blue-red scale with a
 #   grey midpoint (Q1 red, Q5 blue); buffers and groups use two fixed colours.

@@ -21,7 +21,7 @@
 # ========================================================================================
 # Source the LaTeX helpers and the shared settings
 source(here::here("src", "general_utilities", "base_utils.R"))
-source(here::here("src", "general_utilities", "plot", "latex_tables.R"))
+source(here::here("src", "general_utilities", "tables_images", "latex_tables.R"))
 source(here::here("config", "analysis_settings.R"))
 
 # Set the input table and the output file

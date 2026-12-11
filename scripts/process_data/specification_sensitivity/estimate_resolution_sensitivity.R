@@ -37,13 +37,13 @@ code_files <- c(
   "scripts/process_data/specification_sensitivity/estimate_resolution_sensitivity.R",
   "scripts/tables_images/specification_sensitivity/figure_resolution_sensitivity.R",
   "src/general_utilities/config_utils_resolution.R",
-  "src/general_utilities/process/specification_sensitivity/resolution_sensitivity.R",
-  "src/general_utilities/process/specification_sensitivity/resolution_specification.R",
-  "src/general_utilities/process/specification_sensitivity/resolution_workflow.R",
-  "src/general_utilities/plot/specification_sensitivity/resolution_workflow.R",
-  "src/general_utilities/process/idw_exposure.R",
-  "src/general_utilities/process/distances.R",
-  "src/general_utilities/process/exposure_regressions.R",
+  "src/general_utilities/process_data/specification_sensitivity/resolution_sensitivity.R",
+  "src/general_utilities/process_data/specification_sensitivity/resolution_specification.R",
+  "src/general_utilities/process_data/specification_sensitivity/resolution_workflow.R",
+  "src/general_utilities/tables_images/specification_sensitivity/resolution_workflow.R",
+  "src/general_utilities/process_data/idw_exposure.R",
+  "src/general_utilities/process_data/distances.R",
+  "src/general_utilities/process_data/exposure_regressions.R",
   "config/analysis_settings.R")
 
 # Paired bootstraps set their own seed; this fixes any other draw.

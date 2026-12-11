@@ -46,8 +46,8 @@ test_that("city spatial objects and saved checkpoints have separate owners", {
         "', packages = 'dplyr')"))
     }
     files <- c("src/general_utilities/base_utils.R",
-      "src/general_utilities/reproducibility.R", "src/city_specific/registry.R",
-      "src/city_specific/cdmx.R", "src/general_utilities/process/spatial_files.R")
+      "src/general_utilities/source_provenance.R", "src/city_specific/registry.R",
+      "src/city_specific/cdmx.R", "src/general_utilities/process_data/geo_ids.R")
     definitions <- paste0("source(", encodeString(here::here(files), quote = '"'),
                            ", local = TRUE)")
     if (changed_writer) definitions <- c(definitions,
@@ -106,7 +106,7 @@ test_that("city spatial objects and saved checkpoints have separate owners", {
   expect_identical(selected$station, "renamed")
 
   e <- new.env(parent = globalenv())
-  sys.source(here::here("src/general_utilities/process/spatial_files.R"), e)
+  sys.source(here::here("src/general_utilities/process_data/geo_ids.R"), e)
   path <- file.path(work, "writer", "stations.gpkg")
   expect_identical(e$write_geopackage(selected, path), path)
   restored <- sf::st_read(path, quiet = TRUE)

@@ -22,8 +22,8 @@
 # ========================================================================================
 # Source the scientific functions and their shared helpers
 source(here::here("src", "general_utilities", "base_utils.R"))
-source(here::here("src", "general_utilities", "process", "geo_ids.R"))
-source(here::here("src", "general_utilities", "plot", "station_monitoring.R"))
+source(here::here("src", "general_utilities", "process_data", "geo_ids.R"))
+source(here::here("src", "general_utilities", "tables_images", "station_monitoring.R"))
 source(here::here("src", "general_utilities", "theme_paper.R"))
 source(here::here("config", "analysis_settings.R"))
 

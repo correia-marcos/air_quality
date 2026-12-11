@@ -1,7 +1,7 @@
 test_that("LaTeX objects preserve source values and save separately", {
   e <- new.env(parent = globalenv())
   sys.source(here::here("src/general_utilities/base_utils.R"), e)
-  sys.source(here::here("src/general_utilities/plot/latex_tables.R"), e)
+  sys.source(here::here("src/general_utilities/tables_images/latex_tables.R"), e)
   counts <- data.frame(city = "Toy", pm10 = 3L, pm25 = 4L)
   tex <- e$latex_station_counts(counts)
   expect_true(any(grepl("Toy &  3 &  4", tex, fixed = TRUE)))
@@ -82,7 +82,7 @@ test_that("table targets cache LaTeX and regenerate missing files from explicit 
   }
   writeLines(c(
     paste0("source(", quote_text(here::here("src/general_utilities/base_utils.R")), ")"),
-    paste0("source(", quote_text(here::here("src/general_utilities/plot/latex_tables.R")),
+    paste0("source(", quote_text(here::here("src/general_utilities/tables_images/latex_tables.R")),
            ")"),
     "analysis_year <- 2023L", "list(", paste(declarations, collapse = ",\n"), ")"), script)
   make <- function() targets::tar_make(script = script, store = store,
@@ -116,7 +116,7 @@ test_that("table targets cache LaTeX and regenerate missing files from explicit 
 
 test_that("exposure saving preserves observed and imputed filename selection", {
   e <- new.env(parent = globalenv())
-  sys.source(here::here("src/general_utilities/plot/exposure_figures.R"), e)
+  sys.source(here::here("src/general_utilities/tables_images/exposure_figures.R"), e)
   calls <- list()
   e$save_plot_pdf <- function(plot_obj, path, ...) {
     calls[[path]] <<- plot_obj
@@ -142,7 +142,7 @@ test_that("exposure saving preserves observed and imputed filename selection", {
 test_that("manuscript export rejects existing files absent from current target outputs", {
   e <- new.env(parent = globalenv())
   sys.source(here::here("src/city_specific/processing.R"), e)
-  sys.source(here::here("src/general_utilities/reproducibility.R"), e)
+  sys.source(here::here("src/general_utilities/paper_export.R"), e)
   root <- tempfile("rendered-selection-"); dir.create(root)
   on.exit(unlink(root, recursive = TRUE), add = TRUE)
   current <- file.path(root, "current.tex")
@@ -160,7 +160,7 @@ test_that("manuscript export rejects existing files absent from current target o
 test_that("table targets use 5-group labels and standardized UTF-8 city display names", {
   e <- new.env(parent = globalenv())
   sys.source(here::here("src/general_utilities/base_utils.R"), e)
-  sys.source(here::here("src/general_utilities/plot/latex_tables.R"), e)
+  sys.source(here::here("src/general_utilities/tables_images/latex_tables.R"), e)
   sys.source(here::here("config/analysis_settings.R"), e)
 
   manifest <- targets::tar_manifest(fields = c("name", "command"),

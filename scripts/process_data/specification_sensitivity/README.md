@@ -52,7 +52,7 @@ and `scripts/run_pipeline.R` builds it. The folders already sit at the main leve
 
 ## Functions
 
-`src/general_utilities/process/specification_sensitivity/`, loaded by
+`src/general_utilities/process_data/specification_sensitivity/`, loaded by
 `src/general_utilities/config_utils_resolution.R`:
 
 | File | Contents |
@@ -66,7 +66,7 @@ and `scripts/run_pipeline.R` builds it. The folders already sit at the main leve
 | `specification_panel.R` | Panel assembly, baselines, variance decomposition and descriptive summaries |
 | `station_sets.R` | Station reporting (hours, months), the station-set rule and the restricted panel |
 
-Plot and LaTeX table functions are in `src/general_utilities/plot/specification_sensitivity/`
+Plot and LaTeX table functions are in `src/general_utilities/tables_images/specification_sensitivity/`
 (`resolution_workflow.R`, `resolution_review.R`, `design_a_grid.R`, `specification_tables.R`,
 `station_sets.R`).
 

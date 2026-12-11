@@ -1,6 +1,6 @@
 test_that("distance groups preserve weighted totals, missingness and boundary membership", {
   e <- new.env(parent = globalenv())
-  for (file in c("base_utils.R", "process/geo_ids.R", "process/diagnostics.R")) {
+  for (file in c("base_utils.R", "process_data/geo_ids.R", "process_data/diagnostics.R")) {
     sys.source(here::here("src/general_utilities", file), e)
   }
   root <- tempfile("distance-bands-"); dir.create(root)
@@ -42,7 +42,7 @@ test_that("distance groups preserve weighted totals, missingness and boundary me
 
 test_that("education-level shares describe the adults who report schooling", {
   e <- new.env(parent = globalenv())
-  for (file in c("base_utils.R", "process/geo_ids.R", "process/diagnostics.R")) {
+  for (file in c("base_utils.R", "process_data/geo_ids.R", "process_data/diagnostics.R")) {
     sys.source(here::here("src/general_utilities", file), e)
   }
   root <- tempfile("distance-band-adults-"); dir.create(root)
@@ -80,7 +80,7 @@ test_that("education-level shares describe the adults who report schooling", {
   # The table prints the levels in the declared order, before the schooling range.
   e2 <- new.env(parent = globalenv())
   sys.source(here::here("src/general_utilities/base_utils.R"), e2)
-  sys.source(here::here("src/general_utilities/plot/latex_tables.R"), e2)
+  sys.source(here::here("src/general_utilities/tables_images/latex_tables.R"), e2)
   result[, city := "Toy"]
   lines <- e2$latex_distance_band_table(rbind(result, data.table::copy(result)[
     , city := "Other"]), panel_cities = c("Toy", "Other"), education_rows = names(levels))
@@ -157,8 +157,8 @@ test_that("distance-band targets isolate cities and track both saved summary for
       quote_text(row$format), ", packages = 'data.table')"))
   }
   modules <- here::here("src/general_utilities",
-    c("base_utils.R", "process/geo_ids.R", "process/diagnostics.R",
-       "process/exposure_regressions.R"))
+    c("base_utils.R", "process_data/geo_ids.R", "process_data/diagnostics.R",
+      "process_data/exposure_regressions.R"))
   write_pipeline <- function(radii = c(1, 3, 5, 10, 20)) {
     writeLines(c(paste0("source(", quote_text(modules), ")"),
       paste0("source(", quote_text(here::here("config/analysis_settings.R")), ")"),

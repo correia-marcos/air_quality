@@ -30,7 +30,7 @@
 # ========================================================================================
 # Load the resolution functions, the review summaries and their figures.
 source(here::here("src", "general_utilities", "config_utils_resolution.R"))
-source(here::here("src", "general_utilities", "plot", "specification_sensitivity",
+source(here::here("src", "general_utilities", "tables_images", "specification_sensitivity",
                   "resolution_review.R"))
 set_paper_theme(base_size = 10)
 

@@ -43,7 +43,7 @@ if (length(run_id) != 1L || !nzchar(run_id)) stop("--run-id=<id> is required.")
 # Load the functions, their packages and the declared variants.
 source(here::here("src", "general_utilities", "config_utils_resolution.R"))
 source(here::here("src", "general_utilities", "config_utils_plot_tables.R"))
-source(here::here("src", "general_utilities", "plot", "specification_sensitivity",
+source(here::here("src", "general_utilities", "tables_images", "specification_sensitivity",
                   "resolution_workflow.R"))
 source(here::here("config", "analysis_settings.R"))
 
@@ -82,13 +82,13 @@ stopifnot(all(startsWith(vapply(specifications, `[[`, "", "processed_root"), run
 code_files <- c(
   "tools/explore/run_resolution_sensitivity.R",
   "src/general_utilities/config_utils_resolution.R",
-  "src/general_utilities/process/specification_sensitivity/resolution_sensitivity.R",
-  "src/general_utilities/process/specification_sensitivity/resolution_specification.R",
-  "src/general_utilities/process/specification_sensitivity/resolution_workflow.R",
-  "src/general_utilities/plot/specification_sensitivity/resolution_workflow.R",
-  "src/general_utilities/process/idw_exposure.R",
-  "src/general_utilities/process/distances.R",
-  "src/general_utilities/process/exposure_regressions.R",
+  "src/general_utilities/process_data/specification_sensitivity/resolution_sensitivity.R",
+  "src/general_utilities/process_data/specification_sensitivity/resolution_specification.R",
+  "src/general_utilities/process_data/specification_sensitivity/resolution_workflow.R",
+  "src/general_utilities/tables_images/specification_sensitivity/resolution_workflow.R",
+  "src/general_utilities/process_data/idw_exposure.R",
+  "src/general_utilities/process_data/distances.R",
+  "src/general_utilities/process_data/exposure_regressions.R",
   "config/analysis_settings.R")
 set.seed(20260910)
 

@@ -2,7 +2,8 @@
 # plot a figure writer saves is recorded and registered for comparison.
 
 test_that("plot layers record the drawn data whatever the input row order", {
-  source(here::here("src/general_utilities/reproducibility.R"), local = TRUE)
+  source(here::here("src/general_utilities/tables_images/plot_layers.R"), local = TRUE)
+  source(here::here("src/general_utilities/verification_compare.R"), local = TRUE)
   root <- tempfile("plot-layers-"); dir.create(root)
   old_theme <- ggplot2::theme_get()
   on.exit({

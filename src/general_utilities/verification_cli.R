@@ -60,7 +60,7 @@ verification_inventory <- function(paths, root) {
 #' @return Stable path/size/hash table; excludes transient and image-excluded local files.
 verification_code_inventory <- function(root) {
   code <- verification_inventory(file.path(root, c("src", "scripts", "tools/reproduction",
-    "config", "tests", "doc/ai")), root)
+    "tools/docker", "config", "tests", "doc/ai")), root)
   code <- code[!grepl("^tests/(harness|_cache|_out)/", code$path), ]
   code <- code[!grepl("(^|/)__pycache__(/|$)|[.]py[cod]$", code$path), ]
   code <- code[basename(code$path) != ".DS_Store" &
@@ -151,4 +151,30 @@ verification_print_summary <- function(report, run, status) {
     }
   }
   invisible(NULL)
+}
+
+# ----------------------------------------------------------------------------------------
+# Function: verification_revision
+#
+#' @param root     character; project directory (`.git` may be a directory or worktree).
+#' @param revision character; explicit revision supplied by the host, when available.
+#' @return List with `revision`, `git_available`, `changes`, and `patch`.
+#' @details An image has a code inventory but no Git metadata. Missing Git information
+#   is recorded explicitly, without invoking Git or fabricating a clean-tree claim.
+# ----------------------------------------------------------------------------------------
+verification_revision <- function(root, revision = Sys.getenv("AIR_CODE_REVISION")) {
+  has_git <- file.exists(file.path(root, ".git")) && nzchar(Sys.which("git"))
+  git <- function(args) {
+    result <- system2("git", c("-C", shQuote(root), args), stdout = TRUE, stderr = TRUE)
+    if (!is.null(attr(result, "status"))) stop("Cannot collect Git provenance.")
+    result
+  }
+  if (!nzchar(revision)) {
+    revision <- if (has_git) paste(git(c("rev-parse", "HEAD")), collapse = "\n") else {
+      "unrecorded"
+    }
+  }
+  list(revision = revision, git_available = has_git,
+       changes = if (has_git) git(c("status", "--porcelain")) else NULL,
+       patch = if (has_git) git(c("diff", "--binary", "HEAD")) else NULL)
 }

@@ -15,7 +15,7 @@ unit error, a stuck value. A reading can also be very high and real, for example
 fire raises particulate levels across the city. Cleaning has to remove the first kind and
 keep the second. It does this in two stages, applied to each city's standardized hourly
 panel (one row per station-hour), using `detect_pollution_outliers()` in
-[`src/general_utilities/process/outliers.R`](../../src/general_utilities/process/outliers.R).
+[`src/general_utilities/process_data/outliers.R`](../../src/general_utilities/process_data/outliers.R).
 [`detect_outliers.R`](../../scripts/process_data/inputs/detect_outliers.R) applies it to each city.
 
 **Stage 1: the screen.** `screen_pollution_quality()` withholds every reading that cannot be

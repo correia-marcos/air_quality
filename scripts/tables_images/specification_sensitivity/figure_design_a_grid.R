@@ -29,7 +29,7 @@
 # Load the functions, shared settings, the grid figures and the paper theme
 source(here::here("src", "general_utilities", "config_utils_resolution.R"))
 source(here::here("config", "analysis_settings.R"))
-source(here::here("src", "general_utilities", "plot", "specification_sensitivity",
+source(here::here("src", "general_utilities", "tables_images", "specification_sensitivity",
                   "design_a_grid.R"))
 set_paper_theme(base_size = 10)
 

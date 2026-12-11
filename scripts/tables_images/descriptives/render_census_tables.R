@@ -22,7 +22,7 @@
 # ========================================================================================
 # Source the shared formatting helpers and table functions
 source(here::here("src", "general_utilities", "base_utils.R"))
-source(here::here("src", "general_utilities", "plot", "latex_tables.R"))
+source(here::here("src", "general_utilities", "tables_images", "latex_tables.R"))
 
 # The shared settings name the rows of the adults' education levels
 source(here::here("config", "analysis_settings.R"))
