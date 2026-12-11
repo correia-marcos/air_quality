@@ -1,6 +1,6 @@
 test_that("imputation diagnostics expose the station ratios without writing files", {
   e <- new.env(parent = globalenv())
-  sys.source(here::here("src/general_utilities/plot/imputation_diagnostics.R"), e)
+  sys.source(here::here("src/general_utilities/tables_images/imputation_diagnostics.R"), e)
   predictions <- data.frame(station_id = rep(c("A", "B", "C"), each = 4),
     pollutant = "pm10", datetime = rep(as.POSIXct("2023-01-01", tz = "UTC") +
       (0:3) * 3600, 3), observed = c(10, 20, NA, NA, 20, 20, NA, NA, 10, 10, 10, 10),
@@ -64,7 +64,7 @@ test_that("imputation targets track partitions and sidecars separately for each 
       ", quote(", paste(deparse(command), collapse = "\n"), "), format = 'file')"))
   }
   writeLines(c(
-    paste0("source(", quote_text(here::here("src/general_utilities/process/imputation.R")),
+    paste0("source(", quote_text(here::here("src/general_utilities/process_data/imputation.R")),
            ")"),
     "imputation_year <- 2023L", "imputation_pollutants <- c('pm10', 'pm25')",
     "list(", paste(declarations, collapse = ",\n"), ")"), script)
@@ -143,7 +143,7 @@ test_that("a missing diagnostic PDF reruns saving without rebuilding its plots",
   writeLines(c(
     paste0("source(", quote_text(here::here("src/general_utilities/theme_paper.R")), ")"),
     paste0("source(", quote_text(here::here(
-      "src/general_utilities/plot/exposure_figures.R")), ")"),
+      "src/general_utilities/tables_images/exposure_figures.R")), ")"),
     "imputation_pollutants <- c('pm10', 'pm25')",
     "list(",
     paste0("targets::tar_target(paper_font, ",

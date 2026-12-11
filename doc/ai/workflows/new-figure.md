@@ -35,7 +35,7 @@ Steps:
 
 Show me the output path and a description of what it renders before finalizing.
 
-Current output contract supersedes old destinations: figures and tables go to the
+Output contract: figures and tables go to the
 analysis folder that matches the recipe's folder under scripts/tables_images/
 (`test-layout.R` checks this). Never write results/paper/. The tracked manifest exports only selected manuscript artifacts.
 

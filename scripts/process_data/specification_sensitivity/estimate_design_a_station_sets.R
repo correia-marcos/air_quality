@@ -6,12 +6,13 @@
 #' @Description: Specification sensitivity, station-set comparison. For Bogotá 2018,
 # Santiago 2017 and São Paulo 2010, each station-set exposure (estimate_idw_station_
 # sets.R) defines a Design A sample at each buffer of resolution_station_set_buffers_km,
-# exponent 1. Design A compares Q1 and Q5 at every support, for the frozen quintiles and
-# for quintiles with tied schooling split proportionally (same people and weights). The
-# change from the default stations at the same buffer is split into an exposure part on
-# the people both cover and a part from the people the set loses; the change from the
-# set's own 3 km estimate is split the same way. Writes samples, station weights,
-# contrasts, profiles, both decompositions and checks to data/processed/
+# exponent 1. Design A compares the lowest and highest group at every support, for the
+# paper's bachelor's comparison, the five groups, the six education levels, the frozen
+# quintiles and quintiles with tied schooling split proportionally (same people and
+# weights). The change from the default stations at the same buffer is split into an
+# exposure part on the people both cover and a part from the people the set loses; the
+# change from the set's own 3 km estimate is split the same way. Writes samples, station
+# weights, contrasts, profiles, both decompositions and checks to data/processed/
 # resolution_sensitivity/station_sets/design_a/ and results/tables/
 # specification_sensitivity/station_sets/.
 #
@@ -21,7 +22,7 @@
 #        checks.
 #   III. Save outputs: the tables in the same order.
 #
-#' @Date: October 2026
+#' @Date: November 2026
 #' @Author: Marcos Paulo
 # ========================================================================================
 
@@ -32,10 +33,11 @@
 source(here::here("src", "general_utilities", "config_utils_resolution.R"))
 source(here::here("config", "analysis_settings.R"))
 
-# Settings: cities, education groupings (frozen quintiles, then quintiles with split
-# ties), outcomes, the station sets, their buffers and the 3 km reference
+# Settings: cities, education groupings (frozen quintiles first, then the alternatives),
+# outcomes, the station sets, their buffers and the 3 km reference
 cities     <- c("bogota_2018", "santiago_2017", "sao_paulo_2010")
-groupings  <- c("edu_quintile", "edu_quintile_split")
+groupings  <- c("edu_quintile", "edu_quintile_split", "edu_level", "edu_group5",
+                "edu_bachelor")
 outcomes   <- c("avg_pm10", "hrs_d_pm10_it1", "hrs_d_pm10_it2",
                 "avg_pm25", "hrs_d_pm25_it1", "hrs_d_pm25_it2")
 sets       <- names(resolution_station_sets)
@@ -115,15 +117,17 @@ default_contrasts <- as.data.table(arrow::read_parquet(file.path(dir_frozen,
 # ========================================================================================
 # II: Process data
 # ========================================================================================
-# 1. Individual groups: the frozen quintiles, and quintiles with split ties for the same
-#    adults (fractional weights), as in the Design A grid
+# 1. Individual groups: the frozen quintiles, and the alternatives for the same adults
+#    (split ties carry fractional weights), as in the Design A grid
 cells <- lapply(setNames(cities, cities), function(city) {
-  split <- resolution_group_cells(
-    groups_path    = here::here(manifests[[city]][input == "groups", path]),
-    quintile_cells = quintiles[[city]],
-    grouping       = "edu_quintile_split",
-    bands          = education_level_bands)$cells
-  list(edu_quintile = quintiles[[city]], edu_quintile_split = split)
+  alternatives <- lapply(setNames(groupings[-1], groupings[-1]), function(g) {
+    resolution_group_cells(groups_path    = here::here(manifests[[city]][input == "groups",
+                                                                        path]),
+                           quintile_cells = quintiles[[city]],
+                           grouping       = g,
+                           group_of_level = education_group_maps[[g]])$cells
+  })
+  c(list(edu_quintile = quintiles[[city]]), alternatives)
 })
 
 # Design A samples of the default stations and of each set: fine units with exposure

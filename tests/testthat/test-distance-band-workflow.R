@@ -1,6 +1,6 @@
 test_that("distance groups preserve weighted totals, missingness and boundary membership", {
   e <- new.env(parent = globalenv())
-  for (file in c("base_utils.R", "process/geo_ids.R", "process/diagnostics.R")) {
+  for (file in c("base_utils.R", "process_data/geo_ids.R", "process_data/diagnostics.R")) {
     sys.source(here::here("src/general_utilities", file), e)
   }
   root <- tempfile("distance-bands-"); dir.create(root)
@@ -40,6 +40,55 @@ test_that("distance groups preserve weighted totals, missingness and boundary me
   expect_equal(unmatched, result)
 })
 
+test_that("education-level shares describe the adults who report schooling", {
+  e <- new.env(parent = globalenv())
+  for (file in c("base_utils.R", "process_data/geo_ids.R", "process_data/diagnostics.R")) {
+    sys.source(here::here("src/general_utilities", file), e)
+  }
+  root <- tempfile("distance-band-adults-"); dir.create(root)
+  on.exit(unlink(root, recursive = TRUE), add = TRUE)
+
+  # Two adults per unit, a child with schooling (counted as no education if it entered)
+  # and an adult without schooling, whose bands are missing.
+  census <- data.frame(geo_id = c("a", "a", "a", "a", "b", "b"),
+    person_weight = c(2, 1, 5, 3, 4, 4), adult = c(1, 1, 0, 1, 1, 1),
+    educ_years = c(0, 19, 0, NA, 12, 19))
+  census$no_education  <- as.numeric(census$educ_years == 0)
+  census$secondary     <- as.numeric(census$educ_years == 12)
+  census$graduate_educ <- as.numeric(census$educ_years == 19)
+  dist <- data.frame(geo_id = c("a", "b"), distance_km = c(1, 3))
+  area <- data.table::data.table(geo_id = c("a", "b"), area_km2 = c(1, 1))
+  census_file <- file.path(root, "census.parquet")
+  matrix_file <- file.path(root, "distances.parquet")
+  arrow::write_parquet(census, census_file)
+  arrow::write_parquet(dist, matrix_file)
+
+  levels <- c("Adults: None" = "no_education", "Adults: Secondary" = "secondary",
+              "Adults: Graduate" = "graduate_educ")
+  result <- e$compute_distance_band_summary(matrix_file, census_file, area,
+    city = "Toy", unit_label = "units", share_vars = c(Children = "no_education"),
+    mean_vars = character(), adult_share_vars = levels, radii_km = 1)
+  value <- function(group, label) result[band == group & statistic == label, value]
+
+  expect_equal(value("Within 1 km", "Adults: None"), 2 / 3)
+  expect_equal(value("Within 1 km", "Adults: Graduate"), 1 / 3)
+  expect_equal(value("All", "Adults: Secondary"), 4 / 11)
+  expect_equal(sum(result[band == "All" & statistic %in% names(levels), value]), 1)
+  # The all-age share still counts the child.
+  expect_equal(value("Within 1 km", "Children"), 7 / 8)
+
+  # The table prints the levels in the declared order, before the schooling range.
+  e2 <- new.env(parent = globalenv())
+  sys.source(here::here("src/general_utilities/base_utils.R"), e2)
+  sys.source(here::here("src/general_utilities/tables_images/latex_tables.R"), e2)
+  result[, city := "Toy"]
+  lines <- e2$latex_distance_band_table(rbind(result, data.table::copy(result)[
+    , city := "Other"]), panel_cities = c("Toy", "Other"), education_rows = names(levels))
+  rows <- sub(" &.*", "", trimws(lines))
+  expect_identical(rows[rows %in% names(levels)][1:3], names(levels))
+  expect_lt(match("Adults: Graduate", rows), match("Range years of schooling", rows))
+})
+
 test_that("distance-band targets isolate cities and track both saved summary formats", {
   cache <- here::here("tests", "_cache")
   dir.create(cache, recursive = TRUE, showWarnings = FALSE)
@@ -60,9 +109,10 @@ test_that("distance-band targets isolate cities and track both saved summary for
   census <- data.frame(geo_id = c("a", "b", "c"), person_weight = c(2, 3, 1),
     educ_years = c(10, 15, 20), age = c(35, 45, 55), raw_p09 = c(35, 45, 55),
     income = c(100, 200, 300))
-  for (column in c("adult", "women", "employed", "no_education", "graduate_educ",
-                    "hh_head_women", "indigena", "white", "black_pardo", "formal_emp",
-                    "informal_emp")) census[[column]] <- c(0, 1, 0)
+  for (column in c("adult", "women", "employed", "no_education", "high_school_incomplete",
+                    "high_school_complete", "college_incomplete", "college_complete",
+                    "graduate_educ", "hh_head_women", "indigena", "white", "black_pardo",
+                    "formal_emp", "informal_emp")) census[[column]] <- c(0, 1, 0)
   distances <- data.frame(geo_id = c("a", "b", "c"), station = "toy",
                           distance_km = c(1, 3, 21))
   polygons <- lapply(0:2, function(i) {
@@ -107,8 +157,8 @@ test_that("distance-band targets isolate cities and track both saved summary for
       quote_text(row$format), ", packages = 'data.table')"))
   }
   modules <- here::here("src/general_utilities",
-    c("base_utils.R", "process/geo_ids.R", "process/diagnostics.R",
-       "process/exposure_regressions.R"))
+    c("base_utils.R", "process_data/geo_ids.R", "process_data/diagnostics.R",
+      "process_data/exposure_regressions.R"))
   write_pipeline <- function(radii = c(1, 3, 5, 10, 20)) {
     writeLines(c(paste0("source(", quote_text(modules), ")"),
       paste0("source(", quote_text(here::here("config/analysis_settings.R")), ")"),

@@ -14,7 +14,7 @@ We can check each number before following the four-city analysis.
 
 ```r
 source(here::here("src", "general_utilities", "base_utils.R"))
-source(here::here("src", "general_utilities", "process", "distances.R"))
+source(here::here("src", "general_utilities", "process_data", "distances.R"))
 
 crs <- aeqd_crs(0, 0)
 stations <- sf::st_as_sf(

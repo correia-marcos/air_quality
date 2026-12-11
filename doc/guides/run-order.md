@@ -20,9 +20,10 @@ its processing.
 - Run a recipe whole with *Source*, or line by line to inspect each named object. Each
   recipe's header lists its sections, from I. Import data to the saving of its outputs.
 
-Every analysis reads the inputs of steps 1–6. Two steps also read another analysis, as noted:
-step 25 needs step 12, and step 32 needs step 17. The exact manuscript files each recipe
-writes are listed in [`config/paper_artifacts.csv`](../../config/paper_artifacts.csv).
+Every analysis reads the inputs of steps 1–6. Four steps also read another analysis, as
+noted: step 25 needs step 12, and steps 32, 33 and 35 need step 17. The exact manuscript
+files each recipe writes are listed in
+[`config/paper_artifacts.csv`](../../config/paper_artifacts.csv).
 
 <!-- run-order:start -->
 
@@ -73,11 +74,11 @@ Residents' exposure, estimated by inverse-distance weighting
 
 | Step | Recipe | Produces |
 |---|---|---|
-| 17 | [estimate_idw.R](../../scripts/process_data/exposure/estimate_idw.R) | Exposure of each geographic unit at 3 and 20 km, and its population groups |
+| 17 | [estimate_idw.R](../../scripts/process_data/exposure/estimate_idw.R) | Exposure of each geographic unit at 3 and 20 km, and the census adults |
 | 18 | [estimate_exposure.R](../../scripts/process_data/exposure/estimate_exposure.R) | Exposure levels and gaps between socioeconomic groups at 3 km |
 | 19 | [generate_exposure_plots.R](../../scripts/tables_images/exposure/generate_exposure_plots.R) | Exposure level and gap figures |
 | 20 | [render_exposure_tables.R](../../scripts/tables_images/exposure/render_exposure_tables.R) | Appendix exposure tables |
-| 21 | [figure_quintile_kernel_distributions.R](../../scripts/tables_images/exposure/figure_quintile_kernel_distributions.R) | Population-weighted exposure densities by education quintile |
+| 21 | [figure_exposure_distributions.R](../../scripts/tables_images/exposure/figure_exposure_distributions.R) | Population-weighted exposure distributions (rainclouds) by education group |
 
 ## Imputation
 
@@ -111,6 +112,10 @@ The exposure gaps with one choice changed
 | 30 | [estimate_exposure_5km.R](../../scripts/process_data/robustness/buffer_5km/estimate_exposure_5km.R) | Exposure gaps at 5 km |
 | 31 | [figure_exposure_5km.R](../../scripts/tables_images/robustness/buffer_5km/figure_exposure_5km.R) | Exposure gap and level figures at 5 km |
 | 32 | [estimate_exposure_individual.R](../../scripts/process_data/robustness/individual_regression/estimate_exposure_individual.R) | Education gaps estimated person by person at 3 km; reads step 17 |
+| 33 | [estimate_exposure_group3.R](../../scripts/process_data/robustness/education_group3/estimate_exposure_group3.R) | Exposure gaps between three education groups at 3 km; reads step 17 |
+| 34 | [figure_exposure_group3.R](../../scripts/tables_images/robustness/education_group3/figure_exposure_group3.R) | Exposure gap and level figures of the three education groups |
+| 35 | [estimate_exposure_level6.R](../../scripts/process_data/robustness/education_level6/estimate_exposure_level6.R) | Exposure gaps between the six education levels at 3 km, Graduate as the reference; reads step 17 |
+| 36 | [figure_exposure_level6.R](../../scripts/tables_images/robustness/education_level6/figure_exposure_level6.R) | Exposure gap and level figures of the six education levels |
 
 <!-- run-order:end -->
 

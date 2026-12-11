@@ -1,6 +1,6 @@
 test_that("station joins retain active stations and distinguish unmatched context", {
   e <- new.env(parent = globalenv())
-  sys.source(here::here("src/general_utilities/process/station_socio.R"), e)
+  sys.source(here::here("src/general_utilities/process_data/station_socio.R"), e)
   pollution <- data.table::data.table(station_id = c("A", "B", "C", "D"),
     avg_pm10 = c(10, 20, 30, 40))
   context <- data.table::data.table(station_id = c("A", "B", "C", "unused"),
@@ -21,33 +21,71 @@ test_that("station joins retain active stations and distinguish unmatched contex
   expect_identical(education_only$matched_socio_context, c(1L, 0L, 0L, 0L))
 })
 
-test_that("exposure densities consume explicit weights without changing their inputs", {
+test_that("exposure rainclouds consume explicit weights without changing their inputs", {
   e <- new.env(parent = globalenv())
   sys.source(here::here("src/general_utilities/base_utils.R"), e)
-  sys.source(here::here("src/general_utilities/process/geo_ids.R"), e)
-  sys.source(here::here("src/general_utilities/plot/exposure_figures.R"), e)
-  root <- tempfile("quintile-weights-"); dir.create(root)
+  sys.source(here::here("src/general_utilities/process_data/geo_ids.R"), e)
+  sys.source(here::here("src/general_utilities/tables_images/exposure_figures.R"), e)
+  root <- tempfile("group-weights-"); dir.create(root)
   on.exit(unlink(root, recursive = TRUE), add = TRUE)
   path <- file.path(root, "alternate-groups.parquet")
+  # Levels 1 and 2 from the census; the sixth adult reports no schooling.
   groups <- data.frame(geo_id = c("a", "a", "b", "b", "c", "c", "d"),
-    edu_quintile = c(1L, 1L, 1L, 2L, 2L, NA, 1L),
+    edu_level = c(1L, 1L, 1L, 2L, 2L, NA, 1L),
     person_weight = c(2, 3, 4, 0, NA, 8, 1))
   arrow::write_parquet(groups, path)
-  weights <- e$compute_exposure_quintile_weights(path)
+  weights <- e$compute_exposure_group_weights(path, c(1L, 2L, 3L, 4L, 5L, 5L))
   expect_equal(as.data.frame(weights), data.frame(geo_id = c("a", "b", "d"),
-    edu_quintile = rep(1L, 3), quintile_population = c(5, 4, 1)))
+    group = rep(1L, 3), group_population = c(5, 4, 1)))
   exposure <- data.table::data.table(geo_id = c("a", "b", "d", "a"),
     year = c(2023L, 2023L, 2023L, 2022L), avg_pm25 = c(10, 20, 100, 999))
   before_exposure <- data.table::copy(exposure)
   before_weights <- data.table::copy(weights)
   # Nine of ten weighted people have exposure <=20, so the 90th percentile is 20.
-  plot <- e$plot_exposure_density_by_quintile(exposure, weights, city_id = "toy",
-    buffer_km = 3, pollutant = "pm25", year_filter = 2023L, x_trim_q = 0.9)
-  expect_equal(plot$data$avg_pm25, c(10, 20))
-  expect_equal(plot$data$quintile_population, c(5, 4))
+  plot <- e$plot_exposure_raincloud(exposure, weights,
+    group_labels = c("None", "Below secondary", "Secondary", "Some tertiary",
+                     "Bachelor's or more"),
+    group_colours = c("#84b9f3", "#519ced", "#257de0", "#1b64be", "#0e3d7e"),
+    city_id = "toy", buffer_km = 3, pollutant = "pm25", year_filter = 2023L,
+    x_trim_q = 0.9)
+  densities <- plot$layers[[1]]$data
+  boxes     <- plot$layers[[3]]$data
+  expect_identical(unique(densities$group), 1L)
+  expect_equal(range(densities$x), c(10, 20))
+  # Five of nine adults sit at 10: the lower quartile and the median are 10.
+  expect_equal(unlist(boxes[, .(q05, q25, q50, q75, q95, n_units)]),
+               c(q05 = 10, q25 = 10, q50 = 10, q75 = 20, q95 = 20, n_units = 2))
+  expect_match(plot$labels$caption, "None 2", fixed = TRUE)
   expect_equal(exposure, before_exposure)
   expect_equal(weights, before_weights)
   expect_identical(list.files(root), basename(path))
+  expect_identical(e$weighted_quantile(c(3, 1, 2), c(1, 2, 1), c(0.25, 0.5, 1)),
+                   c(1, 1, 3))
+})
+
+test_that("raincloud box rows keep their order when two groups' quantiles nearly tie", {
+  e <- new.env(parent = globalenv())
+  for (file in c("base_utils.R", "process_data/geo_ids.R",
+                 "tables_images/plot_layers.R", "tables_images/exposure_figures.R")) {
+    sys.source(here::here("src/general_utilities", file), e)
+  }
+  # Each group's 5th percentile is its own unit; the two differ by about one unit in
+  # the last place, in either direction, as DuckDB's summation drift can make them.
+  recorded_order <- function(eps) {
+    exposure <- data.table::data.table(geo_id = sprintf("u%02d", 1:20), year = 2023L,
+      avg_pm10 = c(19.817863046044863, 19.817863046044863 + eps, 20:37))
+    weights <- data.table::data.table(geo_id = rep(exposure$geo_id, 2),
+      group = rep(1:2, each = 20),
+      group_population = c(100, 0, rep(1, 18), 0, 100, rep(1, 18)))[group_population > 0]
+    plot <- e$plot_exposure_raincloud(exposure, weights, c("A", "B"),
+      c("#84b9f3", "#0e3d7e"), city_id = "toy", buffer_km = 3, pollutant = "pm10")
+    file <- tempfile(fileext = ".parquet")
+    on.exit(unlink(file))
+    e$write_plot_layers(plot, file)
+    layers <- arrow::read_parquet(file)
+    layers[layers$layer == 2, c("row", "y")]
+  }
+  expect_equal(recorded_order(4e-15), recorded_order(-4e-15))
 })
 
 test_that("station figure targets reuse plots and repair files from alternate inputs", {
@@ -108,7 +146,8 @@ test_that("station figure targets reuse plots and repair files from alternate in
     paste0("targets::tar_target(paper_font, ",
       quote_text(here::here("fonts/texgyrepagella-regular.otf")), ", format = 'file')"))
   modules <- here::here("src/general_utilities", c("base_utils.R", "theme_paper.R",
-    "process/station_socio.R", "plot/station_monitoring.R", "plot/exposure_figures.R"))
+    "process_data/station_socio.R", "tables_images/station_monitoring.R",
+    "tables_images/exposure_figures.R"))
   write_pipeline <- function(year = 2023L, alter_function = FALSE) {
     writeLines(c(paste0("source(", quote_text(modules), ")"),
       paste0("source(", quote_text(here::here("config/analysis_settings.R")), ")"),

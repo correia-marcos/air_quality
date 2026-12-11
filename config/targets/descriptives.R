@@ -116,8 +116,8 @@ list(
       year_filter = analysis_year,
       pollutants = summary_pollutants)),
 
-  targets::tar_target(bogota_quintile_availability,
-    compute_missing_by_quintile(
+  targets::tar_target(bogota_education_availability,
+    compute_missing_by_group(
       city = "Bogota",
       city_order = 1L,
       pollution_dir = bogota_outliers,
@@ -129,12 +129,13 @@ list(
       pollutants = summary_pollutants,
       year = analysis_year,
       report = availability_report,
-      method = missing_quintile_method,
-      buffer_km = missing_quintile_buffer_km,
+      method = missing_group_method,
+      group_of_level = education_group5_of_level,
+      buffer_km = missing_group_buffer_km,
       distance_power = idw_distance_power)),
 
-  targets::tar_target(cdmx_quintile_availability,
-    compute_missing_by_quintile(
+  targets::tar_target(cdmx_education_availability,
+    compute_missing_by_group(
       city = "Mexico City",
       city_order = 2L,
       pollution_dir = cdmx_outliers,
@@ -146,12 +147,13 @@ list(
       pollutants = summary_pollutants,
       year = analysis_year,
       report = availability_report,
-      method = missing_quintile_method,
-      buffer_km = missing_quintile_buffer_km,
+      method = missing_group_method,
+      group_of_level = education_group5_of_level,
+      buffer_km = missing_group_buffer_km,
       distance_power = idw_distance_power)),
 
-  targets::tar_target(santiago_quintile_availability,
-    compute_missing_by_quintile(
+  targets::tar_target(santiago_education_availability,
+    compute_missing_by_group(
       city = "Santiago",
       city_order = 3L,
       pollution_dir = santiago_outliers,
@@ -163,12 +165,13 @@ list(
       pollutants = summary_pollutants,
       year = analysis_year,
       report = availability_report,
-      method = missing_quintile_method,
-      buffer_km = missing_quintile_buffer_km,
+      method = missing_group_method,
+      group_of_level = education_group5_of_level,
+      buffer_km = missing_group_buffer_km,
       distance_power = idw_distance_power)),
 
-  targets::tar_target(sao_paulo_quintile_availability,
-    compute_missing_by_quintile(
+  targets::tar_target(sao_paulo_education_availability,
+    compute_missing_by_group(
       city = "Sao Paulo",
       city_order = 4L,
       pollution_dir = sao_paulo_outliers,
@@ -180,8 +183,9 @@ list(
       pollutants = summary_pollutants,
       year = analysis_year,
       report = availability_report,
-      method = missing_quintile_method,
-      buffer_km = missing_quintile_buffer_km,
+      method = missing_group_method,
+      group_of_level = education_group5_of_level,
+      buffer_km = missing_group_buffer_km,
       distance_power = idw_distance_power)),
 
   targets::tar_target(bogota_census_summary,
@@ -189,7 +193,7 @@ list(
       census_path = bogota_census[
         basename(bogota_census) == "census_2018_metro_individual.parquet"],
       city = "Bogota",
-      city_latex = "Bogot\\'a",
+      city_latex = "Bogotá",
       census_year = 2018L,
       census_level = "Census tract",
       geo_id_col = "geo_id",
@@ -210,8 +214,8 @@ list(
     compute_city_census_summary(
       census_path = santiago_census[
         basename(santiago_census) == "census_individual_2017.parquet"],
-      city = "Gran Santiago",
-      city_latex = "Gran Santiago",
+      city = "Santiago",
+      city_latex = "Santiago",
       census_year = 2017L,
       census_level = "Census tract",
       geo_id_col = "geo_id",
@@ -222,7 +226,7 @@ list(
       census_path = sao_paulo_census[
         basename(sao_paulo_census) == "census_sp_individual_2010.parquet"],
       city = "Sao Paulo",
-      city_latex = "S\\~ao Paulo",
+      city_latex = "São Paulo",
       census_year = 2010L,
       census_level = "Weighting area",
       geo_id_col = "geo_id",
@@ -259,12 +263,12 @@ list(
       cdmx_threshold_exceedances,
       sao_paulo_threshold_exceedances))),
 
-  targets::tar_target(quintile_availability_summary,
+  targets::tar_target(education_availability_summary,
     data.table::rbindlist(list(
-      bogota_quintile_availability,
-      cdmx_quintile_availability,
-      santiago_quintile_availability,
-      sao_paulo_quintile_availability))),
+      bogota_education_availability,
+      cdmx_education_availability,
+      santiago_education_availability,
+      sao_paulo_education_availability))),
 
   targets::tar_target(census_summary,
     data.table::rbindlist(list(
@@ -325,11 +329,11 @@ list(
       name = paste0("days_and_hours_", analysis_year)),
     format = "file"),
 
-  targets::tar_target(quintile_availability_files,
+  targets::tar_target(education_availability_files,
     save_table_parquet_csv(
-      dt = quintile_availability_summary,
+      dt = education_availability_summary,
       out_dir = here::here("data", "processed", "missing_proportions"),
-      name = paste0("missing_by_education_quintile_", analysis_year)),
+      name = paste0("missing_by_education_group_", analysis_year)),
     format = "file"),
 
   targets::tar_target(census_summary_files,
@@ -348,7 +352,7 @@ list(
 
   targets::tar_target(compute_descriptive_tables,
     c(missing_dimension_files, station_counts_files, who_exceedance_file,
-      threshold_exceedance_files, quintile_availability_files, census_summary_files),
+      threshold_exceedance_files, education_availability_files, census_summary_files),
     format = "file"),
 
   targets::tar_target(bogota_distance_band_area,
@@ -366,6 +370,7 @@ list(
       unit_label = "census tracts",
       share_vars = band_shares_bogota,
       mean_vars = band_means_bogota,
+      adult_share_vars = band_education_shares,
       radii_km = distance_band_radii_km)),
 
   targets::tar_target(cdmx_distance_band_area,
@@ -383,6 +388,7 @@ list(
       unit_label = "municipalities",
       share_vars = band_shares_cdmx,
       mean_vars = band_means_cdmx,
+      adult_share_vars = band_education_shares,
       radii_km = distance_band_radii_km)),
 
   targets::tar_target(santiago_distance_band_area,
@@ -400,6 +406,7 @@ list(
       unit_label = "census tracts",
       share_vars = band_shares_santiago,
       mean_vars = band_means_santiago,
+      adult_share_vars = band_education_shares,
       radii_km = distance_band_radii_km)),
 
   targets::tar_target(sao_paulo_distance_band_area,
@@ -417,6 +424,7 @@ list(
       unit_label = "weighting areas",
       share_vars = band_shares_sp,
       mean_vars = band_means_sp,
+      adult_share_vars = band_education_shares,
       radii_km = distance_band_radii_km)),
 
   targets::tar_target(distance_band_summary,
@@ -482,11 +490,11 @@ list(
       }))
       files <- missing_dimension_files[
         match(paste0(stems, ".parquet"), basename(missing_dimension_files))]
-      quintile_file <- quintile_availability_files[
-        basename(quintile_availability_files) ==
-          sprintf("missing_by_education_quintile_%d.parquet", analysis_year)]
+      level_file <- education_availability_files[
+        basename(education_availability_files) ==
+          sprintf("missing_by_education_group_%d.parquet", analysis_year)]
       list(dimensions = setNames(lapply(files, arrow::read_parquet), stems),
-           quintiles = arrow::read_parquet(quintile_file))
+           levels = arrow::read_parquet(level_file))
     }),
 
   targets::tar_target(missing_table_tex,
@@ -503,7 +511,8 @@ list(
         }
       }
       list(dimensions = tex,
-        quintiles = latex_missing_by_quintile(missing_table_data$quintiles))
+        levels = latex_missing_by_group(missing_table_data$levels,
+          group_labels = education_group5_labels))
     }),
 
   targets::tar_target(render_missing_tables,
@@ -513,9 +522,10 @@ list(
         written <- c(written, write_latex_table(missing_table_tex$dimensions[[name]],
           here::here("results", "tables", "descriptives", paste0(name, ".tex"))))
       }
-      c(written, write_latex_table(missing_table_tex$quintiles,
+      c(written, write_latex_table(missing_table_tex$levels,
         here::here("results", "tables", "descriptives",
-          sprintf("missing_by_education_quintile_%d.tex", analysis_year))))
+          sprintf("missing_by_education_quintile_%d.tex", analysis_year)),
+        use_bytes = TRUE))
     }, format = "file"),
 
   targets::tar_target(census_table_data,
@@ -531,20 +541,25 @@ list(
     {
       list(census = latex_census_summary(census_table_data$census),
            bands_a = latex_distance_band_table(bands_dt = census_table_data$bands,
-             panel_cities = c("Bogota", "Mexico City")),
+             panel_cities = c("Bogota", "Mexico City"),
+             education_rows = names(band_education_shares)),
            bands_b = latex_distance_band_table(bands_dt = census_table_data$bands,
-             panel_cities = c("Santiago", "Sao Paulo")))
+             panel_cities = c("Santiago", "Sao Paulo"),
+             education_rows = names(band_education_shares)))
     }),
 
   targets::tar_target(render_census_tables,
     {
       c(
         write_latex_table(census_table_tex$census,
-          here::here("results", "tables", "descriptives", "census_summary_table.tex")),
+          here::here("results", "tables", "descriptives", "census_summary_table.tex"),
+          use_bytes = TRUE),
         write_latex_table(census_table_tex$bands_a,
-          here::here("results", "tables", "descriptives", "table_descriptives_a.tex")),
+          here::here("results", "tables", "descriptives", "table_descriptives_a.tex"),
+          use_bytes = TRUE),
         write_latex_table(census_table_tex$bands_b,
-          here::here("results", "tables", "descriptives", "table_descriptives_b.tex")))
+          here::here("results", "tables", "descriptives", "table_descriptives_b.tex"),
+          use_bytes = TRUE))
     }, format = "file"),
 
   targets::tar_target(descriptives,

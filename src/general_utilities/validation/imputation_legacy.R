@@ -4,7 +4,7 @@
 #' @Goal: Reproduce the coauthor's original hourly imputation, for comparison only.
 #
 #' @Description: The legacy pipeline's OLS gap filler, kept here so the public estimator
-#   in src/general_utilities/process/imputation.R carries no switch. Nothing in the
+#   in src/general_utilities/process_data/imputation.R carries no switch. Nothing in the
 #   paper's results path calls this; it exists so the Step 0-4 ladder can measure what
 #   the corrected estimator changed. Sourced by
 #   config_utils_validation_old_version.R; never sourced directly by a script.
@@ -39,7 +39,7 @@
 #
 #   Kept faithful on purpose: the point of the comparison is to measure this behaviour, so
 #   the defect must not be repaired here. The corrected estimator is
-#   impute_missing_hourly_ols() in src/general_utilities/process/imputation.R.
+#   impute_missing_hourly_ols() in src/general_utilities/process_data/imputation.R.
 #
 #' @Written_on : February 2026
 #' @Written_by : Marcos Paulo

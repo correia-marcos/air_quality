@@ -1,5 +1,6 @@
 # Preserved sources and source-control metadata must work without network or Git state.
-source(here::here("src", "general_utilities", "reproducibility.R"))
+source(here::here("src", "general_utilities", "source_provenance.R"))
+source(here::here("src", "general_utilities", "verification_cli.R"))
 
 test_that("source preflight lists missing files and acquisition instructions", {
   root <- tempfile("source_inputs_")

@@ -111,6 +111,8 @@ more concise, only harder to follow.
   `@details` — do not grow a paragraph mid-function. *Exempt:* the file header block and the
   `# ---` doc block above a `src/` function; those are the designated home and are long by
   design. Scripts follow the step-comment rule above instead.
+- **Doc blocks and comments describe the present.** What the code did before goes to the
+  implementation record ([rule](../../../AGENTS.md#writing-documentation)).
 - **Paths are always `here::here(...)`.** No absolute paths, no `setwd()`, no `~`.
 - **Setup belongs in Section I.** Source the required subject modules and settings
   explicitly. Modules may declare and attach their required installed packages at the

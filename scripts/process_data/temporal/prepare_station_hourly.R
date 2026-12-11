@@ -18,7 +18,7 @@
 # ========================================================================================
 # I: Import data
 # ========================================================================================
-source(here::here("src", "general_utilities", "process", "station_temporal.R"))
+source(here::here("src", "general_utilities", "process_data", "station_temporal.R"))
 source(here::here("config", "analysis_settings.R"))
 
 dir_stations <- here::here("data", "processed", "monitoring_stations_outliers")

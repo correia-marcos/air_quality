@@ -19,9 +19,9 @@
 # I: Import data
 # ========================================================================================
 source(here::here("src", "general_utilities", "base_utils.R"))
-source(here::here("src", "general_utilities", "plot", "timeseries_hourly.R"))
-source(here::here("src", "general_utilities", "process", "station_temporal.R"))
-source(here::here("src", "general_utilities", "plot", "exposure_figures.R"))
+source(here::here("src", "general_utilities", "tables_images", "timeseries_hourly.R"))
+source(here::here("src", "general_utilities", "process_data", "station_temporal.R"))
+source(here::here("src", "general_utilities", "tables_images", "exposure_figures.R"))
 source(here::here("src", "general_utilities", "theme_paper.R"))
 source(here::here("config", "analysis_settings.R"))
 set_paper_theme()
@@ -44,11 +44,11 @@ series_sao_paulo <- arrow::read_parquet(here::here(dir_series,
 # II: Process data
 # ========================================================================================
 ridge_bogota <- plot_hourly_ridgeline_pollution(df = series_bogota,
-  region_name = "Bogota", pollution_var = "pm25_stations") +
+  region_name = "Bogotá", pollution_var = "pm25_stations") +
   ggplot2::labs(title = NULL) + ggplot2::theme(plot.title = ggplot2::element_blank())
 
 ridge_cdmx <- plot_hourly_ridgeline_pollution(df = series_cdmx,
-  region_name = "Ciudad de México", pollution_var = "pm25_stations") +
+  region_name = "Mexico City", pollution_var = "pm25_stations") +
   ggplot2::labs(title = NULL) + ggplot2::theme(plot.title = ggplot2::element_blank())
 
 ridge_santiago <- plot_hourly_ridgeline_pollution(df = series_santiago,
@@ -60,8 +60,8 @@ ridge_sao_paulo <- plot_hourly_ridgeline_pollution(df = series_sao_paulo,
   ggplot2::labs(title = NULL) + ggplot2::theme(plot.title = ggplot2::element_blank())
 
 episodes_data_it2 <- dplyr::bind_rows(
-  compute_time_spans_above_target(series_bogota, "Bogota", "IT2"),
-  compute_time_spans_above_target(series_cdmx, "Ciudad de México", "IT2"),
+  compute_time_spans_above_target(series_bogota, "Bogotá", "IT2"),
+  compute_time_spans_above_target(series_cdmx, "Mexico City", "IT2"),
   compute_time_spans_above_target(series_santiago, "Santiago", "IT2"),
   compute_time_spans_above_target(series_sao_paulo, "São Paulo", "IT2"))
 episodes_it2 <- plot_episode_spans_ridgeline(episodes_data_it2, target = "IT2") +

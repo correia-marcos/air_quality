@@ -4,15 +4,17 @@
 #' @Goal: Render the appendix exposure tables by socioeconomic group.
 #
 #' @Description: Format four tables from saved 3 km exposure summaries and regressions.
-# Education uses quintiles; the income table accommodates CDMX quintiles and
-# São Paulo deciles.
+# Education uses the five groups, with each group's share of the adults; its p-value
+# tests adults below a bachelor's degree against the rest;
+# the income table accommodates CDMX quintiles and São Paulo deciles. The .tex files
+# keep the manuscript's file names.
 #
 #' @Summary:
 #   I.   Import data: source functions, set paths and read saved summaries.
 #   II.  Process data: format mean concentrations and hours above thresholds by group.
 #   III. Save outputs: write the education and income tables in that order.
 #
-#' @Date: September 2026
+#' @Date: November 2026
 #' @Author: Marcos
 # ========================================================================================
 
@@ -20,7 +22,7 @@
 # I: Import data
 # ========================================================================================
 source(here::here("src", "general_utilities", "base_utils.R"))
-source(here::here("src", "general_utilities", "plot", "latex_tables.R"))
+source(here::here("src", "general_utilities", "tables_images", "latex_tables.R"))
 source(here::here("config", "analysis_settings.R"))
 
 # The appendix tables report the exposure analysis's buffer
@@ -32,8 +34,8 @@ file_summary_edu <- here::here(dir_reg,
   sprintf("exposure_group_summaries_education_%dkm_%d.parquet", buffer_km, analysis_year))
 file_summary_inc <- here::here(dir_reg,
   sprintf("exposure_group_summaries_income_%dkm_%d.parquet", buffer_km, analysis_year))
-file_ci_edu <- here::here(dir_reg,
-  sprintf("exposure_ci_estimates_education_%dkm_%d.parquet", buffer_km, analysis_year))
+file_ci_bachelor <- here::here(dir_reg,
+  sprintf("exposure_ci_estimates_bachelor_%dkm_%d.parquet", buffer_km, analysis_year))
 file_ci_inc <- here::here(dir_reg,
   sprintf("exposure_ci_estimates_income_%dkm_%d.parquet", buffer_km, analysis_year))
 
@@ -44,22 +46,36 @@ out_hours_inc <- here::here(dir_tables, "table_hours_above_income_groups.tex")
 
 summary_edu <- data.table::as.data.table(arrow::read_parquet(file_summary_edu))
 summary_inc <- data.table::as.data.table(arrow::read_parquet(file_summary_inc))
-ci_edu      <- data.table::as.data.table(arrow::read_parquet(file_ci_edu))
+ci_bachelor <- data.table::as.data.table(arrow::read_parquet(file_ci_bachelor))
 ci_inc      <- data.table::as.data.table(arrow::read_parquet(file_ci_inc))
 
 # ========================================================================================
 # II: Process data
 # ========================================================================================
-tex_means_edu <- latex_exposure_means_by_group(summary_dt = summary_edu, ci_dt = ci_edu,
-  panel_cities = exposure_table_cities_edu, panel_labels = exposure_table_labels_edu,
-  n_groups = 5L)
+# Mean and median concentration and share of adults by education group; test adults
+# below a bachelor's degree against the rest
+tex_means_edu <- latex_exposure_means_by_group(summary_dt   = summary_edu,
+                                               test_dt      = ci_bachelor,
+                                               panel_cities = exposure_table_cities_edu,
+                                               panel_labels = exposure_table_labels_edu,
+                                               group_labels = education_group5_labels,
+                                               test_label   = paste("below bachelor's vs.",
+                                                                    "bachelor's or more"),
+                                               share_rows   = TRUE)
 
-tex_means_inc <- latex_exposure_means_by_group(summary_dt = summary_inc, ci_dt = ci_inc,
-  panel_cities = exposure_table_cities_inc, panel_labels = exposure_table_labels_inc,
-  n_groups = 10L)
+# Mean and median concentration by income group; test the lowest against the top group
+tex_means_inc <- latex_exposure_means_by_group(summary_dt   = summary_inc,
+                                               test_dt      = ci_inc,
+                                               panel_cities = exposure_table_cities_inc,
+                                               panel_labels = exposure_table_labels_inc,
+                                               group_labels = as.character(1:10),
+                                               test_label   = "lowest vs. top group")
 
-tex_hours_edu <- latex_exposure_hours_by_group(summary_dt = summary_edu,
-  panel_cities = exposure_table_cities_edu, panel_labels = exposure_table_labels_edu)
+# Hours above the interim targets by education level, then by income group
+tex_hours_edu <- latex_exposure_hours_by_group(summary_dt   = summary_edu,
+                                               panel_cities = exposure_table_cities_edu,
+                                               panel_labels = exposure_table_labels_edu,
+                                               group_labels = education_group5_labels)
 
 tex_hours_inc <- latex_exposure_hours_by_group(summary_dt = summary_inc,
   panel_cities = exposure_table_cities_inc, panel_labels = exposure_table_labels_inc)

@@ -11,8 +11,9 @@ of the canonical schema carry a `raw_` prefix, so the boundary is visible in the
 
 Contents: [1. Census micro](#1-census-micro) · [2. Census geo](#2-census-geo) ·
 [3. Stations & panels](#3-stations-and-panels) · [4. Native → canonical](#4-native--canonical-by-city) ·
-[5. Identifiers](#5-identifier-provenance) · [6. Deleted duplicates](#6-duplicate-columns-deleted) ·
-[7. Known gaps](#7-known-gaps)
+[5. Identifiers](#5-identifier-provenance) · [6. One column per value](#6-one-column-per-value) ·
+[7. Known gaps](#7-known-gaps) · [8. Observed station city-hours](#8-observed-station-city-hours) ·
+[9. Observed particulate quality fields](#9-observed-particulate-quality-fields)
 
 ---
 
@@ -25,14 +26,22 @@ One row per person. Path: `data/interim/census/<city_id>/census_*_individual*.pa
 | `geo_id` | character | Code of the geographic unit of analysis. Character always, so leading zeros survive a CSV round trip. |
 | `geo_level` | character | What kind of unit `geo_id` is: `manzana_censal`, `municipio`, `zona_censal`, `comuna`, `area_ponderacao`. |
 | `person_weight` | double | Census expansion factor for this person. `1` where the census ships no factor (Bogotá 2018, Santiago 2017, Santiago 2024) — those are full enumerations, not samples. |
-| `educ_years` | double | Completed years of schooling, harmonised to a common scale across cities. |
+| `educ_years` | double | Completed years of schooling, harmonised by completed level: 12 secondary, 17 bachelor's, 19 master's or specialization, 23 doctorate (§7). |
 | `income` | double | Monthly income, winsorised. `NA` where the census does not collect it (Bogotá, Santiago). |
 | `income_raw` | double | Income as the census shipped it, before winsorising. |
 | `adult` | double | 1 if the person is in the adult population used by every aggregation. |
 | `women`, `employed`, `indigena`, `hh_head`, `hh_head_women` | double | Indicator variables, 0/1. |
-| `no_education`, `high_school_incomplete`, `high_school_complete`, `college_incomplete`, `college_complete`, `graduate_educ` | double | Education-category indicators derived from `educ_years`. |
+| `no_education`, `high_school_incomplete`, `high_school_complete`, `college_incomplete`, `college_complete`, `graduate_educ` | double | 0/1 indicators of the six education levels, derived from `educ_years` by `assign_education_levels()`; `NA` where `educ_years` is missing. |
+| `edu_level` | integer | The education level, 1 None (0 years), 2 Below secondary (under 12), 3 Secondary (12), 4 Some tertiary (13–16), 5 Bachelor's (17), 6 Graduate (18 or more); `NA` where `educ_years` is missing. The paper's five groups and the other groupings map it (`education_group5_of_level` in `config/analysis_settings.R`). |
 | `comuna_id` | character | **Santiago 2017 only.** The commune — a *coarser* unit than `geo_id` (which is the zona censal). Named distinctly so it cannot be mistaken for the analysis unit. |
 | `raw_*` | varies | Provider-native columns kept for auditability. Each is an input to a derived column above, so the derivation is checkable. |
+
+The IDW stage's `*_indiv_groups.parquet` files carry every column above for the adults
+(25+), in census order, and add no group. The exposure recipes map `edu_level` to the
+paper's groupings and rank income with `assign_socio_group()`: `income_quintile` in Mexico
+City, `income_decile` in São Paulo. The legacy validation and the specification exercise
+cut the schooling quintile `edu_quintile` the same way: weighted quintiles of `educ_years`,
+tied values split by geographic code, then census order.
 
 ## 2. Census geo
 
@@ -51,8 +60,7 @@ One row per geographic unit. Path: `data/interim/census/<city_id>/*collapse*.par
 | `share_employed_pop`, `share_women_pop`, `share_indigena_pop`, … | double | `count_* / pop_total` — these are not conditional on reporting education. |
 
 `n_records` and `pop_total` are separate columns because they answer different questions: how many
-records support this cell, versus how many people it represents. Before this schema they were both
-called `n`/`weight` and were identical in three cities but not the fourth.
+records support this cell, versus how many people it represents.
 
 ## 3. Stations and panels
 
@@ -62,7 +70,16 @@ called `n`/`weight` and were identical in three cities but not the fourth.
 | `station_name` | character | Human-readable station label as the provider publishes it. |
 | `datetime` | timestamp | Observation timestamp. |
 | `pm10`, `pm25`, `ozone`, `no2`, `co`, `so2` | double | Hourly concentrations, µg/m³ (CO in mg/m³). |
-| `geo_id`, `station_id`, `distance_km` | | Distance-matrix schema, unchanged — it was already canonical. |
+| `geo_id`, `station_id`, `distance_km` | | Distance-matrix schema. |
+
+Bogotá uses the ending hour for district reports and for national intervals that
+fall within one clock hour. Thus SISAIRE 09:00–09:59 and RMCAB 10:00 share one
+label. An interval ending at midnight belongs to the following calendar date.
+When the national endpoint is missing, equals or precedes the start, or spans an
+hour boundary into the next hour, the reader retains the printed start rounded
+down to the hour. The monthly source comparison counts these unresolved intervals.
+It also reports valid pairs, unequal pairs and hours observed by only one source.
+RMCAB retains priority for the entire station–year–pollutant series, including its gaps.
 
 ## 4. Native → canonical, by city
 
@@ -75,21 +92,22 @@ dictionary stands alone.
 |---|---|---|---|
 | `GEO_ID` | `geo_id` | both | DANE MGN área/manzana censal code, 22 chars |
 | `fe` | `person_weight` | micro | injected as `1`; the 2018 CNPV is a full enumeration |
-| `escolaridad` | `educ_years` | micro | already years, not a raw code |
+| `escolaridad` | `educ_years` | micro | completed years from `P_NIVEL_ANOSR` and `PA_ASISTENCIA` (§7) |
+| `edad` | `age` | micro | age in years |
 | `weight` | `pop_total` | geo | |
-| `n` | *dropped* | geo | was identical to `weight` |
-| `COD_DANE_ANM`, `MUNI_CODE`, `COD_ENCUESTAS`, `P_SEXO`, `P_EDADR`, `P_NIVEL_ANOSR`, `P_TRABAJO`, `raw_group` | `raw_*` | micro | DANE source variables |
+| `COD_ENCUESTAS`, `P_SEXO`, `P_EDADR`, `P_NIVEL_ANOSR`, `PA_ASISTENCIA`, `P_TRABAJO`, `COD_DANE_ANM` | `raw_*` | micro | DANE source variables |
 
-### CDMX 2020 — `geo_level = "municipio"`
+### Mexico City 2020 — `geo_level = "municipio"`
 
 | Native | Canonical | File | Note |
 |---|---|---|---|
-| `CVE_MUN` | `geo_id` | both | INEGI key, 2-digit state + 3-digit municipality; **stored as double today**, becomes zero-padded character |
+| `CVE_MUN` | `geo_id` | both | INEGI key, 2-digit state + 3-digit municipality, zero-padded to 5 characters |
 | `FACTOR` | `person_weight` | micro | INEGI expansion factor; a real sample weight |
-| `escolaridad` | `educ_years` | micro | |
+| `escolaridad` | `educ_years` | micro | completed years from `NIVACAD`, `ESCOLARI` and `ESCOACUM` (§7) |
+| `edad` | `age` | micro | age in years |
+| `NIVACAD`, `ESCOLARI`, `ESCOACUM` | `raw_*` | micro | INEGI level, last grade approved and accumulated years |
 | `ingtrmen` | `income_raw` | micro & geo | |
 | `weight` | `pop_total` | geo | |
-| `n` | *dropped* | geo | identical to `weight` |
 
 ### Santiago 2017 — `geo_level = "zona_censal"`
 
@@ -98,42 +116,39 @@ dictionary stands alone.
 | `zona_id` | `geo_id` | both | `geocodigo`: CUT(5) + distrito(2) + área(1) + zona(3) |
 | `comuna` | `comuna_id` | micro | **coarser than `geo_id`** — joining on it would silently aggregate to commune level |
 | `fe` | `person_weight` | micro | injected as `1` |
-| `educ_years` | `educ_years` | micro | unchanged |
-| `escolaridad` | `raw_escolaridad` | micro | the raw census code — **differs from `educ_years` for 24,967 records**, so both are kept |
-| `p07`, `p08`, `p09`, `p14`, `p15`, `p16`, `p17`, `hogar_ref_id` | `raw_*` | micro | |
+| `educ_years` | `educ_years` | micro | completed years from `escolaridad`, `p15` and `p15a` (§7) |
+| `escolaridad` | `raw_escolaridad` | micro | raw INE schooling code; differs from `educ_years` whenever `p15a` marks a tertiary level as uncompleted (498,908 records) |
+| `hogar_ref_id`, `p07`, `p08`, `p09`, `p14`, `p15`, `p15a`, `p16`, `p17` | `raw_*` | micro | `p14` course, `p15` level, `p15a` level completed |
 | `weight` | `pop_total` | geo | |
-| `n` | `n_records` | geo | the one city where `n` was a genuine `dplyr::n()` count |
+| `n` | `n_records` | geo | record count per unit |
 
 ### Santiago 2024 — `geo_level = "comuna"`
 
 | Native | Canonical | File | Note |
 |---|---|---|---|
 | `comuna` | `geo_id` | micro | the analysis unit at this vintage |
-| `CUT` | `geo_id` | geo | Código Único Territorial — the same unit as `comuna`, renamed at `santiago.R:2528`. **Unifying these removes the only case that forced `run_idw_city()` to take two id parameters.** |
+| `CUT` | `geo_id` | geo | Código Único Territorial — the same commune unit as `comuna`, renamed in `santiago_process_census_2024()` (`santiago.R`) |
 | `fe` | `person_weight` | micro | injected as `1` |
-| `educ_years` | `educ_years` | micro | |
-| `escolaridad` | *dropped* | micro | verified identical to `educ_years` |
-| `parentesco`, `sexo`, `sit_fuerza_trabajo`, `p28_autoid_pueblo`, `edad_num` | `raw_*` | micro | |
+| `educ_years` | `educ_years` | micro | completed years from `escolaridad` and `cine11` (§7) |
+| `escolaridad`, `cine11`, `parentesco`, `sexo`, `sit_fuerza_trabajo`, `p28_autoid_pueblo` | `raw_*` | micro | INE source variables |
 | `weight` | `pop_total` | geo | |
-| `n` | *dropped* | geo | identical to `weight` |
 
 ### São Paulo 2010 — `geo_level = "area_ponderacao"`
 
 | Native | Canonical | File | Note |
 |---|---|---|---|
 | `code_weighting` | `geo_id` | both | IBGE Área de Ponderação, from census `V0011`; 13 digits, kept character |
-| `weight` | `person_weight` (micro) / `pop_total` (geo) | | the one city where the same native name plays both roles |
-| `years_schooling` | `educ_years` | micro | |
+| `weight` | `person_weight` (micro) / `pop_total` (geo) | | IBGE person expansion factor |
+| `years_schooling` | `educ_years` | micro | completed years from `V0628`, `V0629`, `V0631`–`V0634` (§7) |
 | `V6525` | `income_raw` | micro | |
-| `V0010`, `V1004`, `V0601`, `V0606`, `V0633`, `V0634`, `V0648`, `V6036`, `V6400` | `raw_*` | micro | IBGE source variables |
-| `n`, `total_adult_pop` | *dropped* | geo | both identical to `weight` |
+| `V0010`, `V1004`, `V0601`, `V0606`, `V0628`, `V0629`, `V0631`, `V0632`, `V0633`, `V0634`, `V0648`, `V6036`, `V6400` | `raw_*` | micro | IBGE source variables |
 
 ## 5. Identifier provenance
 
 | City | Native | What it is |
 |---|---|---|
 | Bogotá | `GEO_ID` | DANE *Marco Geoestadístico Nacional* área/manzana censal code, 22 characters, hierarchical. Rural sectors appear zero-filled in the census (`1100130070600000000000`) and un-filled spatially (`11001300706`) — reconciled by `reconcile_geo_ids()`. |
-| CDMX | `CVE_MUN` | INEGI municipality/alcaldía key. Spatial layers ship the padded string `"09002"`; the census ships the number `9002`. Reconciled by `canonical_geo_id(width = 5)`. |
+| Mexico City | `CVE_MUN` | INEGI municipality/alcaldía key. Spatial layers ship the padded string `"09002"`; the census ships the number `9002`. Reconciled by `canonical_geo_id(width = 5)`. |
 | Santiago | `zona_id` | Chilean *zona censal*: CUT(5) + distrito(2) + área(1) + zona(3). |
 | Santiago | `CUT` / `comuna` | *Código Único Territorial*, the 5-digit commune. The first five characters of `zona_id`. |
 | São Paulo | `code_weighting` | IBGE *Área de Ponderação*, the smallest unit at which the 2010 census sample is representative. |
@@ -161,106 +176,90 @@ both the columns and these five keys on every processed census file, so this tab
 claim rather than a description. It skips — with a message naming the script to run — when the
 census on disk has not been regenerated since the schema changed.
 
-## 6. Duplicate columns deleted
+## 6. One column per value
 
-Twenty-four columns in the collapsed files held values identical to another column in the same
-file. They were verified identical with `all.equal()` on the current data, not inferred from
-source, and the canonical schema keeps one name per group:
-
-| File | Identical groups | Deleted |
-|---|---|---|
-| `bogota_2018` collapsed | `weight == n`; `education_mean == escolaridad == escolaridad_avg`; `share_grad_pop == share_graduate_educ_pop`; `share_employed_pop == share_employed` | 5 |
-| `cdmx_extended_2020` collapsed | `weight == n`; `education_mean == escolaridad`; `income_mean == income`; `share_grad_pop == share_grad_educ_pop` | 4 |
-| `santiago_2017` collapsed | `n == weight`; `education_mean == avg_escolaridad` | 2 |
-| `santiago_2024` collapsed | `weight == n`; `education_mean == educ_years == avg_escolaridad`; `share_grad_pop == share_grad_educ_pop` | 4 |
-| `sao_paulo_2010` collapsed | `weight == n == total_adult_pop`; `education_mean == years_schooling == avg_escolaridad`; `income_mean == income`; `share_employed_pop == share_employed`; `share_women_pop == share_female`; `share_black_pop == share_black` | 8 |
-| `santiago_2024` micro | `escolaridad == educ_years` | 1 |
-
-A twin column carries no checkable information — there is nothing to verify, only an invariant
-nobody enforces. That is different from a `raw_*` column, which differs from its derived
-counterpart by a *transformation* a referee can check. Twins are deleted; `raw_*` is kept.
+No file holds two columns with identical values. A twin column carries no checkable
+information, only an invariant nobody enforces. A `raw_*` column differs from its derived
+counterpart by a *transformation* a referee can check, so it is kept: Santiago 2024's
+`raw_escolaridad` (INE's years) beside the completed-level `educ_years`, for example.
 
 ## 7. Known gaps
 
-### Education non-response is 15% in São Paulo and under 3% everywhere else
+### Education non-response is under 3% in every city
 
 Every education statistic is conditional on reporting (§2), following `old_appendix.tex:154`:
 values such as *"No informa"* **"are excluded from the harmonized variable."** How much population
-that excludes varies by more than an order of magnitude across the four cities, which matters when
-comparing `education_mean` between them:
+that excludes varies across the cities, which matters when comparing `education_mean` between them:
 
 | City | Adults with no education recorded |
 |---|---:|
-| São Paulo | 15.39% |
+| Santiago 2017 | 2.50% |
 | Bogotá | 2.07% |
-| Santiago 2024 | 0.87% |
-| CDMX | 0.37% |
-| Santiago 2017 | 0.00% |
+| Santiago 2024 | 0.83% |
+| Mexico City | 0.37% |
+| São Paulo | 0.00% |
 
-Where a unit has no reporting adult at all, `education_mean` is `NaN` — 51 Bogotá units, 423 people,
-0.0074% of the metro population. `assign_socio_group()` filters `!is.na(var)`, so those units are
+São Paulo's 0.00% includes the adults whom IBGE never asks the highest course; see the São
+Paulo paragraph of the next section.
+
+Where a unit has no reporting adult at all, `education_mean` is `NaN` — 51 Bogotá units, 423 adults,
+0.0074% of the metro adult population. `assign_socio_group()` filters `!is.na(var)`, so those units are
 left out of the education grouping rather than being counted as least-educated.
 
 How this denominator came to be settled, what it changed in each city, and how the legacy code
 handles the same question are in
-[`audits/census_processing/education_mean_weight_shadowing.md`](../audits/census_processing/education_mean_weight_shadowing.md).
+`doc/audits/census_processing/education_mean_weight_shadowing.md` (local, untracked).
 
-### The education-category indicators do not partition the population
+### Education levels by completed schooling
 
-The `count_*` / `share_*` education columns are, as of this writing, **written by the four city
-modules and read by nothing else in the repo.**
+Every census codes its education variables into completed years under
+the paper's rule: "12 years of education to high school completion, 17 years to a Bachelor's
+degree, 19 years to a Master's degree, and 23 years to a PhD degree." One function,
+`assign_education_levels()` (`src/general_utilities/process_data/education_levels.R`), then cuts the
+years into the six levels with the same cut points for every city: 0; under 12; 12; 13–16; 17;
+18 or more. The census files carry `edu_level` and the six bands, so every later stage reads
+them. Codes were checked against the codebooks: DANE CNPV 2018 (catalog 643), INEGI Censo 2020
+cuestionario ampliado (catalog 632), INE 2017 (the `variables_codificacion` table of the census
+database) and IBGE 2010 (Anexo 17.6). The full crosswalks are in
+`doc/paper/appendix_education_tables.tex`.
 
-The harmonised `educ_years` scale is anchored at 12 = secondary complete, 17 = bachelor's complete,
-19 = master's complete, 23 = doctorate (`doc/paper/old_appendix.tex:83-86`, stated identically for
-all four cities). The indicator bands were written against a source that records the *last year
-approved within a level*; they misfire on sources that record only *level + completed?*.
+| City | Source | Rule |
+|---|---|---|
+| Bogotá 2018 | `P_NIVEL_ANOSR` (level reached, no grade), `PA_ASISTENCIA` | ninguno or preescolar 0; básica primaria 5; básica secundaria 9; media 12; normalista 13; técnica or tecnológica 14; universitario 17; posgrado 19. An adult still attending (`PA_ASISTENCIA` 1) is one step below: media 11, técnica 13, universitario 14, posgrado 17 |
+| Mexico City 2020 | `NIVACAD`, `ESCOLARI`, `ESCOACUM` | `ESCOACUM` up to secundaria; preparatoria and technical or normal studies after secundaria capped at 12; technical studies after preparatoria 12 + grade; licenciatura and normal de licenciatura 12 + grade for 1–3 grades, 17 from 4; especialidad 19; maestría 17 after one grade, 19 from two; doctorado 19 for 1–3 grades, 23 from 4 |
+| Santiago 2017 | `escolaridad`, `p15`, `p15a` | INE years up to técnico superior; profesional 17 when completed, else INE years up to 16; magíster 19 or 17; doctorado 23 or 19; a missing `p15a` counts as not completed |
+| Santiago 2024 | `escolaridad`, `cine11` | completed bachelor's, master's and doctorate (`cine11` 9, 10, 11) 17, 19, 23; other INE years capped at 16 |
+| São Paulo 2010 | `V0628`, `V0629`, `V0631`–`V0634` | completed years from attendance, current course and highest course (see the São Paulo paragraph below) |
 
-**Bogotá 2018 — fixed.** `map_education_2018()` (`bogota.R:3439-3453`) emits
-{0, 5, 9, 11, 13, 14, 17, 19} from the recoded DANE variable `P_NIVEL_ANOSR`, but only four
-indicators were built: `no_education` (= 0), `high_school_complete` (11:12), `college_complete`
-(17), `graduate_educ` (≥ 18). Nothing covered 5, 9, 13 or 14, leaving **2,366,636 of 5,575,652
-adults (42.4%) in no category** and the four `share_*` columns summing to 0.576:
+Attendance sets the level only in Bogotá, whose file records neither a grade nor
+completion; São Paulo reads it to find the course of current students, whom `V0633` skips.
+Mexico City counts approved grades and Santiago records completion (`p15a` in 2017,
+`cine11` in 2024), so their attendance questions (`ASISTEN`, `p13`, `p33_edu_asiste`) add
+nothing, and none says which level a person attends.
 
-| `escolaridad` | DANE level | Adults | Share | Was | Now |
-|---|---|---|---|---|---|
-| 0 | Ninguno / Preescolar | 129,187 | 2.3% | `no_education` | `no_education` |
-| 5 | Básica primaria | 1,052,612 | 18.9% | *none* | `high_school_incomplete` |
-| 9 | Básica secundaria | 574,567 | 10.3% | *none* | `high_school_incomplete` |
-| 11 | Media académica / técnica | 1,576,962 | 28.3% | `high_school_complete` | `high_school_complete` |
-| 13 | Normalista | 26,064 | 0.5% | *none* | `college_incomplete` |
-| 14 | Técnica profesional / Tecnológica | 713,393 | 12.8% | *none* | `college_incomplete` |
-| 17 | Universitario | 1,050,158 | 18.8% | `college_complete` | `college_complete` |
-| 19 | Especialización / maestría / doctorado | 452,709 | 8.1% | `graduate_educ` | `graduate_educ` |
+In every city an unfinished master's or specialization is a bachelor's (17) and an
+unfinished doctorate a master's (19). Bogotá adults who left a level unfinished count as
+completing it: the public file has no grade.
 
-`high_school_incomplete` (1–10) and `college_incomplete` (13–16) were added, together with the
-matching `count_hs_inc` / `count_col_inc` and `share_hs_inc_pop` / `share_col_inc_pop`. Verified on
-the current micro file: every one of the 5,575,652 adults now falls in exactly one band and the six
-shares sum to 1. Note the `high_school_complete` band is `11:12` for Bogotá, not `12` alone —
-*media académica* and *media técnica* both map to 11 in the 2018 recode. The 2005 Bogotá function
-(`bogota.R:3184-3193`) already carried all six.
+**São Paulo.** IBGE asks the highest course (`V0633`) only of former students, which leaves
+out adults who never attended school (4.8% of adults, weighted) and adults still in school
+(11.0%). `sp_process_census_2010()` therefore also reads attendance (`V0628`) and the current
+course (`V0629`, with `V0631` and `V0632`) for adults 25+; see its `@details` and
+`doc/paper/appendix_sao_paulo_education.tex`. Unfinished graduação, left or still attended, is
+**14**: tertiary without a degree. A graduação student who already holds a degree
+(`V0632 == "1"`, which IBGE's own level `V6400` counts as *superior completo*) is 17. With these
+rules the six São Paulo levels held 10.2, 44.4, 23.0, 5.3, 14.2 and 2.9% of adults (weighted) on
+19 November 2026, and every level agrees with `V6400` except the 0.67% that IBGE leaves
+undetermined (médio students without a grade, coded below secondary). Tecnólogo degrees are
+completed graduação (17); the census cannot separate them.
 
-**São Paulo `college_incomplete` is always zero — and this is correct, not a defect.** The recode
-(`sao_paulo.R:1621-1651`) reproduces `doc/paper/old_appendix.tex:372-398` row for row: *Superior de
-graduação incompleto* (`V0633 == "11" & V0634 == "2"`) maps to **12** by design, so a person who
-started but did not finish a degree is credited with completed secondary. The observed values are
-{0, 2, 4.5, 5, 9, 12, 17, 19, 23}, so the `[13, 16]` band the indicator tests is unreachable — the
-Brazilian source records only level plus a completion flag, and the harmonisation deliberately
-collapses partial levels onto the anchors. The same is true of `[20, 22]`: *Doutorado incompleto*
-maps to 19. The band works for **Bogotá 2005**, whose variable does carry within-level detail
-(`Profesional 1…4` → 13, 14, 15, 16; `old_appendix.tex:97-154`) — which is where the definition
-came from.
-
-The code additions beyond the appendix are two blank-handling branches, `V0633 == "05" &
-is.na(V0634) ~ 2` and `V0633 == "06" & is.na(V0634) ~ 4.5`; 4.5 is the only non-integer the scale
-produces.
-
-**Not changed here.** Whether to add Bogotá's two missing indicators, and whether
-`college_incomplete` should exist at all for sources that cannot express it, are definitional
-decisions rather than naming ones.
+Some tertiary still means different attainment in each city: técnica, tecnológica and normalista
+in Bogotá; technical studies after preparatoria and unfinished licenciatura in Mexico City; técnico
+superior and unfinished profesional in Santiago; unfinished graduação in São Paulo.
 - **The 2005 Bogotá vintages** (`bogota_basic_2005`, `bogota_extended_2005`) are validation-track
   inputs whose structure deliberately mirrors the legacy pipeline. They are **not** converted to
   this schema.
-- **Income exists only for CDMX and São Paulo.** Bogotá's and Santiago's censuses do not collect it.
+- **Income exists only for Mexico City and São Paulo.** Bogotá's and Santiago's censuses do not collect it.
 
 During a recorded verification, canonical Parquet metadata additionally includes `verification_run` and `code_revision` when supplied by the run environment. Existing city/year/geography metadata is retained. Run-level SHA-256 inventories connect files to the recorded code and input versions; an unstamped historical file is not a verified baseline.
 
@@ -349,9 +348,7 @@ records (`<city>_screening_records.csv`) translate them into `source_files`, the
 the downloaded files behind each withheld reading. Empty links mean
 no identified contribution; they do not imply validation. Negative raw contributions
 already removed upstream appear as missing standardized inputs, so their losses must also
-be read from source diagnostics and preserved downloads. The old repeated diagnostic
-columns, duplicate statistical flag and QA state/eligibility/use fields are removed from
-newly generated cleaned panels. Existing historical evidence retains its original schema.
+be read from source diagnostics and preserved downloads.
 
 See [particulate screening](particulate_quality.md) for the rationale, parameters and
 remaining source-quality limitations.

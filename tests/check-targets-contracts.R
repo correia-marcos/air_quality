@@ -198,9 +198,9 @@ check_targets_contracts <- function() {
     check(paste0(city, "_census") %in%
       dependencies[[paste0(city, "_census_summary")]])
     check(paste0(city, "_census") %in%
-      dependencies[[paste0(city, "_quintile_availability")]])
+      dependencies[[paste0(city, "_education_availability")]])
     check(paste0(main_ids[[city]], "_distances") %in%
-      dependencies[[paste0(city, "_quintile_availability")]])
+      dependencies[[paste0(city, "_education_availability")]])
   }
   check(!"cdmx_config" %in% dependencies$bogota_geography)
   check(!"bogota_config" %in% dependencies$cdmx_geography)
@@ -208,21 +208,25 @@ check_targets_contracts <- function() {
   check(identical(e$manuscript_city_config(cfg), cfg))
   cfg$out_dir <- work
   fails(e$manuscript_city_config(cfg), "canonical data/interim root")
-  idw_calls <- function(expr) {
+  find_calls <- function(expr, fn) {
     if (!is.call(expr)) return(list())
-    if (identical(expr[[1]], as.name("run_idw_city"))) return(list(expr))
-    unlist(lapply(as.list(expr)[-1], idw_calls), recursive = FALSE)
+    if (identical(expr[[1]], as.name(fn))) return(list(expr))
+    unlist(lapply(as.list(expr)[-1], find_calls, fn = fn), recursive = FALSE)
   }
+  # One interpolation per city target; groups are not assigned there.
   for (id in unname(main_ids)) {
-    calls <- idw_calls(plan[[paste0(id, "_idw")]]$command)
-    income <- if (id == "cdmx_2020") 5L else if (id == "sao_paulo_2010") 10L else 0L
-    check(length(calls) == if (income > 0L) 2L else 1L)
-    check(identical(calls[[1]][["n_groups"]], 5L))
+    calls <- find_calls(plan[[paste0(id, "_idw")]]$command, "run_idw_city")
+    check(length(calls) == 1L)
     check(identical(calls[[1]][["city_id"]], id))
-    if (income > 0L) {
-      check(identical(calls[[2]][["n_groups"]], income))
-      check(isTRUE(calls[[2]][["reuse_exposure"]]))
-    }
+  }
+  # Income is ranked where it is estimated: CDMX quintiles, Sao Paulo deciles.
+  income <- c(cdmx_2020 = 5L, sao_paulo_2010 = 10L)
+  income_targets <- c("_income_estimates", "_income_estimates_5km")
+  for (id in names(income)) for (suffix in income_targets) {
+    calls <- find_calls(plan[[paste0(id, suffix)]]$command, "assign_socio_group")
+    check(length(calls) == 1L)
+    check(identical(calls[[1]][["n"]], income[[id]]))
+    check(paste0(id, "_adults") %in% dependencies[[paste0(id, suffix)]])
   }
   manifest <- read.csv(here::here("config", "paper_artifacts.csv"))
   check(all(sub("[.]R$", "", basename(manifest$producer_script)) %in% names(plan)))

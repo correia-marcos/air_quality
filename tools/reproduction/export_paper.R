@@ -16,7 +16,7 @@
 # ============================================================================================
 # I: Settings and inputs
 # ============================================================================================
-source(here::here("src", "general_utilities", "reproducibility.R"))
+source(here::here("src", "general_utilities", "paper_export.R"))
 args <- commandArgs(trailingOnly = TRUE)
 if ("--help" %in% args) {
   cat(paste0("Rscript tools/reproduction/export_paper.R --destination DIR ",

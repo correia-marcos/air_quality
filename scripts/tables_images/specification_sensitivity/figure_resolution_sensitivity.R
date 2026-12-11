@@ -23,7 +23,7 @@
 # Load the functions, their packages and the declared variants.
 source(here::here("src", "general_utilities", "config_utils_resolution.R"))
 source(here::here("src", "general_utilities", "config_utils_plot_tables.R"))
-source(here::here("src", "general_utilities", "plot", "specification_sensitivity",
+source(here::here("src", "general_utilities", "tables_images", "specification_sensitivity",
                   "resolution_workflow.R"))
 source(here::here("config", "analysis_settings.R"))
 

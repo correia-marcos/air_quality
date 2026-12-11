@@ -16,7 +16,8 @@ make_bogota_census_fixture <- function(root) {
     P_SEXO = c("1", rep("2", 10), NA, "1", "2", "1", "2", "1", "2", "2"),
     P_EDADR = c(NA, rep("6", 11), "5", rep("6", 6)),
     P_NIVEL_ANOSR = c("2", "10", as.character(1:9), NA, "8", NA, "1", "1",
-      "9", "3", "5"), P_TRABAJO = "1", unused = "ignored source field")
+      "9", "3", "5"), PA_ASISTENCIA = "2", P_TRABAJO = "1",
+    unused = "ignored source field")
   geography <- data.frame(
     COD_ENCUESTAS = c(persons$COD_ENCUESTAS[1:14], "outside", "dup", "dup", "dup", NA),
     COD_DANE_ANM = c(rep(ids[1], 12), ids[2], ids[4], "9900100000000000000001",
@@ -61,12 +62,12 @@ test_that("streamed Bogotá census matches hand-computed records and reporting a
     expect_equal(micro[is.na(raw_COD_ENCUESTAS), .N], 1L)
     expect_true(all(nchar(micro$geo_id) == 22L))
 
-    # The ten schooling levels contribute 99 years; the missing-key adult adds 11.
+    # The ten schooling levels contribute 101 years; the missing-key adult adds 12.
     known <- collapsed[geo_id == fixture$ids[1]]
     expect_equal(known$pop_total, 12)
     expect_equal(known$n_records, 12L)
     expect_equal(known$pop_educ_known, 11)
-    expect_equal(known$education_mean, 110 / 11)
+    expect_equal(known$education_mean, 113 / 11)
     bands <- c("count_no_ed", "count_hs_inc", "count_hs_com", "count_col_inc",
       "count_col_com", "count_grad")
     expect_equal(unname(as.numeric(known[, ..bands])), c(2, 2, 3, 2, 1, 1))
@@ -112,7 +113,7 @@ test_that("empty metropolitan and adult samples still write inspectable census f
   expect_true(all(c("geo_id", "person_weight", "educ_years", "raw_COD_DANE_ANM") %in%
     names(arrow::read_parquet(paths[["individual"]]))))
   child <- data.frame(COD_ENCUESTAS = "child", P_SEXO = "2", P_EDADR = "5",
-    P_NIVEL_ANOSR = "8", P_TRABAJO = "1")
+    P_NIVEL_ANOSR = "8", PA_ASISTENCIA = "2", P_TRABAJO = "1")
   write.csv(child, file.path(fixture$inputs$bogota, "CNPV2018_5PER_fixture.CSV"),
     row.names = FALSE, quote = FALSE)
   children <- env$bogota_harmonize_census_2018_data(list(bogota = fixture$inputs$bogota),

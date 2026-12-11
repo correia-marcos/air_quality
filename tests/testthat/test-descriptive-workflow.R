@@ -1,6 +1,6 @@
 test_that("missingness describes stored rows and saves all dimensions separately", {
   e <- new.env(parent = globalenv())
-  sys.source(here::here("src/general_utilities/process/diagnostics.R"), e)
+  sys.source(here::here("src/general_utilities/process_data/diagnostics.R"), e)
   root <- tempfile("missingness-"); dir.create(root)
   on.exit(unlink(root, recursive = TRUE), add = TRUE)
   panel <- file.path(root, "panel"); dir.create(panel)
@@ -57,7 +57,11 @@ test_that("descriptive targets track city inputs and regenerate individual check
     year = c(2023L, 2023L, 2023L, 2022L),
     pm10 = c(10, NA, 40, 90), pm25 = c(NA, 5, 8, 10))
   census <- data.frame(geo_id = c("a", "b"), person_weight = c(2, 1),
-                       educ_years = c(5, 15))
+                       educ_years = c(5, 15), adult = 1,
+                       no_education = 0, high_school_incomplete = c(1, 0),
+                       high_school_complete = 0, college_incomplete = c(0, 1),
+                       college_complete = 0, graduate_educ = 0,
+                       edu_level = c(2L, 4L))
   distances <- data.frame(geo_id = c("a", "b"), station = c("A", "B"),
                            distance_km = c(1, 2))
   quote_text <- function(x) encodeString(x, quote = '"')
@@ -87,11 +91,11 @@ test_that("descriptive targets track city inputs and regenerate individual check
     envir = new.env(parent = globalenv()))
   city_summaries <- paste0("^(bogota|cdmx|santiago|sao_paulo)_(missing_(raw|clean)",
     "(_files)?|station_counts|who_exceedances|threshold_exceedances|",
-    "quintile_availability|census_summary)$")
+    "education_availability|census_summary)$")
   combined <- c("station_counts_summary", "who_exceedance_summary",
-    "threshold_exceedance_summary", "quintile_availability_summary", "census_summary",
+    "threshold_exceedance_summary", "education_availability_summary", "census_summary",
     "station_counts_files", "who_exceedance_file", "threshold_exceedance_files",
-    "quintile_availability_files", "census_summary_files", "missing_dimension_files",
+    "education_availability_files", "census_summary_files", "missing_dimension_files",
     "compute_descriptive_tables")
   stages <- manifest$name[grepl(city_summaries, manifest$name) |
                             manifest$name %in% combined]
@@ -111,8 +115,9 @@ test_that("descriptive targets track city inputs and regenerate individual check
       ", quote(", paste(deparse(command), collapse = "\n"), "), format = ",
       quote_text(row$format), ", packages = 'data.table')"))
   }
-  modules <- here::here("src/general_utilities", c("base_utils.R", "process/geo_ids.R",
-    "process/diagnostics.R", "process/station_socio.R", "process/exposure_regressions.R"))
+  modules <- here::here("src/general_utilities", c("base_utils.R", "process_data/geo_ids.R",
+    "process_data/diagnostics.R", "process_data/station_socio.R",
+    "process_data/exposure_regressions.R"))
   write_pipeline <- function(year = 2023L, alter_counts = FALSE) {
     writeLines(c(paste0("source(", quote_text(modules), ")"),
       paste0("source(", quote_text(here::here("config/analysis_settings.R")), ")"),

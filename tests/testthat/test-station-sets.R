@@ -46,6 +46,30 @@ test_that("the both-pollutant rule and the month rule keep the intended networks
   expect_error(station_set_members(r, require = "no2"))
 })
 
+test_that("the declared month rules keep stations by months with a valid hour", {
+  hour <- function(m) as.POSIXct(sprintf("2023-%02d-15 12:00:00", m), tz = "UTC")
+  # s_full reports every month; s_nine misses three; s_six misses six, and its other
+  # hours in a reporting month do not add months.
+  panel <- data.table::rbindlist(list(
+    data.table::data.table(station = "s_full", datetime = hour(1:12), pm10 = 10),
+    data.table::data.table(station = "s_nine", datetime = hour(1:12),
+                           pm10 = c(rep(10, 9), NA, NA, NA)),
+    data.table::data.table(station = "s_six", datetime = c(hour(1:12), hour(1) + 3600),
+                           pm10 = c(rep(10, 6), rep(NA, 6), 10))))
+  r <- station_reporting(panel, pollutants = "pm10")
+  kept <- function(n) station_set_members(r, min_months = n)[in_set == TRUE, station]
+
+  sets <- new.env()
+  sys.source(here::here("config", "analysis_settings.R"), sets)
+  rules <- vapply(sets$resolution_station_sets, function(s) s$min_months, integer(1))
+  expect_identical(rules[c("six_months", "nine_months", "twelve_months")],
+                   c(six_months = 6L, nine_months = 9L, twelve_months = 12L))
+
+  expect_setequal(kept(rules[["six_months"]]), c("s_full", "s_nine", "s_six"))
+  expect_setequal(kept(rules[["nine_months"]]), c("s_full", "s_nine"))
+  expect_identical(kept(rules[["twelve_months"]]), "s_full")
+})
+
 test_that("restricting the panel blanks only the readings outside the set", {
   panel <- station_sets_toy()
   members <- station_set_members(station_reporting(panel), c("pm10", "pm25"), 1L)

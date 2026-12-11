@@ -1,161 +1,149 @@
 # Inequality in Air Pollution Monitoring and Exposure
 
-Replication repository for *Inequality in Air Pollution Monitoring and Exposure:
-Evidence from Four Latin American Cities*. It analyzes monitoring coverage and pollutant
-exposure across Bogotá, Mexico City, Santiago, and São Paulo.
+This repository is the replication package for *Inequality in Air Pollution Monitoring and Exposure: 
+Evidence from Four Latin American Cities* (Bogotá, Mexico City, Santiago, and São Paulo). The 
+paper studies how ground air-quality monitoring (station presence, continuity, and redundancy)
+and exposure vary across socio-economic groups. It uses 2023 PM10 and PM2.5 data for 25+ adults,
+grouped by highest level of education completed. In Mexico City and São Paulo, it also compares 
+income groups. Exposure is estimated by interpolating cleaned hourly station readings to census 
+units with inverse-distance weighting (IDW).
+
+This repository is organized around one principle: **a reader should be able to open any script
+in RStudio, run a few lines, inspect the named objects, and see what the paper actually
+computes without first learning how the pipeline works.** At the same time, a single command
+rebuilds every manuscript figure and table from scratch inside a locked container. While
+doing so it also checks all 330 analytical products against a reviewed snapshot.
+New to the repository's terms? Start with the [10-term glossary](doc/reference/glossary.md).
+
+## How the pieces work together
+
+Reproducibility breaks when any single piece of the software stack drifts. Five tools each
+pin one part — and they only work together:
+
+- **Git** pins the exact code and settings at a named commit.
+- **`renv`** (`renv.lock`) pins every R package version.
+- **Docker** pins the operating system, R version, and spatial libraries (GDAL, GEOS,
+  PROJ). A *container* is a self-contained Linux snapshot packaging those exact libraries
+  and R packages so the code runs the same way on any machine.
+- **`targets`** (`_targets.R`, `config/targets/`) runs every manuscript step in dependency
+  order and rebuilds only what changed.
+- **Separate download scripts** (`scripts/download_data/`) acquire provider files online
+  into `data/downloads/` once, so all analytical processing runs completely offline.
+
+None of these guarantees repeatability alone: pinned R code still shifts under a different
+GDAL or OS version; a container cannot rebuild offline if a provider changes a download
+URL; and loose scripts run by hand risk mixing stale and fresh tables. Together, they keep
+inputs, code, packages, system libraries, and build order locked.
 
 ## Current status
 
-The repository records a reproducible workflow; it does not yet establish complete
-scientific reproduction. That claim requires declared source inputs, a fresh isolated run,
-revision-matched numerical comparisons, and review of plot data and rendering. Historical
-outputs are not a reviewed baseline. See [doc/HOW_TO_RUN.md](doc/HOW_TO_RUN.md) for the
-current procedure and limitations.
+The reference environment is the Docker image. On 2–4 December 2026, two isolated Docker
+rebuilds of revision `94bb08b` established and confirmed a reviewed
+[baseline](doc/reference/glossary.md) across all **330** registered products in
+[`config/verification_comparisons.csv`](config/verification_comparisons.csv) (tables
+byte-identical, numerical tables and plotted figure layers within derived rounding bounds,
+and all 176 figure PDFs pixel-identical page for page) and exported all **128** manuscript
+artifacts in [`config/paper_artifacts.csv`](config/paper_artifacts.csv). Every run and
+comparison is recorded in the
+[implementation record](doc/planning/implementation-record.md).
 
-The reference environment is the Docker image. A result counts as reproduced when an
-isolated run from the image matches a reviewed baseline from the same image. A reviewed
-baseline from the isolated run of 19 November 2026 is registered, and a second isolated
-run of the same revision matched all 341 registered products: tables exactly, data and the
-data each figure draws within the rounding bound. The paper's figures and tables are
-exported from a verified run; `results/` holds the latest local build, which agrees with
-the image to within 2 × 10⁻¹⁰. The
-[implementation record](doc/planning/implementation-record.md) lists every run and
-comparison. Independent reproduction by someone else is a separate claim.
+- Because the current documentation and structural cleanup wave lands after `94bb08b`, a
+  new revision-matched release baseline is cut once the final commit of this wave lands.
+- The local `results/` directory predates the 30 November 2026 Bogotá hour-interval fix
+  (8 of 24 tables differ from the 4 December verified run).
+- Matching a reviewed baseline proves computational repeatability on these inputs, not
+  that the scientific specification is correct.
+- Independent reproduction by another researcher on another machine is a separate claim.
+- Restricted or non-redistributable provider files are not distributed in this repository.
 
-Choose a route:
+## Data availability and provenance
 
-| Goal | Start here |
-|---|---|
-| Find documentation by audience or topic | [Documentation index](doc/README.md) |
-| Learn the repository as a student | [First run](doc/guides/first-run.md) |
-| Run the analysis script by script in RStudio | [Run order](doc/guides/run-order.md), [scripts map](scripts/README.md) |
-| Contribute changes | [Contributor guide](doc/guides/contributing.md) |
-| Assess repository evidence and limitations | [Repository review, September 2026](doc/REPO_REVIEW.md), [review catalog](doc/reviews/README.md) |
-| Study specification sensitivity (geographic support, IDW buffer and exponent) | [Supporting analysis guide](doc/RESOLUTION_SENSITIVITY.md) |
-| Reproduce manuscript outputs | [Run and verify](doc/HOW_TO_RUN.md#manuscript-pipeline) |
-| Run optional satellite comparisons | [Supporting analyses](doc/HOW_TO_RUN.md#supporting-analyses) |
-| Develop or acquire inputs | [Development and acquisition](doc/HOW_TO_RUN.md#development-and-acquisition) |
-| Record an isolated release check | [Isolated batch verification](doc/HOW_TO_RUN.md#isolated-batch-verification) |
+All original files (`data/downloads/`, `data/raw/`, `data/_legacy/`) are read-only
+*inputs of record*: processing scripts read them with `allow_download = FALSE` and never
+overwrite them. Each root, provider, access note, and acquisition script is listed in
+[`config/input_sources.csv`](config/input_sources.csv).
 
-## Repository layout
+- **Ground stations and census microdata** come from public national and municipal agencies
+  in Colombia (DANE, RMCAB, SISAIRE), Mexico (INEGI, SINAICA), Chile (INE, SINCA), and
+  Brazil (IBGE, CETESB/QUALAR). Some inputs have changing provider endpoints, restricted
+  laboratory access, or non-redistributable terms; confirm redistribution rights with each
+  provider.
+- **Optional satellite comparisons** use NASA MERRA-2 granules, which require a free NASA
+  Earthdata account configured outside the repository (never committed).
+- See [Input preparation](doc/HOW_TO_RUN.md#input-preparation) for exact preservation
+  paths and `.source.json` provenance sidecars.
+
+## Computational requirements
+
+- **Portable synthetic tests (no source data needed):** R 4.6.1 with `renv::restore()`,
+  running in ~1 minute on any standard laptop (`Rscript tests/testthat.R --mode=synthetic`).
+- **Full isolated Docker verification:** Docker Desktop (or Linux Docker) with **at least
+  24 GB of RAM assigned to Docker** (leaving ~8 GB for the host operating system); full
+  rebuild takes ~2 hours (peaking near 22.8–23.0 GB at 24 GB Docker RAM). DuckDB sizes
+  itself automatically (`idw_duckdb_mem_gb <- "auto"` in `config/analysis_settings.R`).
+  Details in [Machine memory](doc/HOW_TO_RUN.md#machine-memory).
+
+## Where to find every figure, table, and script
+
+- **Every manuscript figure and table → its exact producing script:**
+  [`config/paper_artifacts.csv`](config/paper_artifacts.csv) (117 figures + 11 tables).
+- **Script-by-script RStudio execution order:**
+  [Run order](doc/guides/run-order.md) and [Scripts map](scripts/README.md).
+- **Variable definitions and education crosswalks:**
+  [Data dictionary](doc/reference/data_dictionary.md).
+- **Worked-by-hand method checks:**
+  [IDW exposure](doc/reference/idw_golden_test.md) and
+  [Outlier cleaning](doc/reference/outlier_cleaning.md).
 
 ```text
-src/                 Reusable R functions
-scripts/             Recipes by stage and analysis (map in scripts/README.md)
-data/downloads/      Preserved acquired source files (ignored; inputs of record)
-data/raw/            Authorized original inputs (ignored; inputs of record)
-data/interim/        Regenerated intermediate data, including prepared geography
-data/processed/      Regenerated analytical products
-results/             Regenerated figures and tables
-config/paper_artifacts.csv  Manuscript artifact paths and producing scripts
-doc/HOW_TO_RUN.md    Operational instructions and reproduction limits
-doc/ai/              Shared guidance for coding assistants
-tools/harness/       Optional Claude/Codex development-tooling policy
+src/                        Reusable R functions (sourcing never downloads or runs analysis)
+scripts/                    Recipes by stage (download_data/, process_data/, tables_images/)
+config/analysis_settings.R  Shared analytical choices as plain named values
+config/paper_artifacts.csv  128 manuscript artifacts mapped to producing scripts
+config/targets/             Manuscript targets modules (launched via _targets.R)
+data/                       downloads/ raw/ interim/ processed/ _legacy/ (git-ignored)
+results/                    figures/ and tables/, organized by analysis
+doc/                        Human guides & reference (doc/README.md); agent rules (doc/ai/)
+tools/                      Verification, paper export, link checks, harness adapters
 ```
 
-`src/` contains reusable logic; `scripts/` runs it. The targets graph (`_targets.R`, with
-one module per analysis in `config/targets/`) calls the same functions in dependency order.
+## Instructions to replicators
 
-## Inputs and geography
-
-External acquisition is a separate, online step. Keep authorized downloads and provider
-responses under `data/downloads/`, with their requested year/version, retrieval date and
-checksum. City processing then prepares the geographic layers it needs from those local
-sources, with downloads disabled. A missing source must be acquired through the relevant
-download script; a pre-existing generated layer is not a substitute for preparation.
-
-The isolated verifier mounts `data/raw/`, `data/downloads/`, and `data/_legacy/` read-only
-and disables runtime networking. This tests whether declared local inputs are sufficient;
-it does not acquire data. Some sources have access restrictions or changing providers, so
-availability and redistribution rights remain separate requirements.
-
-MERRA-2 acquisition requires NASA Earthdata access. Configure credentials outside the
-repository and follow the acquisition guidance in [doc/HOW_TO_RUN.md](doc/HOW_TO_RUN.md).
-Do not commit credentials or source inputs.
-
-## Containers
-
-Three Compose files serve distinct uses:
-
-| Command | Use |
-|---|---|
-| `docker compose up --build` | Interactive RStudio with live project code for development. |
-| `docker compose --profile acquisition up --build` | Development plus Selenium for acquisition scripts that need a browser. |
-| `docker compose -f docker-compose.release.yml up --build` | Interactive RStudio using code baked into the image, with source inputs read-only. |
-| `Rscript tools/reproduction/verify.R --full` | Batch-only isolated verification with fresh derived outputs and no runtime network. |
-
-`--build` brings the image up to date with the current code; without it, Compose reuses
-the last image it built, however old. The containers keep their own targets store in
-`_targets_docker/`.
-
-**Memory.** The full manuscript run needs far more memory than Docker Desktop's default.
-Before `verify.R --full`, give Docker as much as the computer can spare, leaving about
-8 GB for the system (Docker Desktop → Settings → Resources → Memory; 48 GB on a 64 GB
-machine is recommended). The IDW steps size DuckDB to whatever memory the machine or
-container has (`idw_duckdb_mem_gb <- "auto"` in `config/analysis_settings.R`).
-The verifier prints Docker's memory before it starts and the run's peak memory at the end;
-see [machine memory](doc/HOW_TO_RUN.md#machine-memory).
-
-Copy `.env.example` to `.env` only for interactive RStudio settings. The verification
-container uses neither credentials nor Selenium. `renv.lock` controls R packages; image
-identity, code revision, lockfile hash, installed versions, and source inventories provide
-the environment evidence. There is no active dated package-repository setting.
-
-## Manuscript pipeline
-
-After authorized inputs have been acquired, run from the repository root:
+Run all commands from the repository root:
 
 ```sh
-Rscript scripts/run_pipeline.R
-# or, in R:
-source(here::here("scripts", "run_pipeline.R"))
-```
-
-Through the targets graph it builds city processing, the core analysis, station-only hourly
-preparation, manuscript figures and tables, and the reported robustness checks; later
-builds rerun only what changed. The appendix uses city-hour means of available observed metropolitan stations from the
-current cleaned partitions. Missing hours break pollution episodes. MERRA-2 is optional.
-To run the same recipes one at a time in RStudio, follow the
-[run order](doc/guides/run-order.md).
-
-Optional satellite extraction and comparisons run separately, after current station and
-geography products and additional satellite/NASA inputs are available; their commands are
-in [supporting analyses](doc/HOW_TO_RUN.md#supporting-analyses).
-
-```mermaid
-flowchart TD
-  D[Online acquisition through existing functions] --> I[Preserved source inputs]
-  I --> P[City processing: prepare geography, stations and census]
-  P --> A[Distances, outliers, exposure and robustness]
-  A --> F[Manuscript figures and tables]
-  A --> H[Observed station city-hour summaries]
-  H --> F
-  H --> S[Optional satellite comparisons]
-  N[Additional satellite and NASA inputs] --> S
-  L[Legacy inputs] --> V[Separate legacy validation]
-  B[Offline release verification] -. records and checks .-> P
-  B -. compares and reviews .-> F
-```
-
-## Checks and export
-
-```sh
+# 1. Portable check of core math and contracts (no source data required)
 Rscript tests/testthat.R --mode=synthetic
-Rscript tools/reproduction/verify.R
+
+# 2. Full isolated Docker verification (rebuilds everything offline and compares 330 products)
 Rscript tools/reproduction/verify.R --full
+
+# 3. Local manuscript build via targets (requires preserved inputs in data/downloads/)
+Rscript scripts/run_pipeline.R
 ```
 
-Passing tests or a completed run are evidence for the checks that actually ran; they do not
-by themselves establish scientific or independent reproduction. The verifier records inputs,
-outputs, environment details, failures, and comparison limitations. Export selected artifacts
-with `tools/reproduction/export_paper.R`; see the operational guide for commands and constraints.
+To inspect one stage interactively in RStudio without touching `targets`, open
+`Coding.Rproj` and step through any recipe in [Run order](doc/guides/run-order.md).
 
-## Contributing and citation
+### Choose a guide
 
-Keep scientific specifications and inputs of record unchanged unless explicitly authorized.
-Coding agents start at [AGENTS.md](AGENTS.md); its detail is in [doc/ai](doc/ai/README.md). The project
-is released under the [MIT License](LICENSE.md); cite the repository and related publication
-when reusing its methods or results.
+| If you want to… | Start here |
+|---|---|
+| Verify a run, inspect memory limits, or export tables/figures | [Run, verify, and export](doc/HOW_TO_RUN.md) |
+| Browse all documentation by audience | [Documentation index](doc/README.md) |
+| Look up repository terminology | [10-term glossary](doc/reference/glossary.md) |
+| Walk through a small toy example first (student) | [First run](doc/guides/first-run.md) |
+| Follow every manuscript script in RStudio | [Run order](doc/guides/run-order.md) |
+| Inspect scientific decisions and open evidence | [Evidence index](doc/ai/evidence.md) |
+| Read the optional specification-sensitivity study | [Specification sensitivity](doc/RESOLUTION_SENSITIVITY.md) |
+| Read the dated repository assessment | [Repository review, 21 September 2026](doc/reviews/repository/2026-09-21.md), [review catalog](doc/reviews/README.md) |
+| Contribute code or configure an AI coding assistant | [Contributor guide](doc/guides/contributing.md), [AGENTS.md](AGENTS.md) |
+
+## Citation, license, and contact
+
+Authors: Marcos Paulo, Bridget Hoffmann, Patricio Dominguez, and Maria Paula Medina.
+Citation metadata is in [`CITATION.cff`](CITATION.cff); code is released under the
+[MIT License](LICENSE.md).
 
 Contact: Bridget Hoffmann, Inter-American Development Bank,
 [bridgeth@iadb.org](mailto:bridgeth@iadb.org).

@@ -9,5 +9,5 @@ does not turn a research note into a procedure audit or confer review status.
 
 For reviewed public material, link or propose a sanitized document in the appropriate
 guide/reference location. The current public supporting-analysis guide is
-[geographic-resolution sensitivity](../RESOLUTION_SENSITIVITY.md). Preserve its definitions
+[specification sensitivity](../RESOLUTION_SENSITIVITY.md). Preserve its definitions
 and empirical qualifications; new publication or manuscript changes need their own scope.

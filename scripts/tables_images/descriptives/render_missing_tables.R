@@ -5,8 +5,9 @@
 #
 #' @Description: Use the cleaned panels, which hold every calendar hour, for the station,
 # month and hour tables; their missing shares include readings removed by cleaning. The
-# education table reports available readings in each quintile, grouped as set by
-# missing_quintile_method in config/analysis_settings.R.
+# education table reports the available readings of the adults in each education group,
+# grouped as set by missing_group_method in config/analysis_settings.R. The .tex keeps
+# the manuscript's file name.
 #
 #' @Summary:
 #   I.   Import data: source functions, set paths and read saved summaries.
@@ -21,7 +22,7 @@
 # I: Import data
 # ========================================================================================
 source(here::here("src", "general_utilities", "base_utils.R"))
-source(here::here("src", "general_utilities", "plot", "latex_tables.R"))
+source(here::here("src", "general_utilities", "tables_images", "latex_tables.R"))
 source(here::here("config", "analysis_settings.R"))
 
 dir_missing <- here::here("data", "processed", "missing_proportions")
@@ -34,13 +35,13 @@ stems <- unlist(lapply(missing_table_dimensions, function(dimension) {
 }))
 files_missing <- here::here(dir_missing, paste0(stems, ".parquet"))
 out_missing   <- here::here(dir_tables, paste0(stems, ".tex"))
-file_quintile <- here::here(dir_missing,
-  sprintf("missing_by_education_quintile_%d.parquet", analysis_year))
-out_quintile <- here::here(dir_tables,
+file_group <- here::here(dir_missing,
+  sprintf("missing_by_education_group_%d.parquet", analysis_year))
+out_group  <- here::here(dir_tables,
   sprintf("missing_by_education_quintile_%d.tex", analysis_year))
 
-missing_tables      <- setNames(lapply(files_missing, arrow::read_parquet), stems)
-missing_by_quintile <- arrow::read_parquet(file_quintile)
+missing_tables   <- setNames(lapply(files_missing, arrow::read_parquet), stems)
+missing_by_group <- arrow::read_parquet(file_group)
 
 # ========================================================================================
 # II: Process data
@@ -59,7 +60,9 @@ for (dimension in missing_table_dimensions) {
   }
 }
 
-tex_quintile <- latex_missing_by_quintile(dt = missing_by_quintile)
+# Format availability by education group, one column per group
+tex_group <- latex_missing_by_group(dt           = missing_by_group,
+                                    group_labels = education_group5_labels)
 
 # ========================================================================================
 # III: Save outputs
@@ -67,4 +70,4 @@ tex_quintile <- latex_missing_by_quintile(dt = missing_by_quintile)
 for (i in seq_along(stems)) {
   write_latex_table(tex_missing[[stems[i]]], out_missing[i])
 }
-write_latex_table(tex_quintile, out_quintile)
+write_latex_table(tex_group, out_group, use_bytes = TRUE)
