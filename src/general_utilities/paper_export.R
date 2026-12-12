@@ -15,6 +15,7 @@
 #   4. export_paper_artifacts
 #   5. prepare_paper_export
 #   6. manuscript_references
+#   7. require_verified_export_source
 #
 #' @Date: December 2026
 #' @Author: Marcos Paulo
@@ -267,4 +268,78 @@ manuscript_references <- function(path) {
   }
   read_tex(path)
   list(artifacts = unique(refs), files = visited, issues = unique(issues))
+}
+
+# ----------------------------------------------------------------------------------------
+# Function: require_verified_export_source
+#
+#' @param source_root character; run directory passed to `--source`, holding `report.json`.
+#' @param manifest    optional validated manifest data frame; when supplied alongside a
+#   recorded `outputs.csv`, checks every mapped artifact's on-disk SHA-256 against the
+#   verified run inventory.
+#' @return Named list with `revision`, `code_sha256`, `report_path`, and
+#   `outputs_checked`, invisibly; stops if the run is unverified or artifacts drifted.
+#' @details Enforces that manuscript exports come from a passing isolated verification run
+#   (`reproduction_verified = TRUE` in both host and nested container reports when both
+#   exist) whose exported artifacts still match the SHA-256 hashes recorded during the run.
+# ----------------------------------------------------------------------------------------
+require_verified_export_source <- function(source_root, manifest = NULL) {
+  root <- normalizePath(source_root, mustWork = TRUE)
+  outer_path <- file.path(root, "report.json")
+  if (!file.exists(outer_path)) {
+    stop("Export source has no verification report (", outer_path, "). ",
+         "Run `Rscript tools/reproduction/verify.R --full` and pass ",
+         "--source data/verification/<verified-run>, or pass --allow-unverified ",
+         "to intentionally export a working draft.", call. = FALSE)
+  }
+  outer <- jsonlite::read_json(outer_path, simplifyVector = TRUE)
+  if (!isTRUE(outer$reproduction_verified)) {
+    stop("Export source is not a verified run (`reproduction_verified` is not TRUE in ",
+         outer_path, "). Inspect its findings or pass --allow-unverified to ",
+         "intentionally export a working draft.", call. = FALSE)
+  }
+  inner_path <- file.path(root, "report", "report.json")
+  if (file.exists(inner_path)) {
+    inner <- jsonlite::read_json(inner_path, simplifyVector = TRUE)
+    if (!isTRUE(inner$reproduction_verified)) {
+      stop("Nested container report is not verified (`reproduction_verified` is not TRUE ",
+           "in ", inner_path, ").", call. = FALSE)
+    }
+  }
+  outputs_path <- file.path(root, "report", "outputs.csv")
+  if (!file.exists(outputs_path)) outputs_path <- file.path(root, "outputs.csv")
+  outputs_checked <- FALSE
+  if (!is.null(manifest) && file.exists(outputs_path)) {
+    manifest <- validate_artifact_manifest(manifest)
+    recorded <- utils::read.csv(outputs_path, stringsAsFactors = FALSE)
+    if (!all(c("path", "sha256") %in% names(recorded))) {
+      stop("Verified outputs inventory lacks required path/sha256 columns: ",
+           outputs_path, call. = FALSE)
+    }
+    idx <- match(manifest$source_path, recorded$path)
+    if (anyNA(idx)) {
+      stop("Artifact(s) missing from verified run outputs inventory: ",
+           paste(manifest$source_path[is.na(idx)], collapse = ", "), call. = FALSE)
+    }
+    paths <- vapply(manifest$source_path, function(p) {
+      contained_path(root, p)
+    }, character(1))
+    missing <- !file.exists(paths) | dir.exists(paths)
+    if (any(missing)) {
+      stop("Missing artifact(s): ",
+           paste(manifest$source_path[missing], collapse = ", "), call. = FALSE)
+    }
+    actual <- vapply(paths, digest::digest, character(1), algo = "sha256", file = TRUE)
+    drifted <- actual != recorded$sha256[idx]
+    if (any(drifted)) {
+      stop("Artifact(s) changed after verification: ",
+           paste(manifest$source_path[drifted], collapse = ", "), call. = FALSE)
+    }
+    outputs_checked <- TRUE
+  }
+  invisible(list(
+    revision        = if (is.null(outer$revision)) "unrecorded" else outer$revision,
+    code_sha256     = if (is.null(outer$code_sha256)) NA_character_ else outer$code_sha256,
+    report_path     = outer_path,
+    outputs_checked = outputs_checked))
 }
