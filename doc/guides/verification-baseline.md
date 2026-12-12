@@ -1,11 +1,17 @@
 # Comparison baseline
 
-A baseline is a reviewed copy of the products of one isolated run: every registered table,
-dataset and the data each figure draws. `verify.R --full` rebuilds the paper and compares
-each product with it ([run and verify](../HOW_TO_RUN.md#isolated-batch-verification)).
-This guide is for the people who maintain the baseline: what is compared, the rule for
-numbers, and how a new baseline is made and reviewed. It sits in
-`data/verification/baseline/`, which Git does not track.
+A baseline is a human-reviewed snapshot of every registered table, dataset, and figure's
+plotted data from one isolated run. Once checks and manuscript revisions conclude, the
+installed baseline represents the vetted results reported in the paper — `verify.R --full`
+compares every rebuild against it
+([isolated batch verification](../HOW_TO_RUN.md#isolated-batch-verification)), and
+`tools/reproduction/export_paper.R` requires a passing verified run before delivering
+files to the manuscript.
+
+This maintainer guide explains **what** is compared, **why** the rounding rule is derived
+from floating-point arithmetic, and **how** to review, install, and archive a release
+baseline. The baseline itself lives in `data/verification/baseline/`, which Git does not
+track.
 
 ## What the verifier compares
 
@@ -13,7 +19,7 @@ The comparison registry (`config/verification_comparisons.csv`) has one row for 
 product the verifier scans. `verification_product_paths()` scans every Parquet and CSV file
 under `data/processed/`, the GeoPackages under `data/interim/geospatial_data/`, the station
 CSVs under `data/interim/monitoring_stations/` and every table under `results/tables/`.
-Two kinds of file are left out because they cannot match a baseline by design. The input
+Two kinds of file are left out because they cannot match a baseline by design (which?). The input
 fingerprints (`_audit/input_partitions.csv`) record file bytes. The export inventory
 (`data/processed/paper/`) records absolute paths and the PDFs' checksums. Every run reports
 any other product without a row as "Uncompared analytical products", including a run
@@ -206,3 +212,21 @@ Rasterise each run's `results/figures/` PDFs with the same Poppler `pdftoppm` ve
 resolution. Record the version, the resolution and the share of differing pixels per page,
 then set `rendering_reviewed`. Pixels are a check on drawing, not numerical evidence; the
 numbers are in the plot layers.
+
+## Archiving a verified Docker image
+
+To archive a verified Docker image by its immutable content digest rather than a mutable
+tag (for release preservation or handoff to an independent replicator):
+
+```sh
+docker image inspect air-monitoring-verification:local --format '{{.Id}}'
+docker save -o air-monitoring-tested-image.tar air-monitoring-verification:local
+shasum -a 256 air-monitoring-tested-image.tar
+```
+
+## Maintaining the dependency lockfile
+
+`renv/settings.json` uses explicit snapshots with `snapshot.dev = TRUE`, so `DESCRIPTION`
+`Suggests` (including `testthat`) enter `renv.lock`. Runtime dependencies remain in
+`Imports`, `Depends`, and `LinkingTo`. Update `renv.lock` only via `renv`, reviewing
+analytical package changes separately from test-only additions.

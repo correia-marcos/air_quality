@@ -1,7 +1,7 @@
 # Glossary
 
-Here we provide precise definitions of the ten repository-specific terms used across the README,
-operational guides, and verification reports.
+Use this reference page to look up the ten repository-specific terms used across the
+README, how-to guides, and verification reports.
 
 1. **Inputs of record:** The preserved original source files (`data/raw/`,
    `data/downloads/`, `data/_legacy/`) and R package lockfile (`renv.lock`) that the
@@ -16,8 +16,9 @@ operational guides, and verification reports.
    inside the Docker container with inputs of record mounted read-only, empty output
    directories, and network access disabled.
 5. **Baseline:** A human-reviewed snapshot of every registered table, dataset, and figure's
-   plotted data from one isolated run, kept locally under `data/verification/baseline/` to
-   check later runs against.
+   plotted data from one isolated run, kept locally under `data/verification/baseline/`.
+   Once manuscript checks and edits conclude, the installed baseline represents the vetted
+   results reported in the paper, and later runs are evaluated against it.
 6. **Revision-matched:** Tied to one exact Git commit and code checksum so the verifier
    confirms a run used the exact code that produced the reviewed baseline.
 7. **Comparison registry & export manifest:** Two CSV maps in `config/`:

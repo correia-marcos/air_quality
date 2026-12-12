@@ -3,8 +3,13 @@
 Start with the route that matches your role. New to repository terms such as *baseline*,
 *isolated run*, or *plot layers*? Read the [10-term glossary](reference/glossary.md) first.
 
-Computational repeatability, numerical agreement, scientific validity, and independent
-reproduction are separate claims.
+In this repository, we run automated tests, isolated rebuilds and reviewed baseline
+matches. We argue that all those tools help peer review individually, but they all
+establish different things: tests check individual functions on toy cases, an
+isolated rebuilds controls for every portion of software definitions that can alter
+a machine's running a given code and a baseline match shows computational
+repeatability on these inputs. The scientific validity is only evaluated through
+peer review ([why verification has four layers](HOW_TO_RUN.md#verification-what-it-checks-and-how-to-run-it)).
 
 ## Routes by reader
 
@@ -33,12 +38,17 @@ The repository separates documents by how often they are read:
 
 ## Where documents belong
 
-- `guides/`: task-oriented how-to guides (`first-run.md`, `run-order.md`,
-  `verification-baseline.md`, `contributing.md`, `procedure-audit.md`).
-- `reference/`: lookup definitions (`glossary.md`, `data_dictionary.md`,
+Following the [Diátaxis](https://diataxis.fr) separation between learning, task steps,
+lookup reference, and dated records:
+
+- `guides/`: task-oriented **how-to guides** (`run-order.md`, `verification-baseline.md`,
+  `contributing.md`, `procedure-audit.md`) and the hands-on starter **tutorial**
+  (`first-run.md`).
+- `reference/`: terse **lookup reference** (`glossary.md`, `data_dictionary.md`,
   `particulate_quality.md`) and worked-by-hand method checks (`idw_golden_test.md`,
   `outlier_cleaning.md`).
-- `planning/`: dated implementation history ([implementation record](planning/implementation-record.md)),
+- `planning/`: dated **records** — implementation history
+  ([implementation record](planning/implementation-record.md)),
   [remaining work](planning/remaining-work.md), [deletion candidates](planning/deletion-candidates.md),
   and the [targets migration record](planning/targets-migration.md). Inclusion in
   `planning/` is not implementation authorization.

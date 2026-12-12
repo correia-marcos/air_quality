@@ -52,7 +52,8 @@ comparison is recorded in the
 - The local `results/` directory predates the 30 November 2026 Bogotá hour-interval fix
   (8 of 24 tables differ from the 4 December verified run).
 - Matching a reviewed baseline proves computational repeatability on these inputs, not
-  that the scientific specification is correct.
+  that the scientific specification is correct — scientific validity is evaluated through
+  peer review and the documented methods, which repeatable results support.
 - Independent reproduction by another researcher on another machine is a separate claim.
 - Restricted or non-redistributable provider files are not distributed in this repository.
 

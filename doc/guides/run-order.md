@@ -1,10 +1,15 @@
 # Run the analysis script by script
 
-This guide lists every recipe that produces the paper's results, in an order that works, so
-you can run them one at a time in RStudio and inspect what each one creates. The recipes are
-grouped by analysis, the same names used by the folders in
-[`scripts/`](../../scripts/README.md). Each analysis's figures and tables come right after
-its processing.
+**Why use this guide.** Use this how-to guide when you want to inspect the paper step by
+step in RStudio — opening one script, seeing the named objects it builds, and tracing
+exactly how each table or figure is computed. (To rebuild everything automatically, use
+[`scripts/run_pipeline.R`](../HOW_TO_RUN.md#manuscript-pipeline); to verify all 330
+products offline in Docker, use
+[`verify.R --full`](../HOW_TO_RUN.md#isolated-batch-verification).)
+
+The 36 manuscript recipes below are listed in an execution order that works and grouped by
+analysis, matching the folders in [`scripts/`](../../scripts/README.md). Each analysis's
+figures and tables come right after its processing.
 
 ## Before you start
 
