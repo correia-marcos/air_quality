@@ -3,20 +3,20 @@
 Start with the route that matches your role. New to repository terms such as *baseline*,
 *isolated run*, or *plot layers*? Read the [10-term glossary](reference/glossary.md) first.
 
-In this repository, we run automated tests, isolated rebuilds and reviewed baseline
-matches. We argue that all those tools help peer review individually, but they all
-establish different things: tests check individual functions on toy cases, an
-isolated rebuilds controls for every portion of software definitions that can alter
-a machine's running a given code and a baseline match shows computational
-repeatability on these inputs. The scientific validity is only evaluated through
-peer review ([why verification has four layers](HOW_TO_RUN.md#verification-what-it-checks-and-how-to-run-it)).
+In this repository, we run automated tests, isolated rebuilds, and reviewed baseline
+matches. We argue that all those tools help peer review individually, but they establish
+different things: tests check individual functions on toy cases, an isolated rebuild
+controls every software layer that can alter how a machine runs the code, and a baseline
+match shows computational repeatability on these inputs. Scientific validity is evaluated
+through peer review and clear documentation
+([why verification has four layers](HOW_TO_RUN.md#verification-what-it-checks-and-how-to-run-it)).
 
 ## Routes by reader
 
 | Reader or task | Route |
 |---|---|
 | **Reviewer / referee** | 1. [Artifact manifest](../config/paper_artifacts.csv) & [run order](guides/run-order.md) *(which script makes each figure and table)* → 2. [Run, verify, and export](HOW_TO_RUN.md) *(how to verify and what a match shows)* → 3. [Data dictionary](reference/data_dictionary.md), [IDW worked example](reference/idw_golden_test.md), [outlier cleaning](reference/outlier_cleaning.md), and [particulate screening](reference/particulate_quality.md) → 4. [Evidence and decisions](ai/evidence.md) |
-| **Student / first encounter** | [First run](guides/first-run.md) → [glossary](reference/glossary.md) → [run order](guides/run-order.md) → [data dictionary](reference/data_dictionary.md) → [IDW](reference/idw_golden_test.md) and [outlier](reference/outlier_cleaning.md) worked examples |
+| **Student / first encounter** | [Setup & acquisition](guides/setup-and-acquisition.md) → [first run](guides/first-run.md) → [glossary](reference/glossary.md) → [run order](guides/run-order.md) → [data dictionary](reference/data_dictionary.md) → [IDW](reference/idw_golden_test.md) and [outlier](reference/outlier_cleaning.md) worked examples |
 | **Maintainer / release** | [Comparison baseline & rounding rule](guides/verification-baseline.md) → [remaining work](planning/remaining-work.md) → [implementation record](planning/implementation-record.md) → [deletion candidates](planning/deletion-candidates.md) |
 | **New contributor** | [Contributing](guides/contributing.md) → [agent instructions](../AGENTS.md) → [architecture](ai/architecture.md) |
 | **Procedure audit** | [Human guide](guides/procedure-audit.md) → [canonical workflow](ai/workflows/audit-procedure.md) → [report template](reviews/procedure-template.md) |
@@ -41,9 +41,9 @@ The repository separates documents by how often they are read:
 Following the [Diátaxis](https://diataxis.fr) separation between learning, task steps,
 lookup reference, and dated records:
 
-- `guides/`: task-oriented **how-to guides** (`run-order.md`, `verification-baseline.md`,
-  `contributing.md`, `procedure-audit.md`) and the hands-on starter **tutorial**
-  (`first-run.md`).
+- `guides/`: task-oriented **how-to guides** (`setup-and-acquisition.md`, `run-order.md`,
+  `verification-baseline.md`, `contributing.md`, `procedure-audit.md`) and the hands-on
+  starter **tutorial** (`first-run.md`).
 - `reference/`: terse **lookup reference** (`glossary.md`, `data_dictionary.md`,
   `particulate_quality.md`) and worked-by-hand method checks (`idw_golden_test.md`,
   `outlier_cleaning.md`).

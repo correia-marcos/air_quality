@@ -13,8 +13,8 @@ figures and tables come right after its processing.
 
 ## Before you start
 
-- Open `Coding.Rproj` with the restored project environment
-  ([setup](../HOW_TO_RUN.md#development-and-acquisition)).
+- Open `Coding.Rproj` with the restored project environment — locally or via browser
+  RStudio in Docker ([setup and data acquisition](setup-and-acquisition.md)).
 - The preserved source files must already be in `data/downloads/`. Processing never
   downloads; the download recipes in
   [`scripts/download_data/inputs/`](../../scripts/download_data/inputs/) acquire them

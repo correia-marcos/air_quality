@@ -60,8 +60,9 @@ comparison is recorded in the
 ## Data availability and provenance
 
 All original files (`data/downloads/`, `data/raw/`, `data/_legacy/`) are read-only
-*inputs of record*: processing scripts read them with `allow_download = FALSE` and never
-overwrite them. Each root, provider, access note, and acquisition script is listed in
+*inputs of record*: processing scripts contain no download code — they read only from
+preserved local files and never overwrite them. Each root, provider, access note, and
+acquisition script is listed in
 [`config/input_sources.csv`](config/input_sources.csv).
 
 - **Ground stations and census microdata** come from public national and municipal agencies
@@ -71,8 +72,8 @@ overwrite them. Each root, provider, access note, and acquisition script is list
   provider.
 - **Optional satellite comparisons** use NASA MERRA-2 granules, which require a free NASA
   Earthdata account configured outside the repository (never committed).
-- See [Input preparation](doc/HOW_TO_RUN.md#input-preparation) for exact preservation
-  paths and `.source.json` provenance sidecars.
+- See [Setup and data acquisition](doc/guides/setup-and-acquisition.md#online-acquisition-and-input-preparation)
+  for exact preservation paths and automatic `.source.json` provenance receipts.
 
 ## Computational requirements
 
@@ -130,6 +131,7 @@ To inspect one stage interactively in RStudio without touching `targets`, open
 
 | If you want to… | Start here |
 |---|---|
+| Set up R/`renv`, launch browser RStudio in Docker, or download data | [Setup and data acquisition](doc/guides/setup-and-acquisition.md) |
 | Verify a run, inspect memory limits, or export tables/figures | [Run, verify, and export](doc/HOW_TO_RUN.md) |
 | Browse all documentation by audience | [Documentation index](doc/README.md) |
 | Look up repository terminology | [10-term glossary](doc/reference/glossary.md) |

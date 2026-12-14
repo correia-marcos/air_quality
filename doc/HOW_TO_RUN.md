@@ -1,16 +1,20 @@
 # Run, verify, and export
 
-Navigation: [documentation index](README.md) · [glossary](reference/glossary.md) ·
-[first run](guides/first-run.md) · [run order](guides/run-order.md) ·
-[data dictionary](reference/data_dictionary.md) ·
+Navigation: [documentation index](README.md) · [setup & acquisition](guides/setup-and-acquisition.md) ·
+[glossary](reference/glossary.md) · [first run](guides/first-run.md) ·
+[run order](guides/run-order.md) · [data dictionary](reference/data_dictionary.md) ·
 [comparison baseline](guides/verification-baseline.md) ·
 [specification sensitivity](RESOLUTION_SENSITIVITY.md).
 
-This how-to guide covers the three operational jobs in order:
-**1. Running the repository** and how the four run modes differ;
-**2. Verification**, that is, what each check establishes and how to run it;
+This how-to guide covers the three core operational jobs in order:
+**1. Running the repository** (and how the four run modes differ);
+**2. Verification** (what each layer establishes and how to run it); and
 **3. Exporting results to the manuscript**, followed by brief pointers to optional
 supporting analyses.
+
+> **First time setting up?** Need to install R 4.6.1 and run `renv::restore()`, launch
+> interactive browser RStudio in Docker (`http://localhost:8787`), or download source data
+> into `data/downloads/`? Start with [Setup and data acquisition](guides/setup-and-acquisition.md).
 
 ---
 
@@ -19,151 +23,25 @@ supporting analyses.
 **Why four ways exist.** Different readers need different guarantees: a student or referee
 inspecting one calculation wants to step through a single script in RStudio (hopefully,
 with a good first impression), whereas a release check needs a clean-room rebuild inside
-Docker. Every mode calls the same scientific functions in `src/` and settings in `config/analysis_settings.R`.
+Docker. Every mode calls the same scientific functions in `src/` and settings in
+`config/analysis_settings.R`, and every processing script runs completely offline from
+preserved files in `data/downloads/`.
 
 | Mode | Command / entry point | What it does | When to use it |
 |---|---|---|---|
 | **Standalone scripts** | Open any file in `scripts/` in RStudio | Runs one stage at a time and exposes named intermediate objects | Reading, auditing, or modifying one step interactively |
 | **Local `targets` pipeline** | `Rscript scripts/run_pipeline.R` | Runs every manuscript step in dependency order, skipping unchanged steps | Rebuilding the manuscript locally during development |
-| **Interactive Docker** | `docker compose up --build` | Opens RStudio inside the locked Linux container (`renv` + spatial stack) | Working interactively with the exact reference software |
+| **Interactive Docker** | `docker compose up --build`, then open `http://localhost:8787` | Runs RStudio Server in your browser inside the locked Linux container | Working interactively with the exact reference software |
 | **Isolated verification** | `Rscript tools/reproduction/verify.R --full` | Rebuilds everything from scratch offline in Docker and checks 330 products | Referee verification and release baseline checks |
-
-### Development and acquisition
-
-#### Local R setup
-
-Restore the locked R package library before running scripts locally:
-
-```r
-renv::restore()
-```
-
-Use an R binary matching the restored library. On macOS arm64, this project's library uses
-Framework R 4.6.1 (`/Library/Frameworks/R.framework/Versions/4.6/Resources/bin/Rscript`).
-Check `R.home()`, `Sys.which("Rscript")`, `.libPaths()`, and `sessionInfo()` in both
-terminal and RStudio rather than upgrading packages to mask a binary mismatch.
-
-#### Interactive Docker Compose
-
-Use Docker Compose when you want RStudio with the exact Linux operating system, R version,
-and spatial libraries (GDAL, GEOS, PROJ) pinned by `Dockerfile`:
-
-```sh
-docker compose up --build                               # live-code RStudio for development
-docker compose --profile acquisition up --build         # development + Selenium for scraping
-docker compose -f docker-compose.release.yml up --build # image-baked RStudio, read-only inputs
-```
-
-Pass `--build` whenever the code or `Dockerfile` changes (without it, Compose reuses its
-last cached image). Copy `.env.example` to `.env` only for interactive RStudio settings;
-keep NASA Earthdata and provider credentials outside the repository.
-
-#### Online acquisition
-
-**Why downloading is separate.** Provider portals change URLs and files over time. Keeping
-downloads in `scripts/download_data/inputs/` lets you fetch authorized provider files into
-`data/downloads/` once, so all analytical processing runs offline from those preserved
-files.
-
-Treat `data/raw/`, `data/downloads/`, `data/_legacy/`, and `renv.lock` as read-only
-*inputs of record*. File hashes record which local file was used; they do not confer
-redistribution rights or certify equivalence to an unavailable earlier provider version.
-
-### Input preparation
-
-City processing prepares geographic layers from preserved local archives with
-`allow_download = FALSE`: missing sources stop with an actionable error instead of
-contacting a provider or silently reusing stale derived files.
-
-To rebuild cleanly from preserved sources:
-
-1. Acquire authorized sources online into `data/downloads/`.
-2. Preserve the downloaded files alongside their `.source.json` metadata sidecars.
-3. Start from empty `data/interim/`, `data/processed/`, and `results/` folders (or run
-   `verify.R --full`, which isolates them automatically).
-4. Run city processing or `Rscript scripts/run_pipeline.R` offline.
-
-Santiago's `censo2017` database and São Paulo's `censobr` population file are declared
-local sources; processing never reads an unmanaged package cache.
-
-#### Acquiring missing geographic or package-managed census sources only
-
-To preserve those four sources without re-running station downloads:
-
-```r
-source(here::here("src", "general_utilities", "config_utils_download_data.R"))
-source(here::here("src", "city_specific", "registry.R"))
-source(here::here("src", "city_specific", "santiago.R"))
-santiago_download_metro_area_2017(allow_download = TRUE)
-santiago_acquire_census_2017()
-
-source(here::here("src", "city_specific", "sao_paulo.R"))
-sao_paulo_download_weighting_areas(
-  keep_municipality = sao_paulo_cfg$cities_in_metro, allow_download = TRUE)
-sao_paulo_acquire_census_2010()
-```
-
-Existing copies are reused unless `overwrite_source = TRUE` (geography) or
-`overwrite = TRUE` (census). You can also preserve an already-cached local file offline
-with checksum verification:
-
-```r
-santiago_acquire_census_2017(local_source = "/path/to/censo2017_duckdb_v155.sql")
-sao_paulo_acquire_census_2010(local_source = "/path/to/2010_population_v0.5.0.parquet")
-```
-
-| Source | Preserved location under `data/downloads/` |
-|---|---|
-| Santiago 2017 ArcGIS responses | `santiago/metro_area/2017/GRAN_SANTIAGO_13_metro.geojson`, `GRAN_SANTIAGO_13_zonas.geojson`, `GRAN_SANTIAGO_13_count.json` |
-| São Paulo 2010 weighting areas (unfiltered) | `sao_paulo/metro_area/sp_weighting_areas_2010.rds` |
-| Santiago 2017 census database | `santiago/census/2017/censo2017.duckdb` |
-| São Paulo 2010 population Parquet | `sao_paulo/census/2010_population.parquet` |
-
-New acquisitions write `.source.json` sidecars recording provider, requested version,
-acquisition timestamp, and SHA-256 (preserved cache copies record preservation time
-separately; older archives without sidecars leave retrieval dates unknown). The verifier's
-`preparation-inputs.csv` checks these four prerequisites before rebuilding.
-
-### Manuscript pipeline
-
-Once preserved inputs are in `data/downloads/`, build every manuscript output locally:
-
-```sh
-Rscript scripts/run_pipeline.R
-# or, inside RStudio:
-source(here::here("scripts", "run_pipeline.R"))
-```
-
-This runs the manuscript [targets graph](#the-targets-graph) (`_targets.R` and
-`config/targets/`): city processing, distances, outlier cleaning, descriptives,
-monitoring, exposure, imputation, station-only hourly temporal profiles, all four
-robustness checks (`buffer_5km`, `individual_regression`, `education_group3`,
-`education_level6`), manuscript figures and tables, and `verification_records`
-(particulate screening records, imputation counts, and IT2 episodes checked by the
-verifier).
-
-Because `targets` tracks content hashes rather than timestamps, reruns skip unchanged
-steps. Build a single stage or preview what would rerun:
-
-```sh
-Rscript scripts/run_targets.R robustness
-Rscript scripts/run_targets.R all --outdated
-```
-
-The temporal appendix reads the cleaned observed station partitions for `analysis_year`
-(no imputation or satellite inputs needed): `prepare_station_hourly.R` computes city-hour
-PM2.5 means and `figure_station_temporal.R` draws the four ridgelines, the IT2 episode
-figure, and `episodes_it2_<year>.csv` (missing hours break episodes; values ≥ 50 µg/m³
-count toward IT2).
 
 ### Inspecting the analysis in RStudio
 
 Every manuscript step has a standalone recipe in `scripts/` calling the same functions as
 the targets graph. Follow [Run order](guides/run-order.md) to step through them one at a
-time. If you do not have preserved city inputs locally, start with the synthetic
-[first-run tutorial](guides/first-run.md).
+time. If you do not have preserved city inputs locally yet, start with the 1-minute
+synthetic [first-run tutorial](guides/first-run.md).
 
-For a concrete walkthrough, open `Coding.Rproj` and then
+For a concrete walkthrough on real data, open `Coding.Rproj` and then
 `scripts/process_data/inputs/generate_distance_matrices.R`:
 
 1. Run **Section I** to load functions, settings, and the eight geographic/station files.
@@ -197,6 +75,38 @@ census_2018_summary <- arrow::read_parquet(census_2018[["collapsed"]])
   `checks` in `estimate_design_a_grid.R`.
 - **Legacy validation:** `compare_bogota.R` exposes comparison objects read by
   `bogota_report.qmd`.
+
+### Manuscript pipeline
+
+Once preserved inputs are in `data/downloads/`, build every manuscript output locally:
+
+```sh
+Rscript scripts/run_pipeline.R
+# or, inside RStudio:
+source(here::here("scripts", "run_pipeline.R"))
+```
+
+This runs the manuscript [targets graph](#the-targets-graph) (`_targets.R` and
+`config/targets/`): city processing, distances, outlier cleaning, descriptives,
+monitoring, exposure, imputation, station-only hourly temporal profiles, all four
+robustness checks (`buffer_5km`, `individual_regression`, `education_group3`,
+`education_level6`), manuscript figures and tables, and `verification_records`
+(particulate screening records, imputation counts, and IT2 episodes checked by the
+verifier).
+
+Because `targets` tracks content hashes rather than timestamps, reruns skip unchanged
+steps. Build a single stage or preview what would rerun:
+
+```sh
+Rscript scripts/run_targets.R robustness
+Rscript scripts/run_targets.R all --outdated
+```
+
+The temporal appendix reads the cleaned observed station partitions for `analysis_year`
+(no imputation or satellite inputs needed): `prepare_station_hourly.R` computes city-hour
+PM2.5 means and `figure_station_temporal.R` draws the four ridgelines, the IT2 episode
+figure, and `episodes_it2_<year>.csv` (missing hours break episodes; values ≥ 50 µg/m³
+count toward IT2).
 
 ### The targets graph
 

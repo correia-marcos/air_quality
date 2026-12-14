@@ -19,11 +19,25 @@ The comparison registry (`config/verification_comparisons.csv`) has one row for 
 product the verifier scans. `verification_product_paths()` scans every Parquet and CSV file
 under `data/processed/`, the GeoPackages under `data/interim/geospatial_data/`, the station
 CSVs under `data/interim/monitoring_stations/` and every table under `results/tables/`.
-Two kinds of file are left out because they cannot match a baseline by design (which?). The input
-fingerprints (`_audit/input_partitions.csv`) record file bytes. The export inventory
-(`data/processed/paper/`) records absolute paths and the PDFs' checksums. Every run reports
-any other product without a row as "Uncompared analytical products", including a run
-without a baseline.
+Two bookkeeping artifacts under `data/processed/` are deliberately excluded because they
+cannot match across runs by design, even when every scientific number is identical:
+
+- **Input byte fingerprints (`_audit/input_partitions.csv`):** Written during outlier
+  cleaning (`pollution_input_identities()`), this file stores a SHA-256 hash of the raw
+  bytes of each city-year interim Parquet file. Because multithreaded DuckDB/Arrow queries
+  can write Parquet rows in a different order across runs, those raw-byte hashes change
+  even when the logical rows and values are identical. The verifier skips this byte log
+  and compares the actual analytical data values instead.
+- **Staged manuscript export copies (`data/processed/paper/`):** At the end of `_targets.R`,
+  `prepare_paper_export()` stages copies of the 128 manuscript files here alongside
+  `export-manifest.csv`. That manifest records machine-specific absolute paths (for
+  example `/air_monitoring/...` inside Docker vs your local path) and raw byte checksums
+  of rendered PDFs (whose metadata bytes can vary across runs). Every underlying `.tex`
+  table (`results/tables/`) and every figure's plotted data (`data/processed/plot_layers/`)
+  is still compared in the 330 registered checks.
+
+Every run reports any other product without a row as "Uncompared analytical products",
+including a run without a baseline.
 
 Results are compared at three levels:
 
