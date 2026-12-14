@@ -17,7 +17,7 @@ list(
       paper_font
       set_paper_theme()
       ridge <- plot_hourly_ridgeline_pollution(df = bogota_station_temporal_data,
-        region_name = "Bogota", pollution_var = "pm25_stations") +
+        region_name = "Bogotá", pollution_var = "pm25_stations") +
         ggplot2::labs(title = NULL) + ggplot2::theme(plot.title = ggplot2::element_blank())
       list(ridge = ridge)
     }),
@@ -39,7 +39,7 @@ list(
       paper_font
       set_paper_theme()
       ridge <- plot_hourly_ridgeline_pollution(df = cdmx_station_temporal_data,
-        region_name = "Ciudad de México", pollution_var = "pm25_stations") +
+        region_name = "Mexico City", pollution_var = "pm25_stations") +
         ggplot2::labs(title = NULL) + ggplot2::theme(plot.title = ggplot2::element_blank())
       list(ridge = ridge)
     }),
@@ -94,9 +94,9 @@ list(
 
   targets::tar_target(station_temporal_episodes,
     dplyr::bind_rows(
-      compute_time_spans_above_target(bogota_station_temporal_data, "Bogota", "IT2"),
+      compute_time_spans_above_target(bogota_station_temporal_data, "Bogotá", "IT2"),
       compute_time_spans_above_target(cdmx_station_temporal_data,
-        "Ciudad de México", "IT2"),
+        "Mexico City", "IT2"),
       compute_time_spans_above_target(santiago_station_temporal_data, "Santiago", "IT2"),
       compute_time_spans_above_target(sao_paulo_station_temporal_data,
         "São Paulo", "IT2"))),

@@ -37,7 +37,8 @@ test_that("group coefficient equals the difference of lambda-weighted means", {
   toy <- make_reg_toy()
 
   raw <- compute_exposure_regressions(
-    toy$exposure, toy$individual, group_values = 1:2, base_group = 2L,
+    toy$exposure, toy$individual, group_col = "edu_quintile", group_values = 1:2,
+    base_group = 2L,
     pollutants = "pm10", year_filter = 2023, normalized = FALSE,
     se_type = "classic", quiet = TRUE
   )
@@ -47,7 +48,8 @@ test_that("group coefficient equals the difference of lambda-weighted means", {
   # Normalization divides estimate and SE by the base mean (1.1), so the
   # t-statistic is exactly invariant to it.
   norm <- compute_exposure_regressions(
-    toy$exposure, toy$individual, group_values = 1:2, base_group = 2L,
+    toy$exposure, toy$individual, group_col = "edu_quintile", group_values = 1:2,
+    base_group = 2L,
     pollutants = "pm10", year_filter = 2023, normalized = TRUE,
     se_type = "classic", quiet = TRUE
   )
@@ -62,7 +64,8 @@ test_that("base group row is pinned at zero, and releveling moves it", {
   toy <- make_reg_toy()
 
   fit2 <- compute_exposure_regressions(
-    toy$exposure, toy$individual, group_values = 1:2, base_group = 2L,
+    toy$exposure, toy$individual, group_col = "edu_quintile", group_values = 1:2,
+    base_group = 2L,
     pollutants = "pm10", year_filter = 2023, normalized = TRUE,
     se_type = "classic", quiet = TRUE
   )
@@ -71,7 +74,8 @@ test_that("base group row is pinned at zero, and releveling moves it", {
                c(estimate = 0, std_error = 0, ci_low = 0, ci_high = 0))
 
   fit1 <- compute_exposure_regressions(
-    toy$exposure, toy$individual, group_values = 1:2, base_group = 1L,
+    toy$exposure, toy$individual, group_col = "edu_quintile", group_values = 1:2,
+    base_group = 1L,
     pollutants = "pm10", year_filter = 2023, normalized = TRUE,
     se_type = "classic", quiet = TRUE
   )
@@ -92,7 +96,8 @@ test_that("G <= k clusters refuses clustered SEs with a warning", {
 
   expect_warning(
     res <- compute_exposure_regressions(
-      exposure, individual, group_values = 1:5, base_group = 5L,
+      exposure, individual, group_col = "edu_quintile", group_values = 1:5,
+      base_group = 5L,
       pollutants = "pm10", year_filter = 2023, normalized = TRUE,
       se_type = "cluster_geo", quiet = TRUE
     ),
@@ -122,7 +127,8 @@ test_that("clustered intervals use the t(G-1) critical value", {
   )
 
   res <- compute_exposure_regressions(
-    exposure, individual, group_values = 1:5, base_group = 5L,
+    exposure, individual, group_col = "edu_quintile", group_values = 1:5,
+    base_group = 5L,
     pollutants = "pm10", year_filter = 2023, normalized = TRUE,
     se_type = "cluster_geo", quiet = TRUE
   )
@@ -133,36 +139,6 @@ test_that("clustered intervals use the t(G-1) critical value", {
                crit * non_base$std_error, tolerance = 1e-10)
   expect_equal(non_base$estimate - non_base$ci_low,
                crit * non_base$std_error, tolerance = 1e-10)
-})
-
-# Six bands as the city modules build them: Bogota 2018 codes secondary complete as 11,
-# Sao Paulo credits partial college as 12; both are the secondary-complete band.
-make_level_toy <- function() {
-  bands <- c("no_education", "high_school_incomplete", "high_school_complete",
-             "college_incomplete", "college_complete", "graduate_educ")
-  dt <- data.table::data.table(educ_years = c(0, 5, 11, 12, 14, 17, 19, NA))
-  band <- c(1L, 2L, 3L, 3L, 4L, 5L, 6L, NA)
-  for (k in seq_along(bands)) {
-    data.table::set(dt, j = bands[k], value = as.numeric(band == k))
-  }
-  list(dt = dt, bands = bands)
-}
-
-test_that("education levels follow the city bands and leave missing schooling NA", {
-  toy <- make_level_toy()
-  assign_education_level(toy$dt, toy$bands)
-
-  expect_identical(toy$dt$edu_level, c(1L, 2L, 3L, 3L, 4L, 5L, 6L, NA))
-})
-
-test_that("a reporting row outside exactly one band stops level assignment", {
-  toy <- make_level_toy()
-  data.table::set(toy$dt, i = 3L, j = "college_complete", value = 1)
-  expect_error(assign_education_level(toy$dt, toy$bands), "exactly one")
-
-  toy <- make_level_toy()
-  data.table::set(toy$dt, i = 3L, j = "high_school_complete", value = 0)
-  expect_error(assign_education_level(toy$dt, toy$bands), "exactly one")
 })
 
 test_that("split quintile cells share tied values in proportion, whatever the geo order", {

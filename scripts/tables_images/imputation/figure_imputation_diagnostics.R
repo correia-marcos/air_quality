@@ -20,8 +20,8 @@
 # ==========================================================================================
 # I: Import data
 # ==========================================================================================
-source(here::here("src", "general_utilities", "plot", "imputation_diagnostics.R"))
-source(here::here("src", "general_utilities", "plot", "station_monitoring.R"))
+source(here::here("src", "general_utilities", "tables_images", "imputation_diagnostics.R"))
+source(here::here("src", "general_utilities", "tables_images", "station_monitoring.R"))
 source(here::here("src", "general_utilities", "theme_paper.R"))
 source(here::here("config", "analysis_settings.R"))
 set_paper_theme()
@@ -80,10 +80,10 @@ station_santiago <- arrow::read_parquet(file_station_santiago)
 station_sp       <- arrow::read_parquet(file_station_sp)
 
 # Preserve the existing scale correction when education values exceed 100.
-station_bogota   <- rescale_station_education(station_bogota, "Bogota")
-station_cdmx     <- rescale_station_education(station_cdmx, "CDMX")
+station_bogota   <- rescale_station_education(station_bogota, "Bogotá")
+station_cdmx     <- rescale_station_education(station_cdmx, "Mexico City")
 station_santiago <- rescale_station_education(station_santiago, "Santiago")
-station_sp       <- rescale_station_education(station_sp, "Sao Paulo")
+station_sp       <- rescale_station_education(station_sp, "São Paulo")
 
 # ==========================================================================================
 # II: Process data

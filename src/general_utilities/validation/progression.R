@@ -171,6 +171,7 @@ build_bogota_progression_specs <- function(cfg, buffer_km = 5L) {
         geo_id_col     = "LocCodigo",
         pop_col        = "n",
         group_var      = "escolaridad",
+        group_name     = "edu_quintile",
         quintile_level = "geo",
         buffer_km      = buffer_km
       )
@@ -192,6 +193,7 @@ build_bogota_progression_specs <- function(cfg, buffer_km = 5L) {
         geo_id_col     = "GEO_ID",
         pop_col        = "n",
         group_var      = "escolaridad",
+        group_name     = "edu_quintile",
         quintile_level = "geo",
         buffer_km      = buffer_km
       )
@@ -220,6 +222,7 @@ build_bogota_progression_specs <- function(cfg, buffer_km = 5L) {
         geo_id_col     = "geo_id",
         pop_col        = "person_weight",
         group_var      = "educ_years",
+        group_name     = "edu_quintile",
         quintile_level = "individual",
         buffer_km      = buffer_km
       )
@@ -408,8 +411,11 @@ compare_results_progression <- function(
     
     if (identical(sp$mode, "precomputed")) {
       exp_dt <- data.table::as.data.table(arrow::read_parquet(sp$parquet_path))
-      if (!is.null(sp$individual_parquet_path))
+      if (!is.null(sp$individual_parquet_path)) {
         indiv_dt <- data.table::as.data.table(arrow::read_parquet(sp$individual_parquet_path))
+        # The manuscript adults carry edu_level only; cut the schooling quintile here.
+        assign_socio_group(indiv_dt, "educ_years", "person_weight", 5L, "edu_quintile")
+      }
       # For Step 4 we need arrow_dir + geo_sta_pq to compute day metrics; these
       # are carried on the spec for reuse.
       arrow_dir_for_days  <- sp$arrow_dir_for_days  %||% NULL

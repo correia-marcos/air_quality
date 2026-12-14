@@ -3,7 +3,7 @@ message: "Please cite this repository and the associated study when reusing it; 
 type: software
 title: "Air monitoring inequality: replication code"
 authors:
-  - family-names: "Hoffman"
+  - family-names: "Hoffmann"
     given-names: "Bridget"
   - family-names: "Dominguez"
     given-names: "Patricio"

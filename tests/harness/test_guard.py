@@ -70,6 +70,14 @@ class GuardTests(unittest.TestCase):
         self.assertEqual(shell_decision("cat .env")[0], "deny")
         self.assertIsNone(shell_decision("cat .env.example")[0])
         self.assertIsNone(shell_decision("Rscript tests/testthat.R")[0])
+        self.assertEqual(
+            shell_decision("Rscript tools/reproduction/export_paper.R --destination out --allow-unverified")[0],
+            "deny",
+        )
+        self.assertIsNone(
+            shell_decision("Rscript tools/reproduction/export_paper.R --source data/verification/run1 --destination out")[0]
+        )
+        self.assertIsNone(shell_decision("rg '--allow-unverified' doc")[0])
 
     def test_git_mutations_are_denied(self):
         for command in FORBIDDEN_GIT:

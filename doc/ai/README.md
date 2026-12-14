@@ -8,7 +8,7 @@ Code reads it through `CLAUDE.md`. This folder holds the detail that file routes
 | [rules/](rules/) | R style, data and paths, reproducibility, validation, Git safety |
 | [workflows/](workflows/) | Repeated tasks; each harness wraps them as commands or skills |
 | [roles/](roles/) | Independent read-only reviewers |
-| [architecture.md](architecture.md) | Repository structure, migration status, validation steps |
+| [architecture.md](architecture.md) | Repository structure and validation steps |
 | [harnesses.md](harnesses.md) | Harness controls, setup and verification |
 | [evidence.md](evidence.md), [methods-tests.md](methods-tests.md) | Scientific decisions and their tests |
 | [collaboration.md](collaboration.md) | Working agreement and handoff template |

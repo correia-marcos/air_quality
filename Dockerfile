@@ -82,12 +82,12 @@ RUN mkdir -p /home/rstudio/.config/rstudio \
  && chown -R rstudio:rstudio /air_monitoring /home/rstudio/.config
 
 # Copy Preferences & Force Project Loading
-COPY rstudio-prefs.json /home/rstudio/.config/rstudio/rstudio-prefs.json
+COPY tools/docker/rstudio-prefs.json /home/rstudio/.config/rstudio/rstudio-prefs.json
 RUN echo "source('/air_monitoring/.Rprofile')" >> /home/rstudio/.Rprofile
 
 # 4. Runtime Configuration
 EXPOSE 8787
-COPY entrypoint.sh /usr/local/bin/entrypoint.sh
+COPY tools/docker/entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN chmod +x /usr/local/bin/entrypoint.sh
 
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]

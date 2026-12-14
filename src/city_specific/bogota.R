@@ -64,8 +64,8 @@ bogota_cfg <- list(
       GEO_ID = "geo_id",
       weight = "pop_total"),
     # DANE's own variables, kept so each derived column can be checked against its source.
-    raw          = c("COD_ENCUESTAS", "P_SEXO", "P_EDADR", "P_NIVEL_ANOSR", "P_TRABAJO",
-                     "COD_DANE_ANM"),
+    raw          = c("COD_ENCUESTAS", "P_SEXO", "P_EDADR", "P_NIVEL_ANOSR",
+                     "PA_ASISTENCIA", "P_TRABAJO", "COD_DANE_ANM"),
     stations     = c(station = "station_id"))
   )
 
@@ -2275,12 +2275,13 @@ bogota_filter_stations_in_metro <- function(
 #     Coverage is checked at param level so a station can take RMCAB PM10 and
 #     SISAIRE PM2.5 in the same year. The `sources` column lists every source label
 #     among an hour's parameters, sorted and joined by "|" (e.g. "RMCAB|SISAIRE"), so
-#     the label does not depend on DuckDB's row order (FIRST() did, until Nov 2026).
-#   SISAIRE SUB-HOURLY DATA:
-#     Some SISAIRE files report at 5-minute cadence (e.g. BOGOTA RURAL -
-#     MOCHUELO, 2017); others hourly. We floor SISAIRE timestamps to the hour
-#     so the Phase-D AVG() collapses them to one hourly mean. RMCAB is already
-#     hourly and untouched.
+#     the label does not depend on DuckDB's row order.
+#   SISAIRE intervals within one clock hour receive that hour's ending label
+#   (Colombian monitoring operations manual, section 7.3.2.1). An interval may
+#   end exactly on the next hour. Missing, nonpositive and cross-hour intervals
+#   retain the printed start hour and are counted in the monthly comparison.
+#   Each distinct interval contributes once to the source-hour mean. The year
+#   follows the assigned label, including midnight after the preceding December.
 #   DATETIME SAFETY:
 #     Datetimes enter DuckDB as VARCHAR (via to_iso()) to avoid a DuckDB
 #     R-driver bug that shifts hours from POSIXct tzone attributes. STRPTIME()
@@ -2288,7 +2289,7 @@ bogota_filter_stations_in_metro <- function(
 #   NEGATIVE READINGS:
 #     RMCAB/SISAIRE ship instrument sentinels as negative numbers (-9999 PM10,
 #     -5 PM2.5). A concentration below zero is physically impossible, so the
-#     pivot drops those readings before AVG() — after the mean they would be
+#     hourly aggregation drops those readings before AVG() — otherwise they would be
 #     indistinguishable from a low valid hour. Applied to pollutants only:
 #     temperature and wind direction are legitimately negative. The counts are
 #     printed per station-year-pollutant so the loss stays auditable.
@@ -2353,7 +2354,7 @@ bogota_process_stations_data_to_parquet <- function(
   
   DBI::dbExecute(con, "PRAGMA memory_limit='8GB';")
   DBI::dbExecute(con, paste0(
-    "PRAGMA threads=", max(1L, parallel::detectCores() - 1L), ";"
+    "PRAGMA threads=", max(1L, parallel::detectCores() - 1L, na.rm = TRUE), ";"
   ))
   
   # Long-format staging, datetime as VARCHAR (see DATETIME SAFETY). One row
@@ -2369,11 +2370,14 @@ bogota_process_stations_data_to_parquet <- function(
   )
   DBI::dbExecute(con,
                  "CREATE TABLE staging_sisaire (
-       datetime VARCHAR,
-       station  VARCHAR,
-       year     INTEGER,
-       param    VARCHAR,
-       value    DOUBLE
+       datetime   VARCHAR,
+       station    VARCHAR,
+       year       INTEGER,
+       param      VARCHAR,
+       raw_start  VARCHAR,
+       raw_end    VARCHAR,
+       unresolved BOOLEAN,
+       value      DOUBLE
      );"
   )
   
@@ -2496,13 +2500,15 @@ bogota_process_stations_data_to_parquet <- function(
       dt <- read.csv(f, stringsAsFactors = FALSE)
       if (nrow(dt) == 0) next
       
+      if (!"Fecha.final" %in% names(dt)) dt$Fecha.final <- NA_character_
       dt <- dt |>
         dplyr::rename(
-          station  = Estacion,
-          raw_time = Fecha.inicial,
-          value    = !!val_col[1]
+          station   = Estacion,
+          raw_start = Fecha.inicial,
+          raw_end   = Fecha.final,
+          value     = !!val_col[1]
         ) |>
-        dplyr::select(station, raw_time, value)
+        dplyr::select(station, raw_start, raw_end, value)
       
       # Normalize names and keep only allowlisted stations.
       dt$station <- .bogota_apply_mappings(
@@ -2511,21 +2517,21 @@ bogota_process_stations_data_to_parquet <- function(
       dt <- dt[dt$station %in% valid_stations_norm, ]
       if (nrow(dt) == 0) next
       
-      dt$datetime <- lubridate::ymd_hm(
-        dt$raw_time, tz = tz, quiet = TRUE
-      )
-      dt <- dt[!is.na(dt$datetime), ]
-      
-      # Floor to the hour so 5-minute files collapse to hourly via Phase-D
-      # AVG() (no-op on already-hourly :00 timestamps). See SISAIRE SUB-HOURLY.
-      dt$datetime <- lubridate::floor_date(dt$datetime, unit = "hour")
+      # Place each documented interval in its ending hour before selecting years.
+      start <- lubridate::ymd_hm(dt$raw_start, tz = tz, quiet = TRUE)
+      end <- lubridate::ymd_hm(dt$raw_end, tz = tz, quiet = TRUE)
+      printed_hour <- lubridate::floor_date(start, unit = "hour")
+      ending_hour <- printed_hour + 3600
+      documented <- !is.na(start) & !is.na(end) & end > start & end <= ending_hour
+      dt$datetime <- dplyr::if_else(documented, ending_hour, printed_hour)
+      dt$unresolved <- !documented
       
       dt$year  <- lubridate::year(dt$datetime)
       dt$param <- db_var
       dt <- dt[dt$year %in% years, ]
       
       final_chk <- dt |>
-        dplyr::select(datetime, station, year, param, value)
+        dplyr::select(datetime, station, year, param, raw_start, raw_end, unresolved, value)
       if (nrow(final_chk) == 0) next
       
       final_chk$datetime <- to_iso(final_chk$datetime)
@@ -2545,103 +2551,87 @@ bogota_process_stations_data_to_parquet <- function(
   
   # 5. Phase C: Discrepancy report
   # ---------------------------------------------------------------------------
-  # QA-only: per station x param, overlap count and source disagreement.
-  # overlap_count counts raw SISAIRE rows (sub-hourly not yet averaged).
+  # Average distinct exports of an interval, then give each interval one hourly weight.
+  valid_value <- "CASE WHEN isfinite(value) AND
+    (param NOT IN ('pm10','pm25','ozone','no','no2','nox','co','so2') OR value >= 0)
+    THEN value END"
+  DBI::dbExecute(con, sprintf("
+    CREATE TEMP TABLE rmcab_hour AS
+    SELECT station, year, datetime, param, AVG(DISTINCT %s) AS value
+    FROM staging_rmcab GROUP BY ALL", valid_value))
+  DBI::dbExecute(con, sprintf("
+    CREATE TEMP TABLE sisaire_hour AS
+    WITH intervals AS (
+      SELECT station, year, datetime, param, raw_start, raw_end, unresolved,
+             AVG(DISTINCT %s) AS reading
+      FROM staging_sisaire GROUP BY ALL
+    )
+    SELECT station, year, datetime, param, AVG(reading) AS value,
+           COUNT(*) FILTER (WHERE unresolved) AS unresolved_intervals
+    FROM intervals GROUP BY ALL", valid_value))
+
+  # Compare valid hourly pairs and hours available from each source alone.
+  DBI::dbExecute(con, "
+    CREATE TEMP VIEW source_pairs AS
+    SELECT station, year, datetime, param, r.value AS district, s.value AS national,
+           COALESCE(s.unresolved_intervals, 0) AS unresolved
+    FROM rmcab_hour r FULL JOIN sisaire_hour s USING (station, year, datetime, param)")
+  monthly <- DBI::dbGetQuery(con, "
+    SELECT station, param, SUBSTR(datetime, 1, 7) AS month,
+           COUNT(district - national) AS overlap_count,
+           COUNT(*) FILTER (WHERE district IS NOT NULL AND national IS NULL)
+             AS rmcab_only,
+           COUNT(*) FILTER (WHERE district IS NULL AND national IS NOT NULL)
+             AS sisaire_only,
+           COUNT(*) FILTER (WHERE ABS(district - national) > 1e-8) AS unequal_hours,
+           SUM(unresolved) AS unresolved_intervals,
+           AVG(ABS(district - national)) AS mean_abs_diff,
+           MAX(ABS(district - national)) AS max_abs_diff
+    FROM source_pairs GROUP BY ALL ORDER BY station, param, month")
+  diff_df <- DBI::dbGetQuery(con, "
+    SELECT station, param, COUNT(*) AS overlap_count,
+           AVG(ABS(district - national)) AS mean_abs_diff,
+           MAX(ABS(district - national)) AS max_abs_diff
+    FROM source_pairs WHERE district IS NOT NULL AND national IS NOT NULL
+    GROUP BY ALL ORDER BY mean_abs_diff DESC, station, param")
+
   report_dir <- file.path(out_dir, "bogota_rmcab_sisaire_comparison")
   dir.create(report_dir, recursive = TRUE, showWarnings = FALSE)
-  
-  diff_df <- DBI::dbGetQuery(con, "
-    SELECT
-      r.station,
-      r.param,
-      COUNT(*)                    AS overlap_count,
-      AVG(ABS(r.value - s.value)) AS mean_abs_diff,
-      MAX(ABS(r.value - s.value)) AS max_abs_diff
-    FROM staging_rmcab r
-    INNER JOIN staging_sisaire s
-      ON  r.station  = s.station
-      AND r.datetime = s.datetime
-      AND r.param    = s.param
-    GROUP BY r.station, r.param
-    ORDER BY mean_abs_diff DESC;
-  ")
-  
-  diff_file <- file.path(report_dir, "discrepancy_summary.csv")
-  readr::write_csv(diff_df, diff_file)
-  
-  if (verbose) message(
-    "Discrepancy report: ",
-    format(sum(diff_df$overlap_count), big.mark = ","),
-    " overlapping rows -> ", diff_file
-  )
-  
-  # 6. Phase D: Merge + pivot + write Parquet
+  readr::write_csv(diff_df, file.path(report_dir, "discrepancy_summary.csv"))
+  readr::write_csv(monthly, file.path(report_dir, "discrepancy_monthly.csv"))
+
+  # 6. Phase D: Apply station-year-pollutant priority and write Parquet
   # ---------------------------------------------------------------------------
-  
-  # D1: station x year x param combinations RMCAB ever reported (see
-  # SOURCE PRIORITY).
   DBI::dbExecute(con, "
-    CREATE TABLE rmcab_coverage AS
-    SELECT DISTINCT station, year, param
-    FROM staging_rmcab;
-  ")
-  
-  # D2: merge sources. FULL OUTER JOIN keeps every row; cov tells whether RMCAB covered it.
-  # Value follow SOURCE PRIORITY. NULL RMCAB values under coverage are kept NULL 
-  # Floored SISAIRE sub-hourly rows share a datetime here and are averaged in D3.
+    CREATE TEMP TABLE rmcab_coverage AS
+    SELECT DISTINCT station, year, param FROM rmcab_hour")
   DBI::dbExecute(con, "
     CREATE TABLE staging_merged AS
-    SELECT
-      STRPTIME(
-        COALESCE(r.datetime, s.datetime),
-        '%Y-%m-%d %H:%M:%S'
-      )                                     AS datetime,
-      COALESCE(r.station,  s.station)       AS station,
-      COALESCE(r.year,     s.year)          AS year,
-      COALESCE(r.param,    s.param)         AS param,
+    SELECT STRPTIME(p.datetime, '%Y-%m-%d %H:%M:%S') AS datetime,
+           p.station, p.year, p.param,
+           CASE WHEN cov.station IS NULL THEN national ELSE district END AS value,
+           CASE WHEN cov.station IS NULL THEN 'SISAIRE'
+                WHEN district IS NULL THEN 'RMCAB (hour NA — not filled)'
+                ELSE 'RMCAB' END AS source_origin
+    FROM source_pairs p LEFT JOIN rmcab_coverage cov USING (station, year, param)")
 
-      CASE
-        WHEN cov.station IS NOT NULL THEN r.value
-        ELSE                              s.value
-      END                                   AS value,
-
-      CASE
-        WHEN cov.station IS NOT NULL
-         AND r.value IS NOT NULL THEN 'RMCAB'
-        WHEN cov.station IS NOT NULL
-         AND r.value IS     NULL THEN 'RMCAB (hour NA — not filled)'
-        ELSE                          'SISAIRE'
-      END                                   AS source_origin
-
-    FROM staging_rmcab r
-    FULL OUTER JOIN staging_sisaire s
-      ON  r.station  = s.station
-      AND r.datetime = s.datetime
-      AND r.param    = s.param
-
-    LEFT JOIN rmcab_coverage cov
-      ON  COALESCE(r.station, s.station) = cov.station
-      AND COALESCE(r.year,    s.year)    = cov.year
-      AND COALESCE(r.param,   s.param)   = cov.param;
-  ")
-  
-  # D3: long -> wide, one row per (station, datetime), one column per pollutant.
-  # AVG() returns NULL when all inputs are NULL and also yields the hourly mean of
-  # floored SISAIRE readings. Partition by year for downstream pruning.
   dataset_path <- file.path(out_dir, paste0(out_name, "_dataset"))
   if (dir.exists(dataset_path)) unlink(dataset_path, recursive = TRUE)
 
-  # Negative concentrations are physically impossible; report them, then drop them in the
-  # pivot below. Pollutants only: temperature and wind direction may legitimately be < 0.
+  # Count negative readings in the source records before taking hourly means.
   neg_rep <- DBI::dbGetQuery(con, "
+    WITH readings AS (
+      SELECT station, year, param, value FROM staging_rmcab
+      UNION ALL
+      SELECT station, year, param, value FROM staging_sisaire
+    )
     SELECT station, year, param AS pollutant, COUNT(*) AS n_negative,
            MIN(value) AS min_value
-    FROM staging_merged
-    WHERE value < 0
-      AND param IN ('pm10','pm25','ozone','no','no2','nox','co','so2')
-    GROUP BY 1,2,3 ORDER BY 4 DESC;")
+    FROM readings WHERE value < 0 AND param IN ('pm10','pm25','ozone','no','no2',
+                                                 'nox','co','so2')
+    GROUP BY ALL ORDER BY n_negative DESC")
   if (nrow(neg_rep) > 0L) {
-    message("-> Masking negative readings (station-year-pollutant):")
+    message("Negative pollutant readings in source records:")
     print(neg_rep, row.names = FALSE)
   }
 
@@ -3433,19 +3423,20 @@ bogota_filter_census_2018 <- function(
 #   harmonizes education and demographic variables, and collapses adults
 #   aged 25+ to the block level.
 #
-#' @details    Education bands. The 2018 CNPV ships P_NIVEL_ANOSR, a level-only recode
-#              with no completion flag, so map_education_2018() assigns one year value
-#              per level and emits exactly {0, 5, 9, 11, 13, 14, 17, 19}. The six
-#              indicators partition that set: 0 no_education; 1-10 high_school_incomplete
-#              (basica primaria 5, basica secundaria 9); 11-12 high_school_complete
-#              (media academica and media tecnica both map to 11, which is why the band
-#              is 11:12 here and 12 alone elsewhere); 13-16 college_incomplete
-#              (normalista 13, tecnica profesional/tecnologica 14); 17 college_complete;
-#              >=18 graduate_educ. Every share therefore sums to 1. Before the two
-#              "incomplete" bands were added, 42.4% of adults fell into no category at
-#              all -- see doc/reference/data_dictionary.md.
+#' @details    Education. The public 2018 CNPV ships P_NIVEL_ANOSR, the highest level
+#              reached without its last grade, and PA_ASISTENCIA (1 = attends school).
+#              map_education_2018() codes each level at its completion under the paper's
+#              rule, and an adult still attending a level one step below it, as Sao
+#              Paulo codes current students: ninguno or preescolar 0; basica primaria 5;
+#              basica secundaria 9; media academica or tecnica 12 (attending 11);
+#              normalista 13; tecnica profesional or tecnologica 14 (attending 13);
+#              universitario 17 (attending 14); especializacion, maestria or doctorado
+#              19 (attending 17, a bachelor's). Codes 12 (no aplica) and 99 (no informa)
+#              are missing; attendance 4 or 9 counts as not attending. Adults who left a
+#              level unfinished cannot be told apart and keep its completion value.
+#              assign_education_levels() then derives the six bands and edu_level.
 #
-#   Person files are read in chunks, with only the five required source columns. Filtered
+#   Person files are read in chunks, with only the six required source columns. Filtered
 #   geography retains every matching row, including duplicate survey keys. The existing
 #   COD_ENCUESTAS join, source-row order, all ages, unit weights and missing values remain.
 #   Chunks are written to one individual Parquet; Arrow aggregates its adults by the
@@ -3484,11 +3475,18 @@ bogota_harmonize_census_2018_data <- function(
     if (!is.null(sink)) sink$close()
   }, add = TRUE)
 
-  map_education_2018 <- function(x) {
+  # Level reached to completed years; a current student has not completed it.
+  # See @details: education.
+  map_education_2018 <- function(level, attends) {
+    student <- attends %in% "1"
     dplyr::case_when(
-      x == 10 ~ 0, x == 1 ~ 0, x == 2 ~ 5, x == 3 ~ 9,
-      x == 4 ~ 11, x == 5 ~ 11, x == 6 ~ 13, x == 7 ~ 14,
-      x == 8 ~ 17, x == 9 ~ 19, TRUE ~ NA_real_)
+      level %in% c(1, 10) ~ 0, level == 2 ~ 5, level == 3 ~ 9,
+      level %in% 4:5 & student ~ 11, level %in% 4:5 ~ 12,
+      level == 6 ~ 13,
+      level == 7 & student ~ 13, level == 7 ~ 14,
+      level == 8 & student ~ 14, level == 8 ~ 17,
+      level == 9 & student ~ 17, level == 9 ~ 19,
+      TRUE ~ NA_real_)
   }
 
   process_dept_files <- function(folder) {
@@ -3510,7 +3508,8 @@ bogota_harmonize_census_2018_data <- function(
     df_mgn <- dplyr::filter(df_mgn, MUNI_CODE %in% metro_codes)
     df_mgn <- data.table::as.data.table(df_mgn)
     data.table::setindexv(df_mgn, "COD_ENCUESTAS")
-    person_cols <- c("COD_ENCUESTAS", "P_SEXO", "P_EDADR", "P_NIVEL_ANOSR", "P_TRABAJO")
+    person_cols <- c("COD_ENCUESTAS", "P_SEXO", "P_EDADR", "P_NIVEL_ANOSR",
+      "PA_ASISTENCIA", "P_TRABAJO")
     header <- vroom::vroom(f_per, n_max = 0L, col_types = vroom::cols(.default = "c"),
       show_col_types = FALSE, progress = FALSE)
     delimiter <- attr(header, "spec")$delim
@@ -3526,15 +3525,10 @@ bogota_harmonize_census_2018_data <- function(
         GEO_ID = COD_DANE_ANM, women = as.numeric(P_SEXO == "2"),
         raw_group = as.numeric(P_EDADR), edad = (raw_group - 1) * 5 + 2.5,
         adult = as.numeric(raw_group >= 6),
-        escolaridad = map_education_2018(as.numeric(P_NIVEL_ANOSR)),
-        no_education = as.numeric(escolaridad == 0),
-        high_school_incomplete = as.numeric(escolaridad >= 1 & escolaridad <= 10),
-        high_school_complete = as.numeric(escolaridad %in% 11:12),
-        college_incomplete = as.numeric(escolaridad >= 13 & escolaridad <= 16),
-        college_complete = as.numeric(escolaridad == 17),
-        graduate_educ = as.numeric(escolaridad >= 18),
+        escolaridad = map_education_2018(as.numeric(P_NIVEL_ANOSR), PA_ASISTENCIA),
         employed = as.numeric(ifelse(adult == 1,
           as.numeric(P_TRABAJO %in% c("1", "2")), NA_real_)), fe = 1)
+      joined <- assign_education_levels(joined, years_col = "escolaridad")
       canonical <- apply_canonical_names(joined, bogota_cfg$schema$census_micro,
         bogota_cfg$schema$geo_level, bogota_cfg$schema$raw, quiet = TRUE)
       if (!nrow(canonical)) canonical[, employed := logical()]

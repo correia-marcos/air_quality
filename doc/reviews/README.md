@@ -1,6 +1,6 @@
 # Reviews and audit catalog
 
-[Documentation index](../README.md) · [Current repository review](../REPO_REVIEW.md)
+[Documentation index](../README.md) · [21 September 2026 repository review](repository/2026-09-21.md)
 
 ## Report types
 
@@ -30,7 +30,8 @@ locations and are excluded from the current-navigation check. The
 
 | Date / document | Purpose and limitation |
 |---|---|
-| [8 August 2026 repository review](repository/2026-08-08.md) | Original assessment; claims about absent tests and strong hook/container guarantees are outdated or overstated. See the current review. |
+| [21 September 2026 repository review](repository/2026-09-21.md) | Process and Git-boundary assessment from the September documentation reorganization; predates the targets cutover, verified isolated Docker runs, plot-layer comparison registry, and November education harmonization. |
+| [8 August 2026 repository review](repository/2026-08-08.md) | Original assessment; claims about absent tests and strong hook/container guarantees are outdated or overstated. |
 | [Claude setup before this reorganization](repository/claude-setup-before-2026-09-21.md) | Historical setup description; current policy lives in `doc/ai/`. |
 | [Earlier procedure guide](repository/procedure-guide-before-2026-09-21.md) | Historical human guide; current route is [procedure audits](../guides/procedure-audit.md). |
 

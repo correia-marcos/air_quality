@@ -23,8 +23,8 @@
 # ==========================================================================================
 # Load the functions and their required packages.
 source(here::here("src", "general_utilities", "base_utils.R"))
-source(here::here("src", "general_utilities", "process", "outliers.R"))
-source(here::here("src", "general_utilities", "process", "pollution_quality.R"))
+source(here::here("src", "general_utilities", "process_data", "outliers.R"))
+source(here::here("src", "general_utilities", "process_data", "pollution_quality.R"))
 source(here::here("config", "analysis_settings.R"))
 
 # Set the source folders and the output folder.

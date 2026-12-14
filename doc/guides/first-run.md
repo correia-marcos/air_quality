@@ -1,20 +1,25 @@
 # First run: three stations, three distances
 
-Start at the repository root. Use `docker compose up --build` and open the project in its RStudio
-session, or restore the project packages locally with `renv::restore()` before opening
-`Coding.Rproj`. The local route also needs the system libraries used by sf/terra and Arrow;
-[the setup guide](../HOW_TO_RUN.md#development-and-acquisition) describes both routes.
+**Why start here.** This hands-on tutorial takes about one minute and needs no city data.
+You will create three stations on a 3–4–5 km triangle, call the project's actual distance
+function, and inspect the saved Parquet checkpoint — confirming your R environment and
+learning how scripts separate computing from saving before opening the four-city pipeline.
+
+**How to prepare.** Start at the repository root. Either start interactive Docker RStudio
+(`cp .env.example .env`, then `docker compose up --build`, and open
+`http://localhost:8787` in your browser) or restore the project packages locally with R
+4.6.1 and `renv::restore()` before opening `Coding.Rproj`. The local route also needs the
+system libraries used by `sf`/`terra` and Arrow;
+[Setup and data acquisition](setup-and-acquisition.md) explains both routes in detail.
 Analysis scripts load installed packages; they do not install missing dependencies.
 
-Open `Coding.Rproj` in RStudio with the restored project environment. This example
-needs no city data. Three stations form a triangle with sides 3, 4 and 5 kilometres.
-We can check each number before following the four-city analysis.
+Open `Coding.Rproj` in RStudio with the restored project environment.
 
 ## Read the definitions and create the stations
 
 ```r
 source(here::here("src", "general_utilities", "base_utils.R"))
-source(here::here("src", "general_utilities", "process", "distances.R"))
+source(here::here("src", "general_utilities", "process_data", "distances.R"))
 
 crs <- aeqd_crs(0, 0)
 stations <- sf::st_as_sf(

@@ -32,6 +32,10 @@ A completed run and reviewed comparisons are required; environment controls alon
 - `docker-compose.release.yml` is interactive image-baked code with declared inputs read-only
   and derived/output roots writable. `docker-compose.verify.yml` is the batch isolated
   verification path: no credentials, Selenium, live-code mount, or runtime networking.
+- `tools/reproduction/export_paper.R` refuses non-dry-run exports unless `--source` points
+  to a verified run (`reproduction_verified: true`) whose `outputs.csv` SHA-256 hashes
+  match. Agents never pass `--allow-unverified` (blocked by `tools/harness/guard_policy.py`);
+  give Marcos the exact command if a working-draft export is explicitly requested.
 
 ## Credentials — never commit, never print
 

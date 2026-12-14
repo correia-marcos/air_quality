@@ -50,7 +50,7 @@ canonical_census_files <- function() {
 
 # Columns doc/reference/data_dictionary.md promises at each level.
 required_cols <- list(
-  micro = c("geo_id", "geo_level", "person_weight", "educ_years"),
+  micro = c("geo_id", "geo_level", "person_weight", "educ_years", "edu_level"),
   geo   = c("geo_id", "geo_level", "pop_total", "pop_educ_known", "n_records",
             "education_mean")
 )
@@ -84,6 +84,20 @@ skip_without_census <- function() {
   testthat::skip_if(
     any(pre_canonical),
     paste("census on disk predates the canonical schema -",
+          "re-run scripts/process_data/inputs/process_<city>_data.R")
+  )
+
+  # Census files written before November 2026 carry no edu_level column.
+  pre_levels <- vapply(files, function(f) {
+    f$level == "micro" &&
+      !"edu_level" %in% names(arrow::read_parquet(f$path, as_data_frame = FALSE))
+  }, logical(1))
+  if (any(pre_levels) && identical(getOption("airmonitoring.test_mode"), "release")) {
+    stop("Release census predates the education levels; regenerate it.")
+  }
+  testthat::skip_if(
+    any(pre_levels),
+    paste("census on disk predates the education levels -",
           "re-run scripts/process_data/inputs/process_<city>_data.R")
   )
 }
@@ -150,6 +164,26 @@ test_that("the six education shares partition the reporting population", {
       all(abs(s - 1) < 1e-9),
       info = sprintf("%s: share sums range %.9f - %.9f", f$city, min(s), max(s))
     )
+  }
+})
+
+test_that("edu_level is the level of educ_years and of its one band", {
+  skip_without_census()
+
+  bands <- c("no_education", "high_school_incomplete", "high_school_complete",
+             "college_incomplete", "college_complete", "graduate_educ")
+  for (f in canonical_census_files()) {
+    if (f$level != "micro" || !file.exists(f$path)) next
+
+    dt <- data.table::as.data.table(arrow::read_parquet(f$path,
+      col_select = tidyselect::all_of(c("educ_years", "edu_level", bands))))
+    expected <- data.table::as.data.table(
+      assign_education_levels(data.frame(educ_years = dt$educ_years)))
+    expect_identical(dt$edu_level, expected$edu_level, info = f$city)
+
+    # Every reporting person sits in exactly one band.
+    reporting <- !is.na(dt$educ_years)
+    expect_true(all(rowSums(as.matrix(dt[reporting, ..bands])) == 1), info = f$city)
   }
 })
 

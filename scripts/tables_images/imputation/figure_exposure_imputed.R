@@ -6,7 +6,7 @@
 #' @Description: Read the education tables saved by estimate_exposure_imputed.R and draw
 # the figures of scripts/tables_images/exposure/generate_exposure_plots.R for the panels
 # that combine observed and imputed readings: gaps in exceedance hours with confidence
-# intervals and mean concentrations by education quintile. Only the manuscript's figures
+# intervals and mean concentrations by education group. Only the manuscript's figures
 # are saved, under the imputation names in results/figures/imputation/.
 #
 #' @Summary:
@@ -22,7 +22,7 @@
 # I: Import data
 # ========================================================================================
 # Source the plotting functions and shared settings, then apply the paper's theme
-source(here::here("src", "general_utilities", "plot", "exposure_figures.R"))
+source(here::here("src", "general_utilities", "tables_images", "exposure_figures.R"))
 source(here::here("src", "general_utilities", "theme_paper.R"))
 source(here::here("config", "analysis_settings.R"))
 set_paper_theme()
@@ -48,11 +48,13 @@ summary_imputed <- data.table::as.data.table(arrow::read_parquet(file_summary_im
 # ========================================================================================
 # Plot education-group gaps in exceedance hours, with confidence intervals
 plots_ci_imputed <- build_exposure_ci_figures(ci_dt = ci_imputed[outcome != "avg"],
-  tag = "education", city_labels = exposure_city_labels, city_files = exposure_city_files)
+  tag = "education", city_labels = exposure_city_labels, city_files = exposure_city_files,
+  group_labels = education_group5_labels)
 
 # Plot mean PM concentrations by education group
 plots_levels_imputed <- build_exposure_level_figures(sum_dt = summary_imputed,
-  tag = "education", city_labels = exposure_city_labels, city_files = exposure_city_files)
+  tag = "education", city_labels = exposure_city_labels, city_files = exposure_city_files,
+  group_labels = education_group5_labels)
 
 # ========================================================================================
 # III: Save outputs

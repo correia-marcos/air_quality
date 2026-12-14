@@ -43,7 +43,7 @@ panel <- as.data.table(arrow::read_parquet(file.path(dir_out,
 # ========================================================================================
 # II: Process data
 # ========================================================================================
-# Keep complete grids: a buffer without both exponents, or where any gap of the city
+# Keep complete grids: a buffer missing any exponent, or where any gap of the city
 # and outcome is undefined (an empty endpoint group), is dropped and recorded
 grids <- list()
 for (range in names(ranges)) for (city in unique(panel$city_id)) {

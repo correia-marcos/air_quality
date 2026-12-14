@@ -23,7 +23,7 @@ passing tests and heading counts do not establish it.
 | `src/city_specific/` | One module per city plus `registry.R`; add cities through the registry |
 | `scripts/` | Recipes that produce the paper's results: download, process, tables and figures |
 | `config/analysis_settings.R` | Shared analytical choices as plain named values |
-| `_targets.R`, `config/targets/` | Candidate manuscript graph of ordinary `tar_target()` calls |
+| `_targets.R`, `config/targets/` | Manuscript graph of ordinary `tar_target()` calls |
 | `tools/` | Launchers and checks: reproduction, harness adapters, documentation links |
 | `data/` | `downloads/ raw/ interim/ processed/ _legacy/`: git-ignored, one-way flow |
 | `results/` | `figures/` and `tables/`; `config/paper_artifacts.csv` maps manuscript exports |
@@ -31,7 +31,7 @@ passing tests and heading counts do not establish it.
 
 Scripts are named for what they produce, never numbered. Every script and report needs one
 row in [remaining work](doc/planning/remaining-work.md), which the tests check; read it
-before treating a missing figure as a bug. Repository structure, migration status and the
+before treating a missing figure as a bug. Repository structure and the
 validation Step 0–4 framework are in [architecture](doc/ai/architecture.md).
 
 ## Run and check
@@ -71,6 +71,16 @@ Exemplars: the Bogotá recipes (`scripts/download_data/inputs/download_bogota_da
 `scripts/process_data/descriptives/compute_distance_band_descriptives.R` for comments;
 [the IDW worked example](doc/reference/idw_golden_test.md) for explaining a method.
 
+## Writing documentation
+
+Documents, function docs, comments and tests describe the code and data as they are now.
+What was different before (an old coding, a removed file, an earlier result) goes once,
+dated and with its size, in the [implementation record](doc/planning/implementation-record.md).
+A current document may keep the date of a measurement or an approval, and one line saying
+that files on disk predate the code, deleted after the rerun. Records are exempt: the
+implementation record, [evidence](doc/ai/evidence.md), dated planning files, `doc/audits/`,
+`doc/notes/` and `doc/reviews/`.
+
 ## Boundaries
 
 - **Git is inspection-only.** Recommend commit subjects and exact file groupings; never
@@ -108,7 +118,7 @@ with explicit file lists.
 | An independent review | The matching file in [roles](doc/ai/roles/) |
 | Scientific decisions | [Evidence](doc/ai/evidence.md), [methods and tests](doc/ai/methods-tests.md) |
 | Collaboration and handoff | [Collaboration and handoff template](doc/ai/collaboration.md) |
-| Structure and migration status | [Architecture](doc/ai/architecture.md) |
+| Structure and validation steps | [Architecture](doc/ai/architecture.md) |
 | Harness setup and enforcement | [Harnesses](doc/ai/harnesses.md) |
 | Implementation history | [Implementation record](doc/planning/implementation-record.md) |
 | Functions with no caller | [Deletion candidates](doc/planning/deletion-candidates.md) |

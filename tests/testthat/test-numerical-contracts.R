@@ -49,7 +49,7 @@ test_that("Mexican census education uses weighted reporting adults as denominato
   d <- data.frame(ENT = 9, MUN = 2, SEXO = 3, PARENTESCO = 101,
     PERTE_INDIGENA = 2, EDAD = c(30, 30, 30, 20), CONACT = 10, INGTRMEN = 0,
     FACTOR = c(1, 3, 100, 1000), ESCOACUM = c(0, 12, 99, 12),
-    NIVACAD = 0, ESCOLARI = c(0, 12, 99, 12))
+    NIVACAD = c(0, 4, 99, 4), ESCOLARI = c(0, 3, 99, 3))
   file <- file.path(root, "census.csv"); write.csv(d, file, row.names = FALSE)
   out <- e$mexico_harmonize_census_data(data.frame(file = file), out_dir = root, quiet = TRUE)
   expect_equal(out$collapsed$pop_total, 104)

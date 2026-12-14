@@ -75,7 +75,7 @@ city_process <- function(id, steps = c("geography", "stations_filter",
 #' @param envir Environment receiving reusable functions and configurations.
 #' @return Loaded city slugs invisibly; no acquisition or processing is executed.
 load_city_modules <- function(envir = parent.frame()) {
-  sys.source(here::here("src", "general_utilities", "process", "spatial_files.R"), envir)
+  sys.source(here::here("src", "general_utilities", "process_data", "geo_ids.R"), envir)
   sys.source(here::here("src", "city_specific", "processing.R"), envir = envir)
   sys.source(here::here("src", "city_specific", "preparation.R"), envir = envir)
   for (id in c("bogota", "cdmx", "santiago", "sao_paulo")) {

@@ -37,7 +37,8 @@ tables only.
 
 - Main analyses sit directly under each stage.
 - [`robustness/`](process_data/robustness/README.md) repeats the exposure analysis with one
-  choice changed: a 5 km buffer, and individual-level regressions. These run with the paper.
+  choice changed: a 5 km buffer, individual-level regressions, three education groups, and
+  six education levels. These run with the paper.
 - [`not_in_paper/`](process_data/not_in_paper/README.md) holds work the paper does not
   report: Santiago with the 2024 census, satellite comparisons, supporting diagnostics and
   the legacy validation.

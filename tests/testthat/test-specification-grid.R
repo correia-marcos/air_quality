@@ -106,10 +106,11 @@ test_that("the variance decomposition is exact on a complete grid", {
 
 test_that("baselines: one paper row per city and outcome, zero self-deltas", {
   panel <- data.table::CJ(city_id = "c", outcome = "avg_pm10",
-                          grouping = c("edu_quintile", "edu_group3"),
+                          grouping = c("edu_bachelor", "edu_quintile"),
                           buffer_km = c(3, 20), distance_power = 1, level_rank = 1:2)
   panel[, `:=`(gap = seq_len(.N), sd0 = 2)]
-  x <- specification_add_baselines(panel)
+  x <- specification_add_baselines(panel, baseline_grouping = "edu_bachelor")
+  expect_equal(x[n_choices_vs_paper == 0, grouping], "edu_bachelor")
   expect_equal(x[n_choices_vs_paper == 0, .N], 1L)
   expect_equal(x[n_choices_vs_paper == 0, delta_vs_paper], 0)
   expect_true(all(x[level_rank == 1, delta_resolution] == 0))
@@ -122,6 +123,8 @@ test_that("the grid is comparison-only: the manuscript keeps exponent 1", {
   sys.source(here::here("config", "analysis_settings.R"), settings)
   expect_equal(settings$idw_distance_power, 1)
   expect_true(3 %in% settings$resolution_grid_buffers_km)
+  expect_equal(settings$resolution_grid_distance_powers, c(1, 2, 3, 5))
+  expect_equal(settings$resolution_grid_fixed_sample_buffers_km, c(1, 3))
   files <- c(list.files(here::here("config", "targets"), full.names = TRUE,
                         recursive = TRUE),
              here::here("_targets.R"),
@@ -129,4 +132,116 @@ test_that("the grid is comparison-only: the manuscript keeps exponent 1", {
   used <- vapply(files, function(f) any(grepl("resolution_grid_", readLines(f))),
                  logical(1))
   expect_false(any(used))
+})
+
+test_that("descriptive summaries reproduce exact overall, choice, level and cross-city", {
+  # Complete 2 x 2 x 2 x 2 factorial for one city and two metrics; additive gap makes
+  # every conditional slice range identical to the one-at-a-time range.
+  grid <- data.table::CJ(
+    city_id        = "c1",
+    outcome        = c("avg_pm10", "hrs_d_pm10_it1"),
+    level          = c("fine", "coarse"),
+    grouping       = c("edu_bachelor", "edu_quintile"),
+    buffer_km      = c(3, 10),
+    distance_power = c(1, 5))
+  grid[, `:=`(
+    pollutant    = "pm10",
+    metric       = data.table::fifelse(outcome == "avg_pm10", "annual_mean", "hours_it1"),
+    outcome_unit = data.table::fifelse(outcome == "avg_pm10", "concentration",
+                                       "hours per year"),
+    level_rank   = data.table::fifelse(level == "fine", 1L, 2L),
+    sd0          = 2)]
+  grid[, gap := 10 + (level == "coarse") * 2 + (grouping == "edu_quintile") * 4 +
+    (buffer_km == 10) * 6 + (distance_power == 5) * 1 +
+    (outcome == "hrs_d_pm10_it1") * 10]
+  panel <- specification_add_baselines(grid, baseline_grouping = "edu_bachelor")
+
+  overall <- specification_overall_summary(panel)
+  expect_equal(nrow(overall), 2L)
+  avg_row <- overall[outcome == "avg_pm10"]
+  expect_equal(avg_row$n_specs, 16L)
+  expect_equal(avg_row$baseline_gap, 10)
+  expect_equal(avg_row$min_gap, 10)
+  expect_equal(avg_row$max_gap, 23)
+  expect_equal(avg_row$range_gap, 13)
+  expect_equal(avg_row$range_over_exposure_sd, 13 / 2)
+  expect_equal(avg_row$share_positive, 1)
+  expect_equal(avg_row$share_same_sign, 1)
+
+  choices <- c("level", "grouping", "buffer_km", "distance_power")
+  vi <- data.table::rbindlist(lapply(unique(panel$outcome), function(oc) {
+    v <- specification_variance_decomposition(panel[outcome == oc], choices, "gap")
+    data.table::data.table(range = "all_buffers", city_id = "c1", outcome = oc, v$indices)
+  }))
+  by_choice <- specification_choice_summary(panel, choices, variance_indices = vi)
+  expect_equal(by_choice[outcome == "avg_pm10" & choice == "buffer_km", oat_range], 6)
+  expect_equal(by_choice[outcome == "avg_pm10" & choice == "buffer_km",
+                         cond_median_range], 6)
+  expect_equal(by_choice[outcome == "avg_pm10" & choice == "distance_power", oat_range], 1)
+  expect_equal(by_choice[outcome == "avg_pm10" & choice == "grouping", oat_range], 4)
+  expect_equal(by_choice[outcome == "avg_pm10" & choice == "level", oat_range], 2)
+  expect_equal(by_choice[outcome == "avg_pm10", sum(first_order_share)], 1,
+               tolerance = 1e-10)
+
+  by_level <- specification_level_summary(panel, choices)
+  p_vals <- by_level[outcome == "avg_pm10" & choice == "distance_power", choice_value]
+  expect_equal(p_vals, c("1", "5"))
+  expect_equal(by_level[outcome == "avg_pm10" & choice == "distance_power" &
+                          choice_value == "5", mean_gap] -
+               by_level[outcome == "avg_pm10" & choice == "distance_power" &
+                          choice_value == "1", mean_gap], 1)
+
+  cross <- specification_cross_city_summary(by_choice)
+  expect_true(all(c("all_metrics", "annual_mean", "hours_it1") %in% cross$metric))
+  expect_equal(cross[metric == "all_metrics" & choice == "buffer_km", n_city_outcomes], 2L)
+  expect_equal(cross[metric == "all_metrics" & choice == "buffer_km",
+                     median_cond_median_range_sd], 3)
+
+  source(here::here("src", "general_utilities", "tables_images", "latex_tables.R"))
+  source(here::here("src", "general_utilities", "tables_images",
+                    "specification_sensitivity",
+                    "specification_tables.R"))
+  tex_o <- latex_specification_overall(overall, c(c1 = "City 1"),
+                                       c(avg_pm10 = "PM10 mean",
+                                         hrs_d_pm10_it1 = "PM10 h >= IT1"))
+  tex_c <- latex_specification_by_choice(by_choice, c(c1 = "City 1"),
+                                         c(avg_pm10 = "PM10 mean",
+                                           hrs_d_pm10_it1 = "PM10 h >= IT1"),
+                                         c(level = "Support", grouping = "Grouping",
+                                           buffer_km = "Buffer",
+                                           distance_power = "Exponent"))
+  tex_x <- latex_specification_cross_city(cross,
+                                          c(all_metrics = "All outcomes",
+                                            annual_mean = "Annual mean",
+                                            hours_it1 = "Hours >= IT1"),
+                                          c(level = "Support", grouping = "Grouping",
+                                            buffer_km = "Buffer",
+                                            distance_power = "Exponent"))
+  expect_true(any(grepl("$\\geq$", tex_o, fixed = TRUE)))
+  expect_false(any(grepl("$\\\\geq$", tex_o, fixed = TRUE)))
+  expect_true(any(grepl("$\\geq$", tex_c, fixed = TRUE)))
+  expect_true(any(grepl("$\\geq$", tex_x, fixed = TRUE)))
+})
+
+test_that("plot_design_a_decomposition_levels returns a ggplot highlighting baseline", {
+  source(here::here("src", "general_utilities", "tables_images",
+                    "specification_sensitivity",
+                    "design_a_grid.R"))
+  d <- data.table::data.table(
+    city_id   = "bogota_2018",
+    outcome   = "avg_pm10",
+    buffer_km = rep(c(1, 3, 5), 3L),
+    component = factor(c(rep("Observed gap", 3L),
+                         rep("Exposure change, same people", 3L),
+                         rep("Sample change", 3L)),
+                       levels = c("Observed gap",
+                                  "Exposure change, same people",
+                                  "Sample change")),
+    value     = c(2.0, 2.5, 2.2, 2.4, 2.5, 2.3, 2.1, 2.5, 2.4))
+  d <- design_a_panel_labels(d, c(bogota_2018 = "Bogota"))
+  p <- plot_design_a_decomposition_levels(d, title = "Levels test",
+                                          gap_label = "Below bachelor's - Bachelor's+")
+  expect_s3_class(p, "ggplot")
+  expect_true(grepl("Below bachelor's - Bachelor's+", p$labels$y, fixed = TRUE))
+  expect_false(grepl("Change in", p$labels$y, fixed = TRUE))
 })

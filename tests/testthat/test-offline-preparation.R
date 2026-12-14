@@ -4,8 +4,8 @@ offline_city_builders <- function() {
   for (file in c("registry", "bogota", "cdmx", "santiago", "sao_paulo")) {
     source(here::here("src", "city_specific", paste0(file, ".R")), local = env)
   }
-  source(here::here("src", "general_utilities", "reproducibility.R"), local = env)
-  source(here::here("src", "general_utilities", "process", "spatial_files.R"),
+  source(here::here("src", "general_utilities", "source_provenance.R"), local = env)
+  source(here::here("src", "general_utilities", "process_data", "geo_ids.R"),
          local = env)
   env
 }

@@ -7,8 +7,10 @@
 # for Bogotá 2018, Santiago 2017 and São Paulo 2010: each row is the lowest-minus-highest
 # education gap for one outcome, grouping, IDW buffer, IDW exponent and geographic
 # support, with sample and mechanism descriptors, the fixed-sample decomposition and
-# changes from the paper baseline. Checks the grid against the A/B/C robustness run at
-# 3 and 20 km and against the manuscript regression. Writes the panel, its group
+# changes from the paper baseline: adults below a bachelor's degree against the rest,
+# the finest support, 3 km and exponent 1. Checks the grid against the A/B/C robustness
+# run at 3 and 20 km and against the manuscript's bachelor's-comparison regression.
+# Writes the panel, its group
 # profiles and checks to data/processed/resolution_sensitivity/specification_panel/
 # and results/tables/specification_sensitivity/panel/.
 #
@@ -17,7 +19,7 @@
 #   II.  Process data: build the panel, add baselines, compare with the anchors.
 #   III. Save outputs: panel, profiles and checks.
 #
-#' @Date: October 2026
+#' @Date: November 2026
 #' @Author: Marcos Paulo
 # ========================================================================================
 
@@ -28,14 +30,18 @@
 source(here::here("src", "general_utilities", "config_utils_resolution.R"))
 source(here::here("config", "analysis_settings.R"))
 
-# Settings: cities, headline contrast and defined group count of each grouping
-cities          <- c("bogota_2018", "santiago_2017", "sao_paulo_2010")
-contrast_labels <- c(edu_quintile       = "Q1 - Q5",
-                     edu_quintile_split = "Q1 - Q5 (split ties)",
-                     edu_level          = "None - Graduate",
-                     edu_group3         = "Below secondary - Bachelor's+")
-n_groups        <- c(edu_quintile = 5L, edu_quintile_split = 5L, edu_level = 6L,
-                     edu_group3 = 3L)
+# Settings: cities, the paper's grouping, headline contrast and defined group count of
+# each grouping
+cities            <- c("bogota_2018", "santiago_2017", "sao_paulo_2010")
+baseline_grouping <- "edu_bachelor"
+contrast_labels   <- c(edu_quintile       = "Q1 - Q5",
+                       edu_quintile_split = "Q1 - Q5 (split ties)",
+                       edu_level          = "None - Graduate",
+                       edu_group3         = "Below secondary - Bachelor's+",
+                       edu_group5         = "None - Bachelor's+",
+                       edu_bachelor       = "Below bachelor's - Bachelor's+")
+n_groups          <- c(edu_quintile = 5L, edu_quintile_split = 5L, edu_level = 6L,
+                       edu_group3 = 3L, edu_group5 = 5L, edu_bachelor = 2L)
 
 # Set the folders
 dir_inputs <- here::here("data", "interim", "resolution_sensitivity")
@@ -59,7 +65,8 @@ input_manifest_md5 <- vapply(setNames(nm = cities), function(city) {
 
 # Read the Design A rows of the robustness run (exponent 1, 3 and 20 km, all groupings)
 robustness_a <- rbindlist(lapply(c("edu_quintile", "edu_quintile_split", "edu_level",
-                                   "edu_group3"), function(g) {
+                                   "edu_group3", "edu_group5", "edu_bachelor"),
+                                 function(g) {
   rbindlist(lapply(c(3, 20), function(b) rbindlist(lapply(cities, function(city) {
     x <- fread(file.path(resolution_buffer_root(b, g), city, "contrasts.csv"))
     x <- x[design == "A"]
@@ -69,9 +76,10 @@ robustness_a <- rbindlist(lapply(c("edu_quintile", "edu_quintile_split", "edu_le
   }))))
 }))
 
-# Read the manuscript regression: normalized lowest-group estimates at 3 km, all outcomes
+# Read the manuscript's bachelor's comparison: normalized estimates of adults below a
+# bachelor's degree at 3 km
 manuscript <- fread(here::here("data", "processed", "idw_regressions",
-                               "exposure_ci_estimates_education_3km_2023.csv"))
+                               "exposure_ci_estimates_bachelor_3km_2023.csv"))
 
 # ========================================================================================
 # II: Process data
@@ -88,7 +96,9 @@ specification_panel_dt <- specification_panel(contrasts       = grid$contrasts,
                                               n_groups        = n_groups)
 
 # 2. References: the paper baseline and the finest support
-specification_panel_dt <- specification_add_baselines(specification_panel_dt)
+specification_panel_dt <- specification_add_baselines(
+  panel             = specification_panel_dt,
+  baseline_grouping = baseline_grouping)
 specification_panel_dt[, input_manifest_md5 := input_manifest_md5[city_id]]
 
 # Group profiles keyed by the same specification identifier
@@ -110,7 +120,8 @@ parity[, `:=`(
     n_clusters == clusters_grid)]
 parity[, passed := same_people & max_error <= 1e-10 + 1e-8 * abs(gap)]
 
-# 4. Regression anchor: the paper baseline equals the manuscript's group-1 estimate
+# 4. Regression anchor: the paper baseline equals the manuscript's below-bachelor's
+#    estimate
 anchor <- manuscript[group == 1, .(city_id,
   outcome = fifelse(outcome == "avg", paste0("avg_", pollutant),
                     paste0("hrs_d_", pollutant, "_", sub("^hrs_d_", "", outcome))),
@@ -139,7 +150,8 @@ panel_checks <- data.table(
     all(parity$passed),
     all(anchor$passed),
     sum(!is.finite(specification_panel_dt$gap))),
-  detail = c("spec_id is unique", "rows in the panel", "quintiles, finest, 3 km, p = 1",
+  detail = c("spec_id is unique", "rows in the panel",
+             "bachelor's comparison, finest, 3 km, p = 1",
              "delta_vs_paper", "delta_resolution", "max |total - exposure - composition|",
              paste(sum(!parity$passed, na.rm = TRUE), "of", nrow(parity), "rows differ"),
              paste(sum(!anchor$passed), "of", nrow(anchor), "outcomes differ"),

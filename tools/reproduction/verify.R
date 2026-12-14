@@ -29,11 +29,13 @@ Sys.setenv(AIR_VERIFY_STRICT = "1", OMP_NUM_THREADS = "1", OPENBLAS_NUM_THREADS 
 Sys.setenv(AIR_RUN_ID = basename(run))
 set.seed(20230901)
 # Docker memory (GB) the manuscript graph needs, as Docker reports it. Docker Desktop set
-# to 32 GB reports 31.3 GB, and runs with it completed on 19 and 24 November 2026; 16 GB
-# failed. 24 GB is untested. NA would only report Docker's memory.
-required_docker_memory_gb <- 31
+# to 24 GB reports 23.4 GB, and a run with it completed on 1 December 2026; 16 GB failed.
+# NA would only report Docker's memory.
+required_docker_memory_gb <- 23
 source(here::here("src", "general_utilities", "verification_cli.R"))
-source(here::here("src", "general_utilities", "reproducibility.R"))
+source(here::here("src", "general_utilities", "verification_compare.R"))
+source(here::here("src", "general_utilities", "source_provenance.R"))
+source(here::here("src", "general_utilities", "paper_export.R"))
 
 # ============================================================================================
 # II: Record provenance
@@ -164,7 +166,6 @@ mode <- if ("--release" %in% args || rebuild) "release" else "development"
 rscript <- file.path(R.home("bin"), "Rscript")
 report$stages$tests <- verification_command(rscript, c("--vanilla", "tests/testthat.R",
   paste0("--mode=", mode)), file.path(run, "tests.log"))
-source(here::here("src", "general_utilities", "reproducibility.R"))
 manifest <- artifact_manifest("config/paper_artifacts.csv")
 report$stages$export <- tryCatch({
   p <- export_paper_artifacts(manifest, root, file.path(run, "paper"), dry_run = FALSE)

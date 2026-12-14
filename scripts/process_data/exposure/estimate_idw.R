@@ -1,15 +1,17 @@
 # ==========================================================================================
 # IDB: Air monitoring
 # ==========================================================================================
-#' @Goal: Estimate geographic exposure and socioeconomic groups with IDW.
+#' @Goal: Estimate geographic exposure with IDW and keep the adults of each census.
 #
 #' @Description: Use cleaned 2023 station data, distances and census records.
-# Compute education quintiles for all cities, income quintiles for CDMX and income
-# deciles for São Paulo at idw_buffers_km: 3 km for the exposure analysis, 20 km for the
-# density figures and the specification sensitivity. The 5 km robustness buffer runs in
-# scripts/process_data/robustness/buffer_5km/estimate_idw_5km.R. run_idw_city() writes
-# the large outputs and returns their paths. Income reuses the same interpolation. Each
-# city retains its results for every buffer in a named list.
+# Compute exposure at idw_buffers_km: 3 km for the exposure analysis, 20 km for the
+# density figures and the specification sensitivity. For each city and buffer,
+# run_idw_city() writes the exposure of every geographic unit and the adults (25+) of
+# the census with all their columns, including edu_level. No group is assigned here:
+# estimate_exposure.R maps edu_level to the paper's education groups and ranks income.
+# The 5 km robustness buffer runs in
+# scripts/process_data/robustness/buffer_5km/estimate_idw_5km.R. Each city retains the
+# returned file paths for every buffer in a named list.
 #
 #' @Summary:
 #   I.  Import data: source functions, declare paths and read census data.
@@ -24,8 +26,8 @@
 # ==========================================================================================
 # Load the functions and their required packages
 source(here::here("src", "general_utilities", "base_utils.R"))
-source(here::here("src", "general_utilities", "process", "geo_ids.R"))
-source(here::here("src", "general_utilities", "process", "idw_exposure.R"))
+source(here::here("src", "general_utilities", "process_data", "geo_ids.R"))
+source(here::here("src", "general_utilities", "process_data", "idw_exposure.R"))
 source(here::here("config", "analysis_settings.R"))
 
 # Set input folders and the output folder
@@ -42,8 +44,6 @@ distances_bogota     <- here::here(dir_distances, "bogota_2018",
                                    "matrix_geo_station_distances.parquet")
 file_micro_bogota    <- here::here(dir_census, "bogota_2018",
                                    "census_2018_metro_individual.parquet")
-file_geo_bogota      <- here::here(dir_census, "bogota_2018",
-                                   "census_2018_metro_collapsed.parquet")
 
 # Set the CDMX input paths
 panel_cdmx           <- here::here(dir_cleaned, "cdmx_metro_clean",
@@ -52,8 +52,6 @@ distances_cdmx       <- here::here(dir_distances, "cdmx_2020",
                                    "matrix_geo_station_distances.parquet")
 file_micro_cdmx      <- here::here(dir_census, "cdmx_extended_2020",
                                    "census_metro_individual_2020.parquet")
-file_geo_cdmx        <- here::here(dir_census, "cdmx_extended_2020",
-                                   "collapse_metro_area_2020.parquet")
 
 # Set the Santiago 2017 input paths
 panel_santiago       <- here::here(dir_cleaned, "santiago_metro_clean",
@@ -62,8 +60,6 @@ distances_santiago   <- here::here(dir_distances, "santiago_2017",
                                    "matrix_geo_station_distances.parquet")
 file_micro_santiago  <- here::here(dir_census, "santiago_2017",
                                    "census_individual_2017.parquet")
-file_geo_santiago    <- here::here(dir_census, "santiago_2017",
-                                   "census_collapsed_2017.parquet")
 
 # Set the São Paulo input paths
 panel_sao_paulo      <- here::here(dir_cleaned, "sao_paulo_metro_clean",
@@ -72,26 +68,17 @@ distances_sao_paulo  <- here::here(dir_distances, "sao_paulo_2010",
                                    "matrix_geo_station_distances.parquet")
 file_micro_sao_paulo <- here::here(dir_census, "sao_paulo_2010",
                                    "census_sp_individual_2010.parquet")
-file_geo_sao_paulo   <- here::here(dir_census, "sao_paulo_2010",
-                                   "census_sp_collapsed_2010.parquet")
 
-# Read the required census data
+# Read the individual census records
 micro_bogota    <- arrow::read_parquet(file_micro_bogota)
-geo_bogota      <- arrow::read_parquet(file_geo_bogota)
-
 micro_cdmx      <- arrow::read_parquet(file_micro_cdmx)
-geo_cdmx        <- arrow::read_parquet(file_geo_cdmx)
-
 micro_santiago  <- arrow::read_parquet(file_micro_santiago)
-geo_santiago    <- arrow::read_parquet(file_geo_santiago)
-
 micro_sao_paulo <- arrow::read_parquet(file_micro_sao_paulo)
-geo_sao_paulo   <- arrow::read_parquet(file_geo_sao_paulo)
 
 # ==========================================================================================
 # II: Process and save data
 # ==========================================================================================
-# Keep buffers serial: their census-group files share the same destination.
+# Keep buffers serial: every buffer of a city writes the same adults file.
 idw_bogota <- list()
 idw_cdmx <- list()
 idw_santiago <- list()
@@ -99,110 +86,52 @@ idw_sao_paulo <- list()
 
 for (buffer_km in idw_buffers_km) {
 
-  # Bogotá: education quintiles.
+  # Bogotá: exposure of each manzana and the adults of the 2018 census
   idw_bogota[[as.character(buffer_km)]] <- run_idw_city(city_label = "Bogota",
       city_id              = "bogota_2018",
       arrow_dir            = panel_bogota,
       geo_sta_pq           = distances_bogota,
-      geo_census           = geo_bogota,
       micro_census         = micro_bogota,
-      socio_var            = "education",
-      n_groups             = 5L,
-      group_name           = "edu_quintile",
       buffer_km            = buffer_km,
       distance_power       = idw_distance_power,
       mem_gb               = idw_duckdb_mem_gb,
       outdir_exp           = dir_idw,
       return_data          = FALSE)
 
-  # CDMX: education quintiles.
+  # CDMX: exposure of each municipality and the adults of the 2020 census
   idw_cdmx[[as.character(buffer_km)]] <- run_idw_city(city_label = "CDMX",
       city_id              = "cdmx_2020",
       arrow_dir            = panel_cdmx,
       geo_sta_pq           = distances_cdmx,
-      geo_census           = geo_cdmx,
       micro_census         = micro_cdmx,
-      socio_var            = "education",
-      n_groups             = 5L,
-      group_name           = "edu_quintile",
       buffer_km            = buffer_km,
       distance_power       = idw_distance_power,
       mem_gb               = idw_duckdb_mem_gb,
       outdir_exp           = dir_idw,
       return_data          = FALSE)
 
-  # Reuse exposure for income; retain both sets of returned paths.
-  income <- run_idw_city(city_label = "CDMX",
-      city_id              = "cdmx_2020",
-      arrow_dir            = panel_cdmx,
-      geo_sta_pq           = distances_cdmx,
-      geo_census           = geo_cdmx,
-      micro_census         = micro_cdmx,
-      socio_var            = "income",
-      n_groups             = 5L,
-      group_name           = "income_quintile",
-      buffer_km            = buffer_km,
-      distance_power       = idw_distance_power,
-      mem_gb               = idw_duckdb_mem_gb,
-      outdir_exp           = dir_idw,
-      out_suffix           = "income",
-      reuse_exposure       = TRUE,
-      return_data          = FALSE)
-  idw_cdmx[[as.character(buffer_km)]] <- list(
-      education            = idw_cdmx[[as.character(buffer_km)]],
-      income               = income)
-
-  # Santiago (zona 2017): education quintiles.
+  # Santiago: exposure of each zona censal and the adults of the 2017 census
   idw_santiago[[as.character(buffer_km)]] <- run_idw_city(
       city_label           = "Santiago (zona 2017)",
       city_id              = "santiago_2017",
       arrow_dir            = panel_santiago,
       geo_sta_pq           = distances_santiago,
-      geo_census           = geo_santiago,
       micro_census         = micro_santiago,
-      socio_var            = "education",
-      n_groups             = 5L,
-      group_name           = "edu_quintile",
       buffer_km            = buffer_km,
       distance_power       = idw_distance_power,
       mem_gb               = idw_duckdb_mem_gb,
       outdir_exp           = dir_idw,
       return_data          = FALSE)
 
-  # Sao Paulo: education quintiles.
+  # São Paulo: exposure of each área de ponderação and the adults of the 2010 census
   idw_sao_paulo[[as.character(buffer_km)]] <- run_idw_city(city_label = "Sao Paulo",
       city_id              = "sao_paulo_2010",
       arrow_dir            = panel_sao_paulo,
       geo_sta_pq           = distances_sao_paulo,
-      geo_census           = geo_sao_paulo,
       micro_census         = micro_sao_paulo,
-      socio_var            = "education",
-      n_groups             = 5L,
-      group_name           = "edu_quintile",
       buffer_km            = buffer_km,
       distance_power       = idw_distance_power,
       mem_gb               = idw_duckdb_mem_gb,
       outdir_exp           = dir_idw,
       return_data          = FALSE)
-
-  # Reuse exposure for income; retain both sets of returned paths.
-  income <- run_idw_city(city_label = "Sao Paulo",
-      city_id              = "sao_paulo_2010",
-      arrow_dir            = panel_sao_paulo,
-      geo_sta_pq           = distances_sao_paulo,
-      geo_census           = geo_sao_paulo,
-      micro_census         = micro_sao_paulo,
-      socio_var            = "income",
-      n_groups             = 10L,
-      group_name           = "income_decile",
-      buffer_km            = buffer_km,
-      distance_power       = idw_distance_power,
-      mem_gb               = idw_duckdb_mem_gb,
-      outdir_exp           = dir_idw,
-      out_suffix           = "income",
-      reuse_exposure       = TRUE,
-      return_data          = FALSE)
-  idw_sao_paulo[[as.character(buffer_km)]] <- list(
-      education            = idw_sao_paulo[[as.character(buffer_km)]],
-      income               = income)
 }

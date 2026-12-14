@@ -20,8 +20,8 @@ Use the [routing table](../../AGENTS.md#where-to-read-more) to load relevant rul
 ## Implement and verify
 
 Keep reusable analysis in R under `src/`, and execution in `scripts/`. Follow the existing
-registry for new cities. Keep both maintained pipeline entry points consistent when a
-stage changes. Consult [dated remaining work](../planning/remaining-work.md) before treating
+registry for new cities. Keep the interactive recipes in `scripts/` and their target
+declarations in `config/targets/` consistent when a stage changes. Consult [dated remaining work](../planning/remaining-work.md) before treating
 a missing artifact as a defect; the [manifest](../../config/paper_artifacts.csv) defines
 selected manuscript paths.
 

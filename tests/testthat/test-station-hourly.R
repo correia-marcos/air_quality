@@ -1,6 +1,6 @@
 test_that("observed city-hours preserve availability, missing hours and leap years", {
   e <- new.env(parent = globalenv())
-  sys.source(here::here("src/general_utilities/process/station_temporal.R"), e)
+  sys.source(here::here("src/general_utilities/process_data/station_temporal.R"), e)
   origin <- as.POSIXct("2024-01-01", tz = "UTC")
   readings <- data.frame(station = c("a", "b", "a", "a", "b", "a", "a"),
     datetime = origin + c(0, 0, 3600, 10800, 10800, 14400, -3600),
@@ -33,7 +33,7 @@ test_that("observed city-hours preserve availability, missing hours and leap yea
 
 test_that("episodes include equality and end consistently at gaps and the final row", {
   e <- new.env(parent = globalenv())
-  sys.source(here::here("src/general_utilities/plot/timeseries_hourly.R"), e)
+  sys.source(here::here("src/general_utilities/tables_images/timeseries_hourly.R"), e)
   input <- data.frame(Date = as.Date("2023-01-01"), Hour = 0:7,
     pm25_stations = c(50, 70, NA, 80, 40, 50, 51, 60))
   episodes <- e$compute_time_spans_above_target(input, "toy", target = "IT2")
@@ -72,7 +72,7 @@ test_that("hourly targets agree with direct calls and recreate only deleted chec
     pm25 = c(10, 30), year = 2023L)
   arrow::write_parquet(readings, input)
   e <- new.env(parent = globalenv())
-  sys.source(here::here("src/general_utilities/process/station_temporal.R"), e)
+  sys.source(here::here("src/general_utilities/process_data/station_temporal.R"), e)
   expected <- e$summarize_city_hourly_pm25(readings, 2023L)
   quote_text <- function(x) encodeString(x, quote = '"')
   graph <- targets::tar_manifest(fields = c("name", "command", "format"),
@@ -83,7 +83,7 @@ test_that("hourly targets agree with direct calls and recreate only deleted chec
   destination <- str2lang(writer)
   destination$file <- output
   writeLines(c(paste0("source(", quote_text(here::here(
-    "src/general_utilities/process/station_temporal.R")), ")"),
+    "src/general_utilities/process_data/station_temporal.R")), ")"),
     "analysis_year <- 2023L", "list(",
     paste0("targets::tar_target(bogota_outliers, ", quote_text(input),
       ", format = 'file'),"),

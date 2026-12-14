@@ -72,7 +72,8 @@ test_that("absolute gaps and HC1 match the existing saturated regression", {
   a <- data.table::data.table(geo_id = sprintf("g%03d", 1:80),
     parent_id = sprintf("g%03d", 1:80), y = (1:80)^.5)
   exp <- a[, .(geo_id, year = 2023L, avg_pm10 = y)]
-  reg <- compute_exposure_regressions(exp, cells, normalized = FALSE, quiet = TRUE,
+  reg <- compute_exposure_regressions(exp, cells, group_col = "edu_quintile",
+                                      normalized = FALSE, quiet = TRUE,
                                       outcome_pattern = "^avg_pm10$")
   e <- resolution_estimate(cells, a, TRUE)$contrast
   expect_equal(e$gap, reg[group == 1, estimate], tolerance = 1e-10)
@@ -124,7 +125,8 @@ test_that("IDW preserves supplied groups including schooling ties and validates 
   census <- data.table::data.table(geo_id = c("g1", "g2", "g3"), adult = 1L,
     person_weight = c(100, 200, 50), education = 10, frozen = c(5L, 1L, NA_integer_))
   out <- aggregate_idw_exposure(fx$arrow, fx$dist_pq, census, group_var = "education",
-    quintile_level = "individual", precomputed_group_col = "frozen", target_years = 2023L,
+    quintile_level = "individual", precomputed_group_col = "frozen",
+    group_name = "edu_quintile", target_years = 2023L,
     pollutants = "pm10", mem_gb = 1, n_threads = 1, out_dir = file.path(root, "out"),
     out_name = "frozen", quiet = TRUE, return_data = TRUE, chunk_by_month = FALSE)
   expect_equal(out$individual_quintiles$edu_quintile, census$frozen)
@@ -244,31 +246,26 @@ test_that("each grouping and buffer writes to its own folder", {
 })
 
 test_that("level cells keep the quintile run's people and weights per unit", {
-  bands <- c("no_education", "high_school_incomplete", "high_school_complete",
-             "college_incomplete", "college_complete", "graduate_educ")
   people <- data.table::data.table(geo_id = c("a", "a", "a", "b"),
-    person_weight = c(1.5, 2, 4, 3), adult = 1, educ_years = c(0, 17, NA, 12))
-  for (k in seq_along(bands)) {
-    data.table::set(people, j = bands[k],
-                    value = as.numeric(c(1L, 5L, NA, 3L) == k))
-  }
+    person_weight = c(1.5, 2, 4, 3), adult = 1, educ_years = c(0, 17, NA, 12),
+    edu_level = c(1L, 5L, NA, 3L))
   path <- tempfile(fileext = ".parquet")
   arrow::write_parquet(people, path)
   quintile <- data.table::data.table(geo_id = c("a", "a", "b"),
     edu_quintile = c(1L, 5L, 3L), person_weight = c(1.5, 2, 3))
-  out <- resolution_group_cells(path, quintile, "edu_level", bands)
+  out <- resolution_group_cells(path, quintile, "edu_level")
   data.table::setkey(out$cells, geo_id, edu_level)
   expect_equal(out$cells$edu_level, c(1L, 5L, 3L))
   expect_equal(out$cells$person_weight, c(1.5, 2, 3))
   expect_equal(out$max_error, 0)
-  expect_error(resolution_group_cells(path, quintile[-1], "edu_level", bands))
-  # Three groups merge bands 1-2, 3-4 and 5-6.
-  out <- resolution_group_cells(path, quintile, "edu_group3", bands,
+  expect_error(resolution_group_cells(path, quintile[-1], "edu_level"))
+  # Three groups merge levels 1-2, 3-4 and 5-6.
+  out <- resolution_group_cells(path, quintile, "edu_group3",
                                 c(1L, 1L, 2L, 2L, 3L, 3L))
   data.table::setkey(out$cells, geo_id, edu_group3)
   expect_equal(out$cells$edu_group3, c(1L, 3L, 2L))
   # Split quintiles keep each unit's total weight.
-  out <- resolution_group_cells(path, quintile, "edu_quintile_split", bands)
+  out <- resolution_group_cells(path, quintile, "edu_quintile_split")
   expect_equal(out$cells[, sum(person_weight), keyby = geo_id]$V1, c(3.5, 3))
   expect_lt(out$max_error, 1e-12)
 })

@@ -31,7 +31,8 @@ test_that("small prepared inputs connect through the analytical and export stage
   individual <- data.table::data.table(geo_id = rep(paste0("g", 1:4), each = 2),
     edu_quintile = rep(1:2, 4), person_weight = rep(c(1, 2), 4))
   fit <- suppressWarnings(compute_exposure_regressions(exposure, individual,
-    group_values = 1:2, base_group = 2, pollutants = "pm10", year_filter = 2023,
+    group_col = "edu_quintile", group_values = 1:2, base_group = 2,
+    pollutants = "pm10", year_filter = 2023,
     normalized = FALSE, se_type = "classic", quiet = TRUE))
   expect_true(all(abs(fit$estimate) < 1e-10))
   dir.create(file.path(root, "results/figures/exposure"), recursive = TRUE)

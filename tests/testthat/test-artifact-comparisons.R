@@ -1,5 +1,5 @@
 test_that("registered CSV and TeX comparisons detect analytical and textual changes", {
-  source(here::here("src/general_utilities/reproducibility.R"), local = TRUE)
+  source(here::here("src/general_utilities/verification_compare.R"), local = TRUE)
   root <- tempfile("artifact-comparisons-"); dir.create(root)
   on.exit(unlink(root, recursive = TRUE), add = TRUE)
   a <- file.path(root, "actual.csv"); b <- file.path(root, "baseline.csv")
@@ -17,7 +17,7 @@ test_that("registered CSV and TeX comparisons detect analytical and textual chan
 })
 
 test_that("the rounding bound follows the declared steps and scale", {
-  source(here::here("src/general_utilities/reproducibility.R"), local = TRUE)
+  source(here::here("src/general_utilities/verification_compare.R"), local = TRUE)
   bound <- 2 * 1000 * 2^-53 / (1 - 1000 * 2^-53)
   # Signed contrasts: differences near zero are judged on the column scale (100).
   baseline <- data.frame(id = 1:3, gap = c(1e-15, -2e-15, 100), count = c(1L, 2L, 3L))
@@ -51,7 +51,7 @@ test_that("registered rounding steps are counted, explained and scaled", {
 })
 
 test_that("tables without a unique key compare as exact multisets", {
-  source(here::here("src/general_utilities/reproducibility.R"), local = TRUE)
+  source(here::here("src/general_utilities/verification_compare.R"), local = TRUE)
   root <- tempfile("keyless-comparisons-"); dir.create(root)
   on.exit(unlink(root, recursive = TRUE), add = TRUE)
   a <- file.path(root, "actual.parquet"); b <- file.path(root, "baseline.parquet")
@@ -71,7 +71,7 @@ test_that("tables without a unique key compare as exact multisets", {
 })
 
 test_that("geographic baselines detect geometry changes with unchanged attributes", {
-  source(here::here("src/general_utilities/reproducibility.R"), local = TRUE)
+  source(here::here("src/general_utilities/verification_compare.R"), local = TRUE)
   root <- tempfile("geographic-comparisons-"); dir.create(root)
   on.exit(unlink(root, recursive = TRUE), add = TRUE)
   a <- file.path(root, "actual.gpkg"); b <- file.path(root, "baseline.gpkg")

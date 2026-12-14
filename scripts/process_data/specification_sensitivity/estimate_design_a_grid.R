@@ -7,17 +7,19 @@
 # 2018, Santiago 2017 and São Paulo 2010, each grid exposure (estimate_idw_specification_
 # grid.R) defines a Design A sample: adults in fine units with exposure. Design A averages
 # fine exposure over each support and compares the lowest and highest education groups,
-# for four groupings. Each specification is also evaluated on the sample it shares with
-# the reference (3 km, exponent 1), which splits the change from the reference into an
-# exposure part on fixed people and a sample part. Writes samples, station weights,
-# contrasts, profiles, decomposition and checks to data/processed/resolution_sensitivity/
-# design_a_grid/ and results/tables/specification_sensitivity/design_a/.
+# for six groupings across all declared buffers and exponents. Each specification is also
+# evaluated on the sample it shares with the reference (3 km, exponent 1), splitting the
+# change from 3 km into an exposure part on fixed people and a sample part; fixed 1 km
+# and 3 km cohorts are also evaluated in outcome levels across wider buffers. Writes
+# samples, station weights, contrasts, profiles, decomposition, cohort levels and checks
+# to data/processed/resolution_sensitivity/design_a_grid/ and
+# results/tables/specification_sensitivity/design_a/.
 #
 #' @Summary:
 #   I.   Import data: functions, settings, frozen inputs and grid exposures.
 #   II.  Process data: samples, support sizes, station weights, contrasts,
-#        decomposition, threshold ties and checks.
-#   III. Save outputs: the nine tables in the same order.
+#        decomposition, fixed-cohort levels, threshold ties and checks.
+#   III. Save outputs: the ten tables in the same order.
 #
 #' @Date: October 2026
 #' @Author: Marcos Paulo
@@ -32,15 +34,15 @@ source(here::here("config", "analysis_settings.R"))
 
 # Settings: cities, education groupings, outcomes and the reference specification
 cities     <- c("bogota_2018", "santiago_2017", "sao_paulo_2010")
-groupings  <- c("edu_quintile", "edu_quintile_split", "edu_level", "edu_group3")
+groupings  <- c("edu_quintile", "edu_quintile_split", "edu_level", "edu_group3",
+                "edu_group5", "edu_bachelor")
 outcomes   <- c("avg_pm10", "hrs_d_pm10_it1", "hrs_d_pm10_it2",
                 "avg_pm25", "hrs_d_pm25_it1", "hrs_d_pm25_it2")
 reference  <- c(buffer_km = 3, distance_power = 1)
-specs      <- rbind(data.table(buffer_km = resolution_grid_buffers_km, distance_power = 1),
-                    data.table(buffer_km = resolution_grid_power2_buffers_km,
-                               distance_power = 2))
+specs      <- data.table::CJ(buffer_km      = resolution_grid_buffers_km,
+                             distance_power = resolution_grid_distance_powers)
 specs[, spec := paste0("b", buffer_km, "_p", distance_power)]
-both_powers <- resolution_grid_power2_buffers_km
+other_powers <- setdiff(resolution_grid_distance_powers, 1)
 ref_spec   <- paste0("b", reference[["buffer_km"]], "_p", reference[["distance_power"]])
 
 # Set the folders
@@ -100,6 +102,7 @@ stopifnot(identical(unname(tools::md5sum(here::here(grid_manifest$path))),
 exposures <- lapply(setNames(cities, cities), function(city) {
   rows <- merge(specs, grid_manifest[city_id == city],
                 by = c("buffer_km", "distance_power"))
+  stopifnot(nrow(rows) == nrow(specs))
   setNames(lapply(here::here(rows$path), function(path) {
     x <- as.data.table(arrow::read_parquet(path))[year == analysis_year]
     for (oc in c(outcomes, "total_hrs_pm10", "total_hrs_pm25")) {
@@ -112,15 +115,14 @@ exposures <- lapply(setNames(cities, cities), function(city) {
 # ========================================================================================
 # II: Process data
 # ========================================================================================
-# 1. Individual groups: frozen quintiles, and three alternatives with the same adults
+# 1. Individual groups: frozen quintiles, and four alternatives with the same adults
 cells <- lapply(setNames(cities, cities), function(city) {
   alternatives <- lapply(setNames(groupings[-1], groupings[-1]), function(g) {
     resolution_group_cells(groups_path = here::here(manifests[[city]][input == "groups",
                                                                       path]),
                            quintile_cells = quintiles[[city]],
                            grouping       = g,
-                           bands          = education_level_bands,
-                           group_of_level = education_group3_of_level)$cells
+                           group_of_level = education_group_maps[[g]])$cells
   })
   c(list(edu_quintile = quintiles[[city]]), alternatives)
 })
@@ -277,10 +279,50 @@ decomposition <- cbind(own, common_gaps,
                                               gap_ref_common  = common_gaps$gap_ref_common))
 setnames(decomposition, c("gap", "gap_ref"), c("gap_own", "gap_ref_own"))
 
+# 5b. Unnormalized nested-cohort levels (finest support, baseline grouping, exponent 1):
+#     own-sample gaps alongside fixed 1 km and 3 km cohorts evaluated across wider buffers
+cohort_buffers <- resolution_grid_fixed_sample_buffers_km
+cohort_levels <- rbindlist(lapply(cities, function(city) {
+  cells_b  <- cells[[city]][["edu_bachelor"]]
+  groups_b <- sort(unique(cells_b[["edu_bachelor"]]))
+  keys_f   <- keys[[city]][level == "fine", .(geo_id, parent_id)]
+  rbindlist(lapply(outcomes, function(oc) {
+    own_rows <- contrasts[city_id == city & grouping == "edu_bachelor" &
+                            level == "fine" & distance_power == 1 & outcome == oc,
+                          .(city_id, outcome, buffer_km, cohort = "own",
+                            cohort_buffer_km = NA_real_, gap, n_units, population)]
+    fixed_rows <- rbindlist(lapply(cohort_buffers, function(cb) {
+      ids_cb <- sample_ids[[city]][[paste0("b", cb, "_p1")]][[oc]]
+      wider  <- resolution_grid_buffers_km[resolution_grid_buffers_km >= cb]
+      rbindlist(lapply(wider, function(b) {
+        e <- design_a_estimate(exposure   = exposures[[city]][[paste0("b", b, "_p1")]],
+                               sample_ids = ids_cb,
+                               population = population[[city]],
+                               cells      = cells_b,
+                               keys       = keys_f,
+                               outcome    = oc,
+                               group_col  = "edu_bachelor",
+                               groups     = groups_b)
+        data.table(city_id = city, outcome = oc, buffer_km = b,
+                   cohort = paste0("fixed_", cb, "km"), cohort_buffer_km = cb,
+                   gap = e$contrast$gap, n_units = e$contrast$n_units,
+                   population = e$contrast$population)
+      }))
+    }))
+    rbind(own_rows, fixed_rows)
+  }))
+}))
+cohort_check <- merge(
+  cohort_levels[cohort == "fixed_3km", .(city_id, outcome, buffer_km, gap)],
+  decomposition[grouping == "edu_bachelor" & level == "fine" & distance_power == 1 &
+                  buffer_km >= 3, .(city_id, outcome, buffer_km, gap_spec_common)],
+  by = c("city_id", "outcome", "buffer_km"))
+cohort_check[, error := abs(gap - gap_spec_common)]
+
 # 6. Checks: samples do not depend on the exponent or on the outcome of a pollutant,
 #    are nested in the buffer, and the estimates satisfy their identities
 power_invariance <- rbindlist(lapply(cities, function(city) {
-  rbindlist(lapply(both_powers, function(b) {
+  rbindlist(lapply(resolution_grid_buffers_km, function(b) {
     ids <- lapply(resolution_grid_distance_powers, function(p) {
       sample_ids[[city]][[paste0("b", b, "_p", p)]]
     })
@@ -308,27 +350,30 @@ buffer_nesting <- rbindlist(lapply(cities, function(city) {
   }))
 }))
 single_station <- rbindlist(lapply(cities, function(city) {
-  rbindlist(lapply(both_powers, function(b) {
-    rbindlist(lapply(c("pm10", "pm25"), function(poll) {
-      one <- idw_station_weights(distances[[city]], active[[city]][[poll]], b, 1)[
-        eligible_stations == 1, geo_id]
-      cols <- grep(paste0("^(avg|hrs_d)_", poll, "_?"), outcomes, value = TRUE)
-      x <- merge(exposures[[city]][[paste0("b", b, "_p1")]][geo_id %chin% one,
-                   c("geo_id", cols), with = FALSE],
-                 exposures[[city]][[paste0("b", b, "_p2")]][geo_id %chin% one,
-                   c("geo_id", cols), with = FALSE], by = "geo_id")
-      error <- vapply(cols, function(oc) {
-        max(abs(x[[paste0(oc, ".x")]] - x[[paste0(oc, ".y")]]), 0, na.rm = TRUE)
-      }, numeric(1))
-      # Hour counts can differ only where a value sits on a threshold to rounding error
-      differs <- Reduce(`|`, lapply(cols[-1], function(oc) {
-        x[[paste0(oc, ".x")]] != x[[paste0(oc, ".y")]]
+  rbindlist(lapply(resolution_grid_buffers_km, function(b) {
+    rbindlist(lapply(other_powers, function(p) {
+      rbindlist(lapply(c("pm10", "pm25"), function(poll) {
+        one <- idw_station_weights(distances[[city]], active[[city]][[poll]], b, 1)[
+          eligible_stations == 1, geo_id]
+        cols <- grep(paste0("^(avg|hrs_d)_", poll, "_?"), outcomes, value = TRUE)
+        x <- merge(exposures[[city]][[paste0("b", b, "_p1")]][geo_id %chin% one,
+                     c("geo_id", cols), with = FALSE],
+                   exposures[[city]][[paste0("b", b, "_p", p)]][geo_id %chin% one,
+                     c("geo_id", cols), with = FALSE], by = "geo_id")
+        error <- vapply(cols, function(oc) {
+          max(abs(x[[paste0(oc, ".x")]] - x[[paste0(oc, ".y")]]), 0, na.rm = TRUE)
+        }, numeric(1))
+        # Hour counts can differ only where a value sits on a threshold to rounding error
+        differs <- Reduce(`|`, lapply(cols[-1], function(oc) {
+          x[[paste0(oc, ".x")]] != x[[paste0(oc, ".y")]]
+        }))
+        data.table(city_id = city, buffer_km = b, distance_power = p, pollutant = poll,
+                   single_station_units = nrow(x),
+                   max_error = error[[paste0("avg_", poll)]],
+                   units_with_hour_difference = sum(differs, na.rm = TRUE),
+                   max_hour_difference = max(error[-1]),
+                   passed = error[[paste0("avg_", poll)]] < 1e-8)
       }))
-      data.table(city_id = city, buffer_km = b, pollutant = poll,
-                 single_station_units = nrow(x), max_error = error[[paste0("avg_", poll)]],
-                 units_with_hour_difference = sum(differs, na.rm = TRUE),
-                 max_hour_difference = max(error[-1]),
-                 passed = error[[paste0("avg_", poll)]] < 1e-8)
     }))
   }))
 }))
@@ -367,7 +412,10 @@ checks <- rbind(
              failed = sum(!decomposition$nested), max_error = NA_real_),
   data.table(check = "decomposition_identity", cases = nrow(decomposition),
              failed = sum(abs(decomposition$identity_error) > 1e-10, na.rm = TRUE),
-             max_error = max(abs(decomposition$identity_error), na.rm = TRUE)))
+             max_error = max(abs(decomposition$identity_error), na.rm = TRUE)),
+  data.table(check = "cohort_levels_matches_decomposition", cases = nrow(cohort_check),
+             failed = sum(cohort_check$error > 1e-10, na.rm = TRUE),
+             max_error = max(cohort_check$error, na.rm = TRUE)))
 print(checks)
 
 # ========================================================================================
@@ -378,8 +426,8 @@ dir.create(dir_tables, recursive = TRUE, showWarnings = FALSE)
 outputs <- list(samples = samples, support_sizes = support_sizes,
                 station_weights = station_weights, contrasts = contrasts,
                 profiles = profiles, decomposition = decomposition,
-                threshold_ties = threshold_ties, single_station = single_station,
-                checks = checks)
+                cohort_levels = cohort_levels, threshold_ties = threshold_ties,
+                single_station = single_station, checks = checks)
 for (name in names(outputs)) {
   resolution_write(outputs[[name]], file.path(dir_out, paste0("design_a_grid_", name)))
   fwrite(outputs[[name]], file.path(dir_tables, paste0("design_a_grid_", name, ".csv")))

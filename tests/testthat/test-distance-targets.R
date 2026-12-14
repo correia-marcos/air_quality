@@ -58,7 +58,7 @@ test_that("distance targets cache computations and own regenerable Parquet check
       paste0("source(", quote_text(here::here(
         "src/general_utilities/base_utils.R")), ")"),
       paste0("source(", quote_text(here::here(
-        "src/general_utilities/process/distances.R")), ")"),
+        "src/general_utilities/process_data/distances.R")), ")"),
       paste0("source(", quote_text(here::here("config/analysis_settings.R")), ")"),
       paste0("distance_metric <- ", quote_text(metric)))
     if (changed_function) {

@@ -93,3 +93,61 @@ test_that("export rejects symlink escapes before copying", {
   expect_error(export_paper_artifacts(m, root, tempfile()), "symlink")
   on.exit(unlink(c(root, outside), recursive = TRUE), add = TRUE)
 })
+
+test_that("verified export source guard checks reports and recorded output hashes", {
+  run <- tempfile("verified-run-")
+  dir.create(file.path(run, "results", "tables"), recursive = TRUE)
+  dir.create(file.path(run, "report"), recursive = TRUE)
+  on.exit(unlink(run, recursive = TRUE), add = TRUE)
+
+  tbl <- file.path(run, "results", "tables", "sample.tex")
+  writeLines("verified table", tbl)
+  m <- data.frame(artifact_id = "tbl", source_path = "results/tables/sample.tex",
+                  paper_path = "tables/sample.tex", producer_script = "scripts/t.R")
+  sha <- digest::digest(tbl, algo = "sha256", file = TRUE)
+
+  # Missing report.json is refused.
+  expect_error(require_verified_export_source(run, m), "no verification report")
+
+  # Unverified report.json is refused.
+  jsonlite::write_json(list(reproduction_verified = FALSE, revision = "abc1234"),
+                       file.path(run, "report.json"), auto_unbox = TRUE)
+  expect_error(require_verified_export_source(run, m), "not a verified run")
+
+  # Verified outer report with unverified nested container report is refused.
+  jsonlite::write_json(list(reproduction_verified = TRUE, revision = "abc1234",
+                            code_sha256 = "deadbeef"),
+                       file.path(run, "report.json"), auto_unbox = TRUE)
+  jsonlite::write_json(list(reproduction_verified = FALSE),
+                       file.path(run, "report", "report.json"), auto_unbox = TRUE)
+  expect_error(require_verified_export_source(run, m), "Nested container report")
+
+  # Verified host + container reports with matching outputs.csv pass.
+  jsonlite::write_json(list(reproduction_verified = TRUE),
+                       file.path(run, "report", "report.json"), auto_unbox = TRUE)
+  write.csv(data.frame(path = "results/tables/sample.tex", bytes = file.info(tbl)$size,
+                       sha256 = sha),
+            file.path(run, "report", "outputs.csv"), row.names = FALSE)
+  info <- require_verified_export_source(run, m)
+  expect_identical(info$revision, "abc1234")
+  expect_true(info$outputs_checked)
+
+  # Post-verification modification of an artifact is caught.
+  writeLines("tampered table", tbl)
+  expect_error(require_verified_export_source(run, m), "changed after verification")
+})
+
+test_that("export_paper.R refuses unverified non-dry-run export before writing", {
+  dest <- tempfile("export-refused-")
+  log <- tempfile("export-log-", fileext = ".txt")
+  on.exit(unlink(c(dest, log), recursive = TRUE), add = TRUE)
+  rscript <- file.path(R.home("bin"), "Rscript")
+  status <- system2(rscript, c("--vanilla",
+                               shQuote(here::here("tools/reproduction/export_paper.R")),
+                               "--destination", shQuote(dest)),
+                    stdout = log, stderr = log)
+  expect_equal(status, 1L)
+  expect_false(dir.exists(dest))
+  expect_match(paste(readLines(log, warn = FALSE), collapse = "\n"),
+               "--allow-unverified", fixed = TRUE)
+})

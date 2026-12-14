@@ -22,8 +22,8 @@
 # ========================================================================================
 # Source the scientific functions and their shared helpers
 source(here::here("src", "general_utilities", "base_utils.R"))
-source(here::here("src", "general_utilities", "process", "geo_ids.R"))
-source(here::here("src", "general_utilities", "plot", "station_monitoring.R"))
+source(here::here("src", "general_utilities", "process_data", "geo_ids.R"))
+source(here::here("src", "general_utilities", "tables_images", "station_monitoring.R"))
 source(here::here("src", "general_utilities", "theme_paper.R"))
 source(here::here("config", "analysis_settings.R"))
 
@@ -81,7 +81,7 @@ census_sp       <- safe_read_parquet(census_sp_pq)
 # II: Process data
 # ========================================================================================
 # Apply the schooling-unit correction and identify active stations by pollutant
-station_bogota   <- rescale_station_education(station_bogota, "Bogota")
+station_bogota   <- rescale_station_education(station_bogota, "Bogotá")
 active_bogota    <- list(pm10 = get_active_station_ids(station_bogota, "pm10"),
                          pm25 = get_active_station_ids(station_bogota, "pm25"))
 
@@ -89,11 +89,11 @@ station_cdmx     <- rescale_station_education(station_cdmx, "Mexico City")
 active_cdmx      <- list(pm10 = get_active_station_ids(station_cdmx, "pm10"),
                          pm25 = get_active_station_ids(station_cdmx, "pm25"))
 
-station_santiago <- rescale_station_education(station_santiago, "Gran Santiago")
+station_santiago <- rescale_station_education(station_santiago, "Santiago")
 active_santiago  <- list(pm10 = get_active_station_ids(station_santiago, "pm10"),
                          pm25 = get_active_station_ids(station_santiago, "pm25"))
 
-station_sp       <- rescale_station_education(station_sp, "Sao Paulo")
+station_sp       <- rescale_station_education(station_sp, "São Paulo")
 active_sp        <- list(pm10 = get_active_station_ids(station_sp, "pm10"),
                          pm25 = get_active_station_ids(station_sp, "pm25"))
 
@@ -116,7 +116,7 @@ for (radius_km in monitoring_radii_km) {
 
     distance_bogota[[key]] <- plot_station_distance_trend(
       dt         = coverage_bogota[[key]],
-      city_label = "Bogota",
+      city_label = "Bogotá",
       pollutant  = label,
       radius_km  = radius_km)
 
@@ -140,7 +140,7 @@ for (radius_km in monitoring_radii_km) {
 
     distance_santiago[[key]] <- plot_station_distance_trend(
       dt         = coverage_santiago[[key]],
-      city_label = "Gran Santiago",
+      city_label = "Santiago",
       pollutant  = label,
       radius_km  = radius_km)
 
@@ -152,7 +152,7 @@ for (radius_km in monitoring_radii_km) {
 
     distance_sp[[key]] <- plot_station_distance_trend(
       dt         = coverage_sp[[key]],
-      city_label = "Sao Paulo",
+      city_label = "São Paulo",
       pollutant  = label,
       radius_km  = radius_km)
 
@@ -163,7 +163,7 @@ for (radius_km in monitoring_radii_km) {
 education_bogota <- list()
 education_bogota$avg_pollution <- plot_dual_pollutant_station_scatter(
   station_dt = station_bogota,
-  city_label = "Bogota",
+  city_label = "Bogotá",
   y_pm10     = "avg_pm10",
   y_pm25     = "avg_pm25",
   title      = "Annual average concentration in 2023",
@@ -172,7 +172,7 @@ education_bogota$avg_pollution <- plot_dual_pollutant_station_scatter(
 
 education_bogota$hours_it1 <- plot_dual_pollutant_station_scatter(
   station_dt = station_bogota,
-  city_label = "Bogota",
+  city_label = "Bogotá",
   y_pm10     = "hrs_d_pm10_it1",
   y_pm25     = "hrs_d_pm25_it1",
   title      = "Hours above WHO IT1 threshold in 2023",
@@ -181,7 +181,7 @@ education_bogota$hours_it1 <- plot_dual_pollutant_station_scatter(
 
 education_bogota$hours_it2 <- plot_dual_pollutant_station_scatter(
   station_dt = station_bogota,
-  city_label = "Bogota",
+  city_label = "Bogotá",
   y_pm10     = "hrs_d_pm10_it2",
   y_pm25     = "hrs_d_pm25_it2",
   title      = "Hours above WHO IT2 threshold in 2023",
@@ -217,7 +217,7 @@ education_cdmx$hours_it2 <- plot_dual_pollutant_station_scatter(station_dt = sta
 education_santiago <- list()
 education_santiago$avg_pollution <- plot_dual_pollutant_station_scatter(
   station_dt = station_santiago,
-  city_label = "Gran Santiago",
+  city_label = "Santiago",
   y_pm10     = "avg_pm10",
   y_pm25     = "avg_pm25",
   title      = "Annual average concentration in 2023",
@@ -226,7 +226,7 @@ education_santiago$avg_pollution <- plot_dual_pollutant_station_scatter(
 
 education_santiago$hours_it1 <- plot_dual_pollutant_station_scatter(
   station_dt = station_santiago,
-  city_label = "Gran Santiago",
+  city_label = "Santiago",
   y_pm10     = "hrs_d_pm10_it1",
   y_pm25     = "hrs_d_pm25_it1",
   title      = "Hours above WHO IT1 threshold in 2023",
@@ -235,7 +235,7 @@ education_santiago$hours_it1 <- plot_dual_pollutant_station_scatter(
 
 education_santiago$hours_it2 <- plot_dual_pollutant_station_scatter(
   station_dt = station_santiago,
-  city_label = "Gran Santiago",
+  city_label = "Santiago",
   y_pm10     = "hrs_d_pm10_it2",
   y_pm25     = "hrs_d_pm25_it2",
   title      = "Hours above WHO IT2 threshold in 2023",
@@ -244,7 +244,7 @@ education_santiago$hours_it2 <- plot_dual_pollutant_station_scatter(
 
 education_sp <- list()
 education_sp$avg_pollution <- plot_dual_pollutant_station_scatter(station_dt = station_sp,
-  city_label = "Sao Paulo",
+  city_label = "São Paulo",
   y_pm10     = "avg_pm10",
   y_pm25     = "avg_pm25",
   title      = "Annual average concentration in 2023",
@@ -252,7 +252,7 @@ education_sp$avg_pollution <- plot_dual_pollutant_station_scatter(station_dt = s
   y_right    = "PM2.5 annual average")
 
 education_sp$hours_it1 <- plot_dual_pollutant_station_scatter(station_dt = station_sp,
-  city_label = "Sao Paulo",
+  city_label = "São Paulo",
   y_pm10     = "hrs_d_pm10_it1",
   y_pm25     = "hrs_d_pm25_it1",
   title      = "Hours above WHO IT1 threshold in 2023",
@@ -260,7 +260,7 @@ education_sp$hours_it1 <- plot_dual_pollutant_station_scatter(station_dt = stati
   y_right    = "PM2.5 hours above IT1")
 
 education_sp$hours_it2 <- plot_dual_pollutant_station_scatter(station_dt = station_sp,
-  city_label = "Sao Paulo",
+  city_label = "São Paulo",
   y_pm10     = "hrs_d_pm10_it2",
   y_pm25     = "hrs_d_pm25_it2",
   title      = "Hours above WHO IT2 threshold in 2023",

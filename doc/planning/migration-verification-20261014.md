@@ -112,7 +112,7 @@ exit 1; check the recorded stages instead of treating every exit 1 as the same f
 
 Prepare the baseline candidate from a completed isolated rebuild, following
 [the baseline handoff](migration-continuation-20261008.md#next-human-run-docker-check)
-and [the review requirements](../HOW_TO_RUN.md#prepare-a-comparison-candidate).
+and [the review requirements](../guides/verification-baseline.md#reviewing-a-candidate).
 Extend comparison coverage where needed and complete numerical, plot-data, rendering,
 caption and human RStudio review without assigning approval flags on another person's behalf.
 

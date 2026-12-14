@@ -31,23 +31,19 @@ specifications <- lapply(names(resolution_specifications), resolution_specificat
                          cities         = resolution_cities)
 names(specifications) <- names(resolution_specifications)
 
-# Set the archived Bogota reference that the 3 km quintile run must reproduce.
-file_reference <- here::here("data", "processed", "resolution_sensitivity",
-                             "resolution_ci_bogota_3km_2023.csv")
-
 # List the code recorded with every run's tables.
 code_files <- c(
   "scripts/process_data/specification_sensitivity/prepare_resolution_inputs.R",
   "scripts/process_data/specification_sensitivity/estimate_resolution_sensitivity.R",
   "scripts/tables_images/specification_sensitivity/figure_resolution_sensitivity.R",
   "src/general_utilities/config_utils_resolution.R",
-  "src/general_utilities/process/specification_sensitivity/resolution_sensitivity.R",
-  "src/general_utilities/process/specification_sensitivity/resolution_specification.R",
-  "src/general_utilities/process/specification_sensitivity/resolution_workflow.R",
-  "src/general_utilities/plot/specification_sensitivity/resolution_workflow.R",
-  "src/general_utilities/process/idw_exposure.R",
-  "src/general_utilities/process/distances.R",
-  "src/general_utilities/process/exposure_regressions.R",
+  "src/general_utilities/process_data/specification_sensitivity/resolution_sensitivity.R",
+  "src/general_utilities/process_data/specification_sensitivity/resolution_specification.R",
+  "src/general_utilities/process_data/specification_sensitivity/resolution_workflow.R",
+  "src/general_utilities/tables_images/specification_sensitivity/resolution_workflow.R",
+  "src/general_utilities/process_data/idw_exposure.R",
+  "src/general_utilities/process_data/distances.R",
+  "src/general_utilities/process_data/exposure_regressions.R",
   "config/analysis_settings.R")
 
 # Paired bootstraps set their own seed; this fixes any other draw.
@@ -58,7 +54,6 @@ set.seed(20260910)
 # ========================================================================================
 # run_resolution_city() also writes each city's tables; see its @details.
 robustness   <- list()
-anchors      <- list()
 combined     <- list()
 verification <- list()
 patterns     <- list()
@@ -71,17 +66,10 @@ for (id in names(specifications)) {
   # Estimate designs A, B and C for each city under this specification.
   for (city in resolution_cities) {
     robustness[[id]][[city]] <- run_resolution_city(
-      specification       = specifications[[id]],
-      city                = city,
-      education_bands     = education_level_bands,
-      education_group_map = education_group3_of_level,
-      duckdb_mem_gb       = resolution_duckdb_mem_gb)
-  }
-
-  # Check the 3 km quintile run against the archived Bogota reference ladder.
-  if (specifications[[id]]$reference_anchor) {
-    anchors[[id]] <- resolution_reference_anchor(specification      = specifications[[id]],
-                                                 archived_reference = file_reference)
+      specification        = specifications[[id]],
+      city                 = city,
+      education_group_maps = education_group_maps,
+      duckdb_mem_gb        = resolution_duckdb_mem_gb)
   }
 
   # Combine the cities' saved tables and summarize their checks and gap patterns.

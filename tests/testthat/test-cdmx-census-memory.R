@@ -11,8 +11,8 @@ test_that("selected census columns preserve pooled income caps and reporting adu
     EDAD = c(30, 30, 30, 20, rep(30, 10)), CONACT = 10,
     INGTRMEN = c(0, 20, 30, 2000, 0, 10, 40, 50, 60, 70, 80, 90, 100, NA),
     FACTOR = c(1, 3, 100, 1000, rep(1, 10)),
-    ESCOACUM = c(0, 12, 99, 17, rep(0, 9), 99), NIVACAD = 0,
-    ESCOLARI = c(0, 12, 99, 17, rep(0, 9), 99))
+    ESCOACUM = c(0, 12, 99, 17, rep(0, 9), 99), NIVACAD = c(0, 4, 99, 11, rep(0, 9), 99),
+    ESCOLARI = c(0, 3, 99, 5, rep(0, 9), 99))
   outside <- persons[1, ]
   outside$ENT <- 20
   outside$INGTRMEN <- 1000000

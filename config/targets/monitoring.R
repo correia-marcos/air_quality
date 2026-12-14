@@ -205,7 +205,7 @@ list(
     {
       rescale_station_education(
         station_dt = safe_read_parquet(bogota_station_socio_file),
-        city_label = "Bogota")
+        city_label = "Bogotá")
     }),
 
   targets::tar_target(bogota_station_scatter_plots,
@@ -276,7 +276,7 @@ list(
           label <- if (pollutant == "pm10") "PM10" else "PM2.5"
           plots[[key]] <- plot_station_distance_trend(
             dt = bogota_station_coverage[[key]],
-            city_label = "Bogota",
+            city_label = "Bogotá",
             pollutant = label,
             radius_km = radius_km)
         }
@@ -291,7 +291,7 @@ list(
       plots <- list()
       plots$avg_pollution <- plot_dual_pollutant_station_scatter(
         station_dt = bogota_station_plot_data,
-        city_label = "Bogota",
+        city_label = "Bogotá",
         y_pm10 = "avg_pm10",
         y_pm25 = "avg_pm25",
         title = "Annual average concentration in 2023",
@@ -299,7 +299,7 @@ list(
         y_right = "PM2.5 annual average")
       plots$hours_it1 <- plot_dual_pollutant_station_scatter(
         station_dt = bogota_station_plot_data,
-        city_label = "Bogota",
+        city_label = "Bogotá",
         y_pm10 = "hrs_d_pm10_it1",
         y_pm25 = "hrs_d_pm25_it1",
         title = "Hours above WHO IT1 threshold in 2023",
@@ -307,7 +307,7 @@ list(
         y_right = "PM2.5 hours above IT1")
       plots$hours_it2 <- plot_dual_pollutant_station_scatter(
         station_dt = bogota_station_plot_data,
-        city_label = "Bogota",
+        city_label = "Bogotá",
         y_pm10 = "hrs_d_pm10_it2",
         y_pm25 = "hrs_d_pm25_it2",
         title = "Hours above WHO IT2 threshold in 2023",
@@ -662,7 +662,7 @@ list(
     {
       rescale_station_education(
         station_dt = safe_read_parquet(santiago_station_socio_file),
-        city_label = "Gran Santiago")
+        city_label = "Santiago")
     }),
 
   targets::tar_target(santiago_station_scatter_plots,
@@ -734,7 +734,7 @@ list(
           label <- if (pollutant == "pm10") "PM10" else "PM2.5"
           plots[[key]] <- plot_station_distance_trend(
             dt = santiago_station_coverage[[key]],
-            city_label = "Gran Santiago",
+            city_label = "Santiago",
             pollutant = label,
             radius_km = radius_km)
         }
@@ -749,7 +749,7 @@ list(
       plots <- list()
       plots$avg_pollution <- plot_dual_pollutant_station_scatter(
         station_dt = santiago_station_plot_data,
-        city_label = "Gran Santiago",
+        city_label = "Santiago",
         y_pm10 = "avg_pm10",
         y_pm25 = "avg_pm25",
         title = "Annual average concentration in 2023",
@@ -757,7 +757,7 @@ list(
         y_right = "PM2.5 annual average")
       plots$hours_it1 <- plot_dual_pollutant_station_scatter(
         station_dt = santiago_station_plot_data,
-        city_label = "Gran Santiago",
+        city_label = "Santiago",
         y_pm10 = "hrs_d_pm10_it1",
         y_pm25 = "hrs_d_pm25_it1",
         title = "Hours above WHO IT1 threshold in 2023",
@@ -765,7 +765,7 @@ list(
         y_right = "PM2.5 hours above IT1")
       plots$hours_it2 <- plot_dual_pollutant_station_scatter(
         station_dt = santiago_station_plot_data,
-        city_label = "Gran Santiago",
+        city_label = "Santiago",
         y_pm10 = "hrs_d_pm10_it2",
         y_pm25 = "hrs_d_pm25_it2",
         title = "Hours above WHO IT2 threshold in 2023",
@@ -876,7 +876,7 @@ list(
     {
       rescale_station_education(
         station_dt = safe_read_parquet(sao_paulo_station_socio_file),
-        city_label = "Sao Paulo")
+        city_label = "São Paulo")
     }),
 
   targets::tar_target(sao_paulo_station_scatter_plots,
@@ -979,7 +979,7 @@ list(
           label <- if (pollutant == "pm10") "PM10" else "PM2.5"
           plots[[key]] <- plot_station_distance_trend(
             dt = sao_paulo_station_coverage[[key]],
-            city_label = "Sao Paulo",
+            city_label = "São Paulo",
             pollutant = label,
             radius_km = radius_km)
         }
@@ -994,7 +994,7 @@ list(
       plots <- list()
       plots$avg_pollution <- plot_dual_pollutant_station_scatter(
         station_dt = sao_paulo_station_plot_data,
-        city_label = "Sao Paulo",
+        city_label = "São Paulo",
         y_pm10 = "avg_pm10",
         y_pm25 = "avg_pm25",
         title = "Annual average concentration in 2023",
@@ -1002,7 +1002,7 @@ list(
         y_right = "PM2.5 annual average")
       plots$hours_it1 <- plot_dual_pollutant_station_scatter(
         station_dt = sao_paulo_station_plot_data,
-        city_label = "Sao Paulo",
+        city_label = "São Paulo",
         y_pm10 = "hrs_d_pm10_it1",
         y_pm25 = "hrs_d_pm25_it1",
         title = "Hours above WHO IT1 threshold in 2023",
@@ -1010,7 +1010,7 @@ list(
         y_right = "PM2.5 hours above IT1")
       plots$hours_it2 <- plot_dual_pollutant_station_scatter(
         station_dt = sao_paulo_station_plot_data,
-        city_label = "Sao Paulo",
+        city_label = "São Paulo",
         y_pm10 = "hrs_d_pm10_it2",
         y_pm25 = "hrs_d_pm25_it2",
         title = "Hours above WHO IT2 threshold in 2023",

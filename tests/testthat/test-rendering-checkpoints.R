@@ -1,7 +1,7 @@
 test_that("LaTeX objects preserve source values and save separately", {
   e <- new.env(parent = globalenv())
   sys.source(here::here("src/general_utilities/base_utils.R"), e)
-  sys.source(here::here("src/general_utilities/plot/latex_tables.R"), e)
+  sys.source(here::here("src/general_utilities/tables_images/latex_tables.R"), e)
   counts <- data.frame(city = "Toy", pm10 = 3L, pm25 = 4L)
   tex <- e$latex_station_counts(counts)
   expect_true(any(grepl("Toy &  3 &  4", tex, fixed = TRUE)))
@@ -82,7 +82,7 @@ test_that("table targets cache LaTeX and regenerate missing files from explicit 
   }
   writeLines(c(
     paste0("source(", quote_text(here::here("src/general_utilities/base_utils.R")), ")"),
-    paste0("source(", quote_text(here::here("src/general_utilities/plot/latex_tables.R")),
+    paste0("source(", quote_text(here::here("src/general_utilities/tables_images/latex_tables.R")),
            ")"),
     "analysis_year <- 2023L", "list(", paste(declarations, collapse = ",\n"), ")"), script)
   make <- function() targets::tar_make(script = script, store = store,
@@ -116,7 +116,7 @@ test_that("table targets cache LaTeX and regenerate missing files from explicit 
 
 test_that("exposure saving preserves observed and imputed filename selection", {
   e <- new.env(parent = globalenv())
-  sys.source(here::here("src/general_utilities/plot/exposure_figures.R"), e)
+  sys.source(here::here("src/general_utilities/tables_images/exposure_figures.R"), e)
   calls <- list()
   e$save_plot_pdf <- function(plot_obj, path, ...) {
     calls[[path]] <<- plot_obj
@@ -142,7 +142,7 @@ test_that("exposure saving preserves observed and imputed filename selection", {
 test_that("manuscript export rejects existing files absent from current target outputs", {
   e <- new.env(parent = globalenv())
   sys.source(here::here("src/city_specific/processing.R"), e)
-  sys.source(here::here("src/general_utilities/reproducibility.R"), e)
+  sys.source(here::here("src/general_utilities/paper_export.R"), e)
   root <- tempfile("rendered-selection-"); dir.create(root)
   on.exit(unlink(root, recursive = TRUE), add = TRUE)
   current <- file.path(root, "current.tex")
@@ -155,4 +155,53 @@ test_that("manuscript export rejects existing files absent from current target o
   expect_error(e$prepare_paper_export(current, "fixture"), "did not report.*stale.tex")
   expect_identical(readLines(stale), "old table")
   expect_error(e$prepare_paper_export(c(current, stale), "fixture"), "Exporter reached")
+})
+
+test_that("table targets use 5-group labels and standardized UTF-8 city display names", {
+  e <- new.env(parent = globalenv())
+  sys.source(here::here("src/general_utilities/base_utils.R"), e)
+  sys.source(here::here("src/general_utilities/tables_images/latex_tables.R"), e)
+  sys.source(here::here("config/analysis_settings.R"), e)
+
+  manifest <- targets::tar_manifest(fields = c("name", "command"),
+    script = here::here("_targets.R"), callr_function = NULL,
+    envir = new.env(parent = globalenv()))
+  missing_cmd <- manifest$command[manifest$name == "missing_table_tex"]
+  expect_match(missing_cmd, "education_group5_labels", fixed = TRUE)
+  expect_false(grepl("education_level_labels", missing_cmd, fixed = TRUE))
+
+  avail <- data.table::data.table(
+    pollutant = "pm10",
+    city_order = rep(1:4, each = 5L),
+    city = rep(c("Bogota", "Mexico City", "Santiago", "Sao Paulo"), each = 5L),
+    group = rep(1:5, times = 4L),
+    value = 0.5)
+  tex_avail <- e$latex_missing_by_group(avail, group_labels = e$education_group5_labels)
+  expect_match(tex_avail, "Bachelor's or more", fixed = TRUE)
+  expect_false(grepl("Graduate", tex_avail, fixed = TRUE))
+  expect_match(tex_avail, "Bogotá", fixed = TRUE)
+  expect_match(tex_avail, "São Paulo", fixed = TRUE)
+
+  bands <- data.table::data.table(
+    city = rep(c("Bogota", "Sao Paulo"), each = 6L),
+    band = rep(c("All", "Within 1 km", "Within 3 km", "Within 5 km",
+                 "Within 10 km", "Within 20 km"), times = 2L),
+    statistic = "Population",
+    value_label = "100")
+  tex_bands <- e$latex_distance_band_table(bands, panel_cities = c("Bogota", "Sao Paulo"))
+  expect_true(any(grepl("Panel A. Bogotá", tex_bands, fixed = TRUE)))
+  expect_true(any(grepl("Panel B. São Paulo", tex_bands, fixed = TRUE)))
+
+  exceed <- expand.grid(
+    city = c("Bogota", "Santiago", "Mexico City", "Sao Paulo"),
+    series = c("city_hour", "station_hour"),
+    pollutant = c("pm10", "pm25"),
+    threshold = c("it1", "it2"),
+    stringsAsFactors = FALSE)
+  exceed$days_ge1 <- 1L
+  exceed$days_ge2 <- 1L
+  exceed$mean_hours <- 2
+  tex_days <- e$latex_threshold_exceedance_table(exceed, measure = "days")
+  expect_true(any(grepl("Bogotá &", tex_days, fixed = TRUE)))
+  expect_true(any(grepl("São Paulo &", tex_days, fixed = TRUE)))
 })

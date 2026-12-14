@@ -33,7 +33,7 @@ outputs. Font/theme setup remains at plot-building and rendering worker boundari
 
 [prepare_station_hourly.R](../../scripts/process_data/temporal/prepare_station_hourly.R) exposes four
 datasets, four named hourly summaries and four writers. Its reusable
-[station summary function](../../src/general_utilities/process/station_temporal.R) filters
+[station summary function](../../src/general_utilities/process_data/station_temporal.R) filters
 the existing analysis-year partition, rejects duplicate station/timestamp records and averages
 finite observed readings with equal station weights. It retains reporting counts, missing
 hours and the complete annual calendar. It keeps the stored UTC-labelled convention; it does
@@ -46,7 +46,7 @@ PM2.5 >= 50, break at missing/nonconsecutive hours, and handle episodes ending a
 row consistently. Legend units wrap onto a second line to avoid clipping in the PDF.
 
 Satellite comparison functions moved to
-[merra2_figures.R](../../src/general_utilities/plot/satellite/merra2_figures.R); their bar charts now
+[merra2_figures.R](../../src/general_utilities/tables_images/satellite/merra2_figures.R); their bar charts now
 belong to the optional satellite recipe. Optional extraction uses generated metropolitan
 geography and separate [satellite settings](../../config/merra2_settings.R). Its station join
 consumes current hourly checkpoints. Context maps and the Santiago 2013 station-hour

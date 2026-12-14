@@ -7,8 +7,9 @@
 # Design A tables (estimate_design_a_station_sets.R), the default Design A grid
 # contrasts and the frozen geography. Maps the stations of Bogotá, Santiago and São Paulo
 # by what they report in 2023 over the mean education quintile of residents; draws the
-# 3 km against 20 km Design A gap by support for each set and grouping (quintiles and
-# quintiles with split ties); and draws the finest-support quintile gap by buffer for the
+# 3 km against 20 km Design A gap by support for each set and grouping (the paper's
+# bachelor's comparison, the five groups, the six levels, quintiles and quintiles with
+# split ties); and draws the finest-support bachelor's-comparison gap by buffer for the
 # default stations and each set. Writes the comparison table to
 # results/tables/specification_sensitivity/station_sets/ and the PDFs to
 # results/figures/specification_sensitivity/station_sets/. Estimates nothing.
@@ -29,7 +30,8 @@
 source(here::here("src", "general_utilities", "config_utils_resolution.R"))
 source(here::here("config", "analysis_settings.R"))
 for (file in c("resolution_review.R", "design_a_grid.R", "station_sets.R")) {
-  source(here::here("src", "general_utilities", "plot", "specification_sensitivity", file))
+  source(here::here("src", "general_utilities", "tables_images",
+                    "specification_sensitivity", file))
 }
 set_paper_theme(base_size = 10)
 
@@ -46,10 +48,21 @@ pollutant_names <- c(pm10 = "PM10", pm25 = "PM2.5")
 sets            <- names(resolution_station_sets)
 set_labels      <- c(default = "All reporting stations (default)",
                      both_pollutants = "Stations reporting both pollutants",
-                     three_months = "Records of three months or more")
-groupings       <- c(edu_quintile = "Q1 - Q5", edu_quintile_split = "Q1 - Q5 (split ties)")
-grouping_files  <- c(edu_quintile = "", edu_quintile_split = "quintile_split_")
-grouping_titles <- c(edu_quintile = "", edu_quintile_split = ", quintiles with split ties")
+                     three_months = "Records of three months or more",
+                     six_months = "Records of six months or more",
+                     nine_months = "Records of nine months or more",
+                     twelve_months = "Records in every month")
+groupings       <- c(edu_bachelor = "Below bachelor's - Bachelor's+",
+                     edu_group5 = "None - Bachelor's+",
+                     edu_level = "None - Graduate", edu_quintile = "Q1 - Q5",
+                     edu_quintile_split = "Q1 - Q5 (split ties)")
+grouping_files  <- c(edu_bachelor = "bachelor_", edu_group5 = "education_group5_",
+                     edu_level = "education_level_", edu_quintile = "",
+                     edu_quintile_split = "quintile_split_")
+grouping_titles <- c(edu_bachelor = ", below a bachelor's degree against the rest",
+                     edu_group5 = ", five education groups",
+                     edu_level = ", six education levels", edu_quintile = "",
+                     edu_quintile_split = ", quintiles with split ties")
 support_order   <- c("Municipio", "Localidad/municipio", "Comuna", "Sector",
                      "Distrito censal", "Seccion", "Fine census unit", "Zona censal",
                      "Area de ponderacao")
@@ -71,9 +84,9 @@ set_contrasts     <- read_sets("contrasts")
 set_samples       <- read_sets("samples")
 set_decomposition <- read_sets("decomposition_vs_default")
 
-# Read the default Design A contrasts at the set buffers (quintiles, exponent 1)
+# Read the default Design A contrasts at the set buffers (paper baseline, exponent 1)
 default_contrasts <- as.data.table(arrow::read_parquet(file.path(dir_frozen,
-  "design_a_grid", "design_a_grid_contrasts.parquet")))[grouping == "edu_quintile" &
+  "design_a_grid", "design_a_grid_contrasts.parquet")))[grouping == "edu_bachelor" &
   distance_power == 1 & buffer_km %in% resolution_station_set_buffers_km]
 
 # Read the support ladders, the crosswalks and the frozen quintile cells
@@ -161,12 +174,14 @@ for (set in sets) for (g in names(groupings)) for (poll in pollutants) {
   buffer_plots[[paste0(set, "_", grouping_files[[g]], poll)]] <-
     plot_resolution_buffer_gaps(
       comparison = x[pollutant == poll],
-      title      = paste0(pollutant_names[[poll]], ": Design A gap at 3 km and 20 km, ",
+      title      = paste0(pollutant_names[[poll]],
+                          ": Design A (exposure aggregation) gap at 3 km and 20 km, ",
                           tolower(set_labels[[set]]), grouping_titles[[g]]),
       gap_label  = groupings[[g]],
       design     = "A",
       notes      = notes) +
-    ggplot2::labs(caption = paste("Design A: fine exposure averaged over each support;",
+    ggplot2::labs(caption = paste("Design A (exposure aggregation): fine exposure",
+                                  "averaged over each support;",
       "people fixed across supports within a buffer. Point labels (G): support units",
       "with sampled adults.\nThe change from the default stations is split into",
       "exposure and sample parts in station_sets_decomposition_vs_default.csv."))
@@ -176,7 +191,7 @@ for (set in sets) for (g in names(groupings)) for (poll in pollutants) {
 finest <- rbind(
   default_contrasts[level == "fine", .(series = set_labels[["default"]], city_id,
                                        buffer_km, outcome, gap)],
-  set_contrasts[level == "fine" & grouping == "edu_quintile",
+  set_contrasts[level == "fine" & grouping == "edu_bachelor",
                 .(series = set_labels[station_set], city_id, buffer_km, outcome, gap)])
 finest[, series := factor(series, levels = set_labels)]
 finest <- design_a_panel_labels(finest, city_labels)
@@ -186,7 +201,9 @@ finest_plots <- lapply(setNames(pollutants, pollutants), function(poll) {
     series  = "series",
     title   = paste0(pollutant_names[[poll]],
                      ": Design A gap at the finest support, by station set"),
-    caption = paste("Quintiles, exponent 1. Each set has its own sample at each buffer;",
+    caption = paste("Below a bachelor's degree against the rest, exponent 1. Each set",
+                    "has its own",
+                    "sample at each buffer;",
                     "the decomposition table splits the change from the default."))
 })
 

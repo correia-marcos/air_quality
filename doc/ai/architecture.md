@@ -1,4 +1,4 @@
-# Repository architecture and migration status
+# Repository architecture
 
 Descriptive reference for contributors and agents. Working rules for agents are in
 [AGENTS.md](../../AGENTS.md); R conventions are in [R style](rules/r-style.md).
@@ -28,12 +28,17 @@ src/                    - Functions (logic). Sourced, never run directly.
     setup_packages.R         ensure_installed() / attach_packages()
     theme_paper.R            - set_paper_theme() — the only place graphics state is set
     config_utils_*.R         - One thin loader per stage: pkgs vector + source() of its parts
-    process/                   - distances, outliers, idw_exposure, geo_ids,
-                               station_socio, imputation, diagnostics, exposure_regressions;
-                               satellite/ and specification_sensitivity/ serve one analysis
-                               each and are sourced only by its recipes
-    plot/                      - maps, timeseries_hourly, exposure_figures, latex_tables,
-                               station_monitoring; satellite/ and specification_sensitivity/
+    source_provenance.R      - Local source preflight and `.source.json` provenance
+    paper_export.R           - Manuscript manifest validation, export, and TeX checks
+    verification_cli.R       - Verification runner helpers, code inventory, Git revision
+    verification_compare.R   - Derived rounding-step and registered artifact comparisons
+    process_data/              - distances, outliers, idw_exposure, geo_ids (plus
+                               write_geopackage), station_socio, imputation, diagnostics,
+                               exposure_regressions; satellite/ and specification_sensitivity/
+                               serve one analysis each and are sourced only by its recipes
+    tables_images/             - maps, timeseries_hourly, exposure_figures, latex_tables,
+                               station_monitoring, plot_layers; satellite/ and
+                               specification_sensitivity/
     validation/                - prepare_panels, compare_inputs, compare_results, progression
   
 scripts/                - Execution. Each script sources the src/ it needs, then runs.
@@ -67,7 +72,7 @@ tools/reproduction/     - Verification, stage reporting, manifest checks and exp
 tools/explore/          - Launchers for undeclared values; write only to data/exploration/
 ```
 
-Analysis folders (adopted November 2026): every stage of `scripts/` and both folders of
+Analysis folders: every stage of `scripts/` and both folders of
 `results/` are grouped by analysis, so `results/figures/exposure/` holds what
 `scripts/tables_images/exposure/` draws. `test-layout.R` checks that each result folder
 has a matching recipe folder and that each manuscript file sits in its producer's
@@ -77,52 +82,44 @@ analysis. The specification-sensitivity exercise keeps its role subfolders in
 
 Scripts are named for what they produce, never numbered. The complete entry-point inventory
 is `doc/planning/remaining-work.md`; tests require exactly one row per script/report.
-The graph combines literal target lists from `config/targets/` using base
+The manuscript graph combines literal target lists from `config/targets/` using base
 `source(..., local = TRUE)$value`. Scientific logic stays in `src/`; declaration modules
-show names, dependencies and output paths. Explicit common package defaults replace
-incidental package attachment. Station temporal preparation uses current observed cleaned
-partitions, never optional satellite inputs. PDF writers preserve explicit rendering options.
-Worker font/theme setup remains where plots are built or rendered.
-The graph uses ordinary `tar_target()` declarations. It was accepted in November 2026 and
-replaced the Makefile and the sequential runner; `run_pipeline.R` now launches it.
-Optional analyses remain explicit separate commands.
+show names, dependencies and output paths. Explicit common package defaults govern the
+workers. Station temporal preparation reads the observed cleaned partitions, never optional
+satellite inputs. PDF writers preserve explicit rendering options, and font/theme setup
+stays where plots are built or rendered. The graph uses ordinary `tar_target()`
+declarations; `run_pipeline.R` launches it, while optional analyses run as separate
+commands.
 
-The distance, city, outlier, IDW, observed/imputed-exposure and hourly-imputation recipes
-call scientific functions directly. Imputation diagnostics expose station summaries and plots
-separately from PDF saving. The four table recipes retain named LaTeX objects, and exposure
-figures retain named plot lists; both save in Section III. Other recipes need simplification;
-heading counts do not establish readability.
-Distance-band descriptions also expose area tables, four city summaries and the combined
-table before saving. Targets caches each city's summary and writes the two formats separately
-from computation, using the same scientific functions and shared indicator settings.
-The broader descriptive recipe also exposes each city's missingness, station counts,
-WHO comparisons, hourly thresholds, education-quintile availability and census summaries.
-Separate writers report all 41 files; table-rendering targets consume the required families.
-The graph shares transformation functions with the interactive recipes. 
-It declares concrete city functions, configurations and upstream file targets; it does not
-dispatch an opaque `city_process(id)` target. `city_process()` remains a convenience dispatcher, running prerequisites in order.
-Reader-facing city scripts expose source paths, geographic objects, selected stations and
-census output paths. Bogotá's geographic preparation consumes explicit local archives and
-returns `sf` objects; acquisition is a separate function. The other three cities now use
-the same acquisition/preparation separation. Section III saves spatial
-objects with `write_geopackage()`. Large census calls use `return_data = FALSE`
-and expose saved paths rather than retain individual records. Registry configuration
-remains available to validation.
-All four wrappers prepare geography, stations, partitioned pollution, and all supported census
-variants. Acquisition remains separate. `read_raw` and `normalize` registry slots were removed.
+Interactive recipes call scientific functions directly, expose named intermediate tables
+and plot objects in Section II, and save files only in Section III; heading counts alone
+do not establish readability. Distance-band descriptions expose area tables, four city
+summaries and the combined table before saving; targets caches each city's summary and
+writes Parquet and CSV separately from computation using the same functions and settings.
+The descriptive recipe exposes each city's missingness, station counts, WHO comparisons,
+hourly thresholds, education-group availability and census summaries; separate writers
+report all 25 files, and table-rendering targets consume the required families.
 
-One target owns each complete station dataset and city/vintage IDW family. File targets retain
-Parquet directories; consumers reopen data. File targets discard vector names, so manuscript
-city commands select explicit filenames. Named stage contracts remain in the manual
-`city_process()` convenience interface. Targets caches the spatial computations separately
-from their writers, and sources definitions/settings into its own environment.
-Whole source directories track membership and sidecars.
-Observed exposure estimates and their writers are separate targets. Individual census/group
-files stay file-backed; consumers read them explicitly. Outlier datasets retain all years,
-and each IDW city/vintage target serializes all buffers and income reuse. Shared year,
-buffer and distance-power choices are in `config/analysis_settings.R`.
-The development record is `doc/planning/targets-migration.md` (excluded from runtime
-images); the acceptance is in `doc/planning/implementation-record.md`.
+The targets graph shares transformation functions with the interactive recipes. It
+declares concrete city functions, configurations and upstream file targets rather than
+dispatching an opaque `city_process(id)` target (`city_process()` remains a convenience
+dispatcher running prerequisites in order). Reader-facing city scripts expose source
+paths, geographic objects, selected stations and census output paths. All four city
+modules separate online acquisition from offline preparation: geographic preparation reads
+explicit local archives and returns `sf` objects, Section III saves spatial layers with
+`write_geopackage()`, and large census calls use `return_data = FALSE` to expose saved
+paths without retaining individual records in memory.
+
+One target owns each complete station dataset and city/vintage IDW family. File targets
+retain Parquet directories and discard vector names, so manuscript city commands select
+explicit filenames; whole source directories track membership and sidecars. Targets caches
+spatial computations and exposure estimates separately from their writers and sources
+definitions/settings into its own environment. Individual adult files stay file-backed
+for explicit reading. Outlier datasets retain all years, and each IDW city/vintage target
+writes exposure and census adults for its declared buffers (shared year, buffer and
+distance-power choices live in `config/analysis_settings.R`). Historical design and
+acceptance logs live in `doc/planning/targets-migration.md` (excluded from runtime images)
+and `doc/planning/implementation-record.md`.
 
 `src/` defines functions and configuration; `scripts/` executes the analysis. Modules may
 attach their required installed packages at the top, as in `bogota.R`. Sourcing a module

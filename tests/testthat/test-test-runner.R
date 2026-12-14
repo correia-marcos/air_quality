@@ -25,7 +25,7 @@ test_that("a failing runner process exits nonzero rather than printing success",
   writeLines('testthat::test_that("deliberate", testthat::expect_equal(1, 2))',
     file.path(fixtures, "test-deliberate.R"))
   script <- file.path(root, "runner.R")
-  writeLines(c(sprintf("source(%s)", dQuote(here::here("src/general_utilities/test_runner.R"), q = FALSE)),
+  writeLines(c(sprintf("source(%s)", dQuote(here::here("tests/helper-runner.R"), q = FALSE)),
     sprintf("r <- run_project_tests(%s, 'development')", dQuote(fixtures, q = FALSE)),
     "quit(status = r$status)"), script)
   status <- system2(file.path(R.home("bin"), "Rscript"), c("--vanilla", shQuote(script)),

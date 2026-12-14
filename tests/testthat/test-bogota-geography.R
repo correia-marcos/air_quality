@@ -47,8 +47,8 @@ bogota_geography_fixture <- function(work) {
 bogota_geography_functions <- function() {
   env <- new.env(parent = globalenv())
   for (path in c("src/city_specific/registry.R",
-                 "src/general_utilities/reproducibility.R",
-                 "src/general_utilities/process/spatial_files.R",
+                 "src/general_utilities/source_provenance.R",
+                 "src/general_utilities/process_data/geo_ids.R",
                  "src/city_specific/bogota.R")) {
     sys.source(here::here(path), env)
   }

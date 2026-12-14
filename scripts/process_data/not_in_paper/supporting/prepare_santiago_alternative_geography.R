@@ -3,8 +3,8 @@
 # ==========================================================================================
 #' @Goal: Prepare the alternative 2024 Metro Santiago boundary.
 #
-#' @Description: Preserve the administrative-commune definition previously prepared by the
-# download recipe. This is separate from the Gran Santiago layer used by the manuscript.
+#' @Description: Prepare Santiago's administrative-commune definition, separate from the
+# Gran Santiago layer used by the manuscript.
 # Both use the same preserved national archive; this script never downloads data.
 #
 #' @Summary:
@@ -20,8 +20,8 @@
 # I: Import data
 # ==========================================================================================
 # Load the city definitions and geographic preparation functions.
-source(here::here("src", "general_utilities", "reproducibility.R"))
-source(here::here("src", "general_utilities", "process", "spatial_files.R"))
+source(here::here("src", "general_utilities", "source_provenance.R"))
+source(here::here("src", "general_utilities", "process_data", "geo_ids.R"))
 source(here::here("src", "city_specific", "registry.R"))
 load_city_modules()
 

@@ -124,6 +124,13 @@ def shell_decision(command):
                           "removes and why, and give Marcos the exact command to run.")
     if re.search(r"(?<![\w.])(?:\.env(?!\.example\b)(?:\.[\w.-]+)?|\.Renviron|\.netrc)(?![\w.])", command, re.IGNORECASE):
         return "deny", "Command names a credential file; avoid printing or rewriting credentials."
+    if re.search(r"\bexport_paper\.R\b", command) and re.search(
+        r"(?:^|\s)--allow-unverified\b", command
+    ):
+        return "deny", (
+            "Agents may not bypass the verified-baseline export guard (--allow-unverified). "
+            "Export from a verified run or give Marcos the exact command."
+        )
     if re.search(r"\bdata/(raw|downloads|_legacy)/|\brenv\.lock\b", command):
         return "context", "Inputs of record: reads are allowed; preserve contents. Shell text cannot prove write safety."
     return None, None

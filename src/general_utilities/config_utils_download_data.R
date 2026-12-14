@@ -41,7 +41,7 @@ pkgs <- c(
 # Shared setup mechanism and leaf helpers (one copy for the whole project).
 source(here::here("src", "general_utilities", "setup_packages.R"))
 source(here::here("src", "general_utilities", "base_utils.R"))
-source(here::here("src", "general_utilities", "reproducibility.R"))
+source(here::here("src", "general_utilities", "source_provenance.R"))
 
 attach_packages(pkgs)
 rm(pkgs)

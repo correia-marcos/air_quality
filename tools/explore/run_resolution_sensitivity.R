@@ -43,7 +43,7 @@ if (length(run_id) != 1L || !nzchar(run_id)) stop("--run-id=<id> is required.")
 # Load the functions, their packages and the declared variants.
 source(here::here("src", "general_utilities", "config_utils_resolution.R"))
 source(here::here("src", "general_utilities", "config_utils_plot_tables.R"))
-source(here::here("src", "general_utilities", "plot", "specification_sensitivity",
+source(here::here("src", "general_utilities", "tables_images", "specification_sensitivity",
                   "resolution_workflow.R"))
 source(here::here("config", "analysis_settings.R"))
 
@@ -79,18 +79,16 @@ specifications <- lapply(names(variants), resolution_specification,
 names(specifications) <- names(variants)
 stopifnot(all(startsWith(vapply(specifications, `[[`, "", "processed_root"), run_root)))
 
-file_reference <- here::here("data", "processed", "resolution_sensitivity",
-                             "resolution_ci_bogota_3km_2023.csv")
 code_files <- c(
   "tools/explore/run_resolution_sensitivity.R",
   "src/general_utilities/config_utils_resolution.R",
-  "src/general_utilities/process/specification_sensitivity/resolution_sensitivity.R",
-  "src/general_utilities/process/specification_sensitivity/resolution_specification.R",
-  "src/general_utilities/process/specification_sensitivity/resolution_workflow.R",
-  "src/general_utilities/plot/specification_sensitivity/resolution_workflow.R",
-  "src/general_utilities/process/idw_exposure.R",
-  "src/general_utilities/process/distances.R",
-  "src/general_utilities/process/exposure_regressions.R",
+  "src/general_utilities/process_data/specification_sensitivity/resolution_sensitivity.R",
+  "src/general_utilities/process_data/specification_sensitivity/resolution_specification.R",
+  "src/general_utilities/process_data/specification_sensitivity/resolution_workflow.R",
+  "src/general_utilities/tables_images/specification_sensitivity/resolution_workflow.R",
+  "src/general_utilities/process_data/idw_exposure.R",
+  "src/general_utilities/process_data/distances.R",
+  "src/general_utilities/process_data/exposure_regressions.R",
   "config/analysis_settings.R")
 set.seed(20260910)
 
@@ -125,16 +123,12 @@ if ("--prepare" %in% args) {
   }
 }
 
-# Estimate, anchor, combine and save each variant.
+# Estimate, combine and save each variant.
 for (id in names(specifications)) {
   for (city in cities) {
     run_resolution_city(specification = specifications[[id]], city = city,
-                        education_bands = education_level_bands,
-                        education_group_map = education_group3_of_level,
+                        education_group_maps = education_group_maps,
                         duckdb_mem_gb = mem_gb, reuse_b = "--reuse-b" %in% args)
-  }
-  if (specifications[[id]]$reference_anchor && "bogota_2018" %in% cities) {
-    resolution_reference_anchor(specifications[[id]], file_reference)
   }
   write_resolution_tables(specifications[[id]],
                           resolution_combine_cities(specifications[[id]]),

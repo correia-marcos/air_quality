@@ -2,11 +2,288 @@
 
 Moved from `doc/ai/implementation.md` on 21 October 2026; it is history, not agent guidance.
 
-Current status: [migration continuation, 8 October 2026](migration-continuation-20261008.md).
+Historical status snapshot: [migration continuation, 8 October 2026](migration-continuation-20261008.md);
+current open work is tracked in [remaining work](remaining-work.md).
 The [5 October station-only record](station-only-targets-implementation.md)
 retains that implementation's checks and limits.
 The dated records below retain earlier implementation and validation evidence; they are
 not the current execution specification.
+
+## Reviewed baseline of revision 94bb08b and export — 2–4 December 2026
+
+Both runs are revision `94bb08b` (code identity `5c53ce33`), Docker Desktop at 24 GB
+(23.4 GB reported), GEOS 3.12.1, GDAL 3.8.4 and PROJ 9.4.0. The two builds have the same
+image content (manifest `8af2478f`, configuration `991c9fca`). Their image identifiers
+(`ebb56141`, `872c54c9`) differ only in the build attestation, which records the build
+time.
+
+| Run | Result |
+|---|---|
+| `data/verification/20261202T203757` | Rebuild 2 h 4 min, peak 22.79 GB; 1,399 release tests and the export passed. Inputs identical to those of `20261119T020500` (7,172 files). 119 of 330 comparisons differ from the 19 November baseline, traced by Marcos to the education update, the Bogotá hour-interval fix and 15 new products. Prepared with `prepare_baseline.R`, reviewed and installed on 4 December (`data/verification/baseline/baseline-review.json`, 330 products hashed); the previous baseline is kept as `data/verification/baseline-20261119/` |
+| `data/verification/20261204T143130` | Rebuild 1 h 59 min, peak 22.95 GB; 1,399 release tests and the export passed. All 330 registered comparisons passed: 2,035 of 2,183 compared columns without any difference, the largest at 9.1% of its bound (an NO₂ value of Bogotá's 2016 observed panel). Its only finding, "Rendering review is incomplete", predates the review |
+
+Rendering review, 4 December: the 176 figure PDFs of both runs, rasterized with Poppler
+`pdftoppm` 26.10.0 at 150 dpi, are pixel-identical on every page; the files differ only in
+`/CreationDate`. Per-page record: `data/verification/20261204T143130/rendering-review.csv`.
+
+The paper's 128 artifacts were exported from `20261204T143130` on 4 December.
+`check_manuscript.R` found no unmapped reference and no unused destination; it flags
+`part1_methods_appendix.tex`, whose macros and path directives it cannot resolve, for
+review by hand. The tracked `results/` was built locally on 29 November, before the
+hour-interval fix: 8 of the 24 tables the verified run builds differ from it.
+
+## Archived historical notes moved from current documentation — 4 December 2026
+
+Moved once from present-tense documents during the December 2026 documentation cleanup
+(each item retains its original date, path and measurements):
+
+- **Three-group robustness results on the pre-recode census (19 November 2026; 71 lines
+  moved from `scripts/process_data/robustness/README.md`).** Built on the 19 November
+  census (before the completed-level recode; Bogotá PM10 sample 4,255,038 adults; group
+  shares from least to most educated: Bogotá 29.5 / 41.3 / 29.2%, Mexico City 42.6 /
+  44.0 / 13.4%, Santiago 36.6 / 49.4 / 14.0%, São Paulo 50.2 / 28.0 / 21.8%). Annual
+  mean 3 km gaps relative to Bachelor's or more (with 95% intervals) vs the earlier
+  six-level None-vs-Graduate main run:
+  - Bogotá PM10: Below secondary 0.197 [0.189, 0.205], Secondary–some tertiary 0.171
+    [0.164, 0.177] (old main None vs Graduate: 0.223 [0.215, 0.232]).
+  - Bogotá PM2.5: 0.138 [0.131, 0.145], 0.125 [0.119, 0.130] (old main: 0.152 [0.145, 0.159]).
+  - Mexico City PM10: 0.108 [0.014, 0.202], 0.045 [−0.010, 0.101] (old main: 0.131 [0.049, 0.212]);
+    IT1 hours fell to 1.318 [−0.179, 2.815] vs 1.746 [0.189, 3.303] (10 clusters).
+  - Mexico City PM2.5: −0.004 [−0.080, 0.072], −0.005 [−0.034, 0.023] (old main: 0.010,
+    no interval on 6 clusters for 6 coefficients).
+  - Santiago PM10: 0.033 [0.017, 0.049], 0.027 [0.013, 0.041] (old main: 0.071 [0.044, 0.098]).
+  - Santiago PM2.5: 0.062 [0.049, 0.075], 0.044 [0.033, 0.054] (old main: 0.101 [0.080, 0.121]).
+  - São Paulo PM10: 0.030 [0.012, 0.048], 0.023 [0.008, 0.038] (old main: 0.041 [0.017, 0.065]).
+  - São Paulo PM2.5: −0.007 [−0.039, 0.025], −0.004 [−0.030, 0.022] (old main: −0.001
+    [−0.040, 0.038]); IT1 hours: 0.208 [−0.004, 0.419] vs 0.354 [0.066, 0.642] (middle
+    group 0.183 [0.022, 0.343]).
+- **VS Code Claude Auto-mode probe gaps closed (21 October 2026; 9 lines moved from
+  `doc/ai/harnesses.md`).** Live probes in VS Code Auto mode showed Auto's classifier
+  approved, without prompting, an edit to `.claude/settings.json`, an edit to the legacy
+  `Replication_Package`, and a web fetch from an unlisted domain. Project deny rules were
+  added for `.claude/settings.json`, `.claude/settings.local.json` and `.claude/hooks/`,
+  and a local deny rule for the legacy package path; local record at
+  `doc/audits/repository/2026-10-21-agent-harness-verification.md` (local, untracked).
+- **Particulate screening bounds check and compact schema (8 October 2026; 14 lines moved
+  from `doc/reference/particulate_quality.md` and 3 lines from
+  `doc/reference/data_dictionary.md`).** Initial 500/1,000 µg/m³ bounds were superseded
+  on 8 October 2026 by 2,000 (PM2.5) and 6,000 µg/m³ (PM10). The bounded check at
+  `data/verification/particulate-bounds-20261008/` (local, untracked) withheld 44 CDMX
+  PM2.5 readings and 0 PM10 readings (CDMX: 7 IT2 episodes, 28 hours); the three
+  Primaria Revolución peaks (1,013, 899, 578 µg/m³; monthly p99 489.84) passed the
+  temporal band (differences 103, −114, 124 within (−126.26, 127.59)) and stayed
+  eligible; the two São Paulo PM10 extremes remained statistical removals (reason 3).
+  The compact five-column panel schema approved the same day removed earlier repeated
+  diagnostic columns, the duplicate statistical flag and separate QA state/eligibility/use
+  columns.
+- **Initial IDW golden-value verification (8–10 August 2026; 25 lines moved from
+  `doc/reference/idw_golden_test.md`).** On 2026-08-08 the golden toy numbers were
+  independently re-derived by simulating the DuckDB SQL CTEs (`h` → `hr_geo` → annual
+  sums) in `data.table` and testing all five `assign_socio_group()` scenarios. On
+  2026-08-10 the first local run passed all 22 expectations (7 grouping + 15 integration,
+  0 failures).
+- **Registry slots and stale-figure freshness check (August–September 2026; moved from
+  `doc/ai/architecture.md` and `tests/testthat/test-results-freshness.R`).** Unused
+  `read_raw` and `normalize` city-registry slots were removed during the September targets
+  migration (`doc/planning/targets-migration.md`); `test-results-freshness.R` was
+  introduced in August 2026 after stale June exposure figures outlived a script edit.
+
+## Baseline documentation in its own guide — 2 December 2026
+
+The 169 lines of `doc/HOW_TO_RUN.md` on what the verifier compares, the numerical
+comparison rule and the making of a baseline moved to
+`doc/guides/verification-baseline.md`, which gained a review checklist and the fields of
+`baseline-review.json`. `HOW_TO_RUN.md` keeps a short explanation for reviewers of what
+`verify.R --full` checks and what a match does not show. Links and three code comments
+point to the guide.
+
+## Run-to-run check before the new baseline — 2 December 2026
+
+Run `data/verification/20261202T012932` (revision `1f3e175` with the uncommitted registry
+row and documents, later committed as `4cd83f7` and `4b9fee8`; peak 22.61 GB) lists no
+unregistered product. Its candidate `data/verification/baseline-candidate-20261202` cannot
+be installed: the verifier accepts a reviewed baseline only for runs of its revision and
+code identity, and later runs report another revision. The run is still evidence: its
+analytical code equals that of the run of 1 December, so comparing the two through the
+registry is a run-to-run test of every bound. 326 of 330 comparisons passed (largest use
+of a bound 1.1%); four failed:
+
+| Comparison | Difference | Cause and change |
+|---|---|---|
+| `observed_panel_bogota_2016`–`2018` | NO₂ and SO₂ up to 7.5e-16 relative, bound 4.4e-16 (2 steps) | The hour-interval fix averages up to 2 exports per interval and up to 30 intervals per hour (NO₂; SO₂ 12, particulates 2), measured by tracing the reader on 2 December (`data/exploration/bogota-hour-averages-20261202/`). A Bogotá observed value counts 35 steps; 62 registry rows whose chains start from it gained 7 to 33 steps (32 for the source discrepancy, which has no pivot mean), including the all-city education rows, since Bogotá's IDW chain (908) now exceeds the CDMX one (901) |
+| `plot_layers_bogota_exposure_density_plots` | Two whisker rows swapped at 3 km, PM10 | Two groups' 5th percentiles tie to the last digit (19.817863046044863) and DuckDB's drift ordered them differently; the box layers of `plot_exposure_raincloud()` now map the group, so the record keys them by group (test in `test-station-figure-checkpoints.R`) |
+
+## Isolated run after the education update, at 24 GB — 1 December 2026
+
+Run `data/verification/20261201T225346`, revision `37b2015`, Docker Desktop at 24 GB
+(23.4 GB reported), DuckDB at 15 GB, GEOS 3.12.1, GDAL 3.8.4 and PROJ 9.4.0 as in the
+baseline's runs. The rebuild took 2 h 0 min and peaked at 22.75 GB with no out-of-memory
+events; 1,398 release tests passed and the export passed. `required_docker_memory_gb`
+became 23 (it was 31, for 32 GB).
+
+The run cannot become a baseline: 118 of 329 comparisons differ from the 19 November
+baseline, and it wrote one unregistered product. By product and cause (not checked value
+by value):
+
+| Comparisons | Cause |
+|---|---|
+| 63 | Education update of 26–29 November: regressions, coverage, group summaries, adults files (`person_groups_*`), Tables A/B and paper tables, station context and its plots, education maps, raincloud layers. Several also carry the Bogotá change |
+| 41 | Bogotá hour-interval fix of 30 November: observed panels 2010–2023, station hours, quality summary, imputation, Bogotá IDW, missingness, WHO exceedances, source discrepancy |
+| 14 | Products added by the education update, with no reviewed checksum: six levels, three groups, the bachelor's tables, missingness by group and their plot layers |
+
+The unregistered product, the monthly RMCAB–SISAIRE comparison
+`discrepancy_monthly.csv`, comes from the hour-interval fix; it was registered on 1 December
+(`bogota_rmcab_sisaire_discrepancy_monthly`, 747 rounding steps, the basis of the summary
+row with at most 744 hours in a month). Both rows count two observed values per hour,
+although an hour may now average several exports or intervals; the extra steps are few
+beside n. The same day, `doc/planning/remaining-work.md` dropped two items done on
+29 November–1 December: the census processing and pipeline rebuild, and the re-freeze and
+rerun of the specification exercise (archive `_frozen_20261014/`).
+
+<a id="bogota-hour-ending-labels"></a>
+
+## Bogotá hourly reporting intervals — 30 November 2026
+
+The national archive supplies interval endpoints. The parser previously discarded the
+end and joined the start hour to a district hour-ending label. It now assigns each
+documented interval to its ending hour before selecting the year. Intervals with
+ambiguous endpoints retain the printed start hour and are counted separately.
+The source comparison now uses one valid reading per source, station, pollutant and
+hour. A series supplied by the district still retains gaps in the district record.
+
+In a local 2023 replay, 48 paired hours at Usme still differed for each particulate
+measure, all in June. At the 3 km observed-hour benchmark the two annual education
+gaps changed by less than 0.002 µg/m³ each. Independent comparisons with the
+original São Paulo and Santiago exports matched every observed particulate value
+and its printed hour across 341,269 and 167,549 measurements, respectively. Full
+historical and wider-radius outputs await regeneration. The local procedure report
+is `doc/audits/procedures/bogota-hour-labels/2026-11-30-alignment-and-city-checks.md`.
+
+## Current documents describe the present — 30 November 2026
+
+Marcos asked that current documents, function docs, comments and tests describe only the
+present, and that what was different before live here, dated and with its size (rule in
+`AGENTS.md`, `doc/README.md` and `doc/ai/rules/r-style.md`). Moved here: the run records of
+the specification exercise (16 September – 22 October entry), the resolved deletion
+proposals (23 September entry), the census schema, Bogotá bands and São Paulo missing
+schooling (14 August entry) and the shares before the completed-level recode (26 November
+entry). Smaller notes removed from code comments:
+
+- `write_station_count_latex()`: its two header rows ended in a single backslash, so rows
+  did not terminate, and a `\begin{center}` + `\tiny` wrapper and a `\multicolumn{2}` banner
+  over two of three columns made the header invalid (fixed in August 2026).
+- Bogotá station sources: the hourly `sources` label came from DuckDB's `FIRST()`, so it
+  depended on row order, until November 2026.
+- The species limits of `figure_aerosol_composition.R` were repeated across six blocks.
+- Santiago's administrative-commune boundary was built by the download recipe.
+- `methods-tests.md` still described `assign_education_level()` and the graduate
+  comparison, and the specification document the old shares and the anchor; both now
+  describe the current code.
+
+## Bogotá reference check of the specification exercise retired — 30 November 2026
+
+The 3 km quintile variant had to reproduce the 150 Design A coefficients of the archived
+Bogotá-only analysis within 1e-8. The October run did (largest difference 1.2e-12). The
+first run after the completed-level census stopped at the check (largest difference 0.67,
+median 0.022), and Marcos retired it. Its inputs had changed on purpose:
+
+| Change | Effect on the 3 km quintile run in Bogotá |
+|---|---|
+| Completed-level census (26 November): years of 1,845,099 adults change | 318,260 of 5,575,652 adults (5.7%) sit in another unit and quintile cell. The old coding, rebuilt from `raw_P_NIVEL_ANOSR` of the new adults file and ranked by `assign_socio_group()`, gives exactly the October cells (0 adults moved), so the freeze code is unchanged |
+| Threshold-tie rule of `aggregate_idw_exposure()` (November) | Mean hours above the targets over all adults move by up to 0.14% (PM2.5 IT2); mean concentrations are unchanged (1e-15) |
+
+The gaps in threshold hours move most (up to 0.67 for IT1), then those of mean
+concentrations (up to 0.025). Removed: the call in `estimate_resolution_sensitivity.R`,
+the explore launcher and the `resolution_quintile_3km` target; the target
+`resolution_archived_reference`; the `reference_anchor` field of
+`resolution_specification()` and its test. `resolution_reference_anchor()` is a deletion
+candidate. Every later error of that run (missing `STATUS.txt`, contrasts, panel)
+followed from the stop.
+
+## Design C population check uses the rounding bound — 30 November 2026
+
+`resolution_verify_city()` required Design C's population to be equal at every support
+after rounding to 6 decimals. The second run of 30 November stopped there for the split
+quintiles at 20 km in Bogotá: the totals of 5.55 million adults differed by 6.4e-7
+(1.15e-13 relative) and straddled a rounding boundary. Split quintiles make the weights
+fractional, so totals summed under different area labels differ in the last digits; the
+October runs passed by chance. The check now uses the project's rounding bound, 2
+gamma_(k-1) of the total for k cells (5.39e-11 for Bogotá's 242,774 cells). Every city run
+saved on 30 November passes it; the largest spread is 470 times below the bound. Every
+later error of that run followed from the stop.
+
+## The IDW stage writes exposure and adults only — 29 November 2026
+
+The IDW stage no longer assigns groups (evidence E16). `run_idw_city()` writes two files per
+city and buffer, the exposure of each unit and the census adults in census order, and lost
+`geo_census`, `socio_var`, `n_groups`, `group_name`, `out_suffix` and `reuse_exposure`. The
+paper's groups are mapped from `edu_level` and income is ranked where each result is
+estimated, so a reader sees every grouping in the recipe that uses it.
+
+| Change | Where |
+|---|---|
+| No education quintile, no income calls, no unit-level file `*_geo_idw_exposure.parquet` | `run_idw_city()`; `estimate_idw.R`, `estimate_idw_5km.R`, `estimate_exposure_imputed.R`, `estimate_santiago_2024_exposure.R`; IDW targets in `config/targets/{exposure,robustness,imputation}.R` |
+| Groups only on request in `aggregate_idw_exposure()` (`group_name = NULL` by default); the reuse branch for a second grouping removed | `src/general_utilities/process/idw_exposure.R` |
+| Income ranked in the exposure recipes with `assign_socio_group()` before any reordering | `estimate_exposure.R`, `estimate_exposure_5km.R`; targets `*_income_estimates*`, which read the renamed file targets `<city>_adults` |
+| Schooling quintile `edu_quintile` (the name before 26 November) cut by its readers | `resolution_population_cells()`, `figure_resolution_review.R`, legacy Step 4 of `progression.R`; `compare_results.R` back to its committed state |
+| `suffix` argument dropped from `idw_artifact_path()` and `read_idw_artifact()`; 24 registry rows for the dropped files removed | `exposure_regressions.R`; `config/verification_comparisons.csv` |
+| Groups cut from the written adults equal the cut the IDW stage made, including a tie at a cut | `test-idw-exposure-golden.R`; the tables on a toy city in `doc/reference/idw_golden_test.md` §7 |
+
+This file also carried the markers of an unresolved stash merge (committed before
+26 November); both sides were separate entries and both are kept.
+
+## Completed-level education, five groups and raincloud figures — 26 November 2026
+
+After the coauthors' review of the six-level update, education is harmonized by completed
+level and the paper's groups are five (evidence E16). One function,
+`assign_education_levels()` in `src/general_utilities/process/education_levels.R`, cuts the
+completed years into the six levels with the same cut points for every city; each census
+function calls it, so `edu_level` and its bands sit in every census file and travel with the
+adults into the IDW files and the frozen specification inputs. The function that read the
+level from the bands, `assign_education_level()`, and its calls in about twenty recipes and
+targets are gone; the recipes map `edu_level` in one line per city.
+
+| Change | Where |
+|---|---|
+| City recodes by completed level, checked against the DANE, INEGI, INE and IBGE codebooks | `map_education_2018()` (Bogotá, with `PA_ASISTENCIA`), `harmonize_education_mx()`, `santiago_process_census_2017()` (`p15a`), `santiago_process_census_2024()` (`cine11`), `sp_process_census_2010()`; tests `test-{bogota,cdmx,santiago,sao-paulo}-census-education.R` |
+| Five groups in every exposure regression (Bachelor's or more the reference) and a below-bachelor's test with group shares in the tables | `education_group5_of_level`, `education_bachelor_of_level`; `exposure_ci_estimates_bachelor_*`; `latex_exposure_means_by_group(share_rows =)` |
+| Availability and cleaning-removal tables by the five groups | `education_group_shares(group_of_level =)`; `missing_by_education_group_2023`, `cleaning_removals_by_education_group_2023` |
+| Six levels at 3 km as a robustness check, not exported | `scripts/{process_data,tables_images}/robustness/education_level6/`, targets `estimate_exposure_level6`, `figure_exposure_level6` |
+| Specification baseline `edu_bachelor`, five-group variant, graduate variants dropped; design letters paired with their names | `resolution_specifications`, `education_group_maps`, `resolution_group_cells()`; captions and titles of the specification figures, `doc/RESOLUTION_SENSITIVITY.md` |
+| Raincloud exposure figures of the five groups, no unit points; 20 km files renamed `distribution_20km_*` | `plot_exposure_raincloud()`, `compute_exposure_group_weights()`, `weighted_quantile()`, `exposure_group_colours`; target `figure_exposure_distributions`; `config/paper_artifacts.csv` |
+| Santiago 2024 stations from the 2024 communes (the same 14 stations) | `process_santiago_2024_data.R`, `gran_santiago_stations_buffer_2024.gpkg` |
+| Stale `group_col = "edu_quintile"` defaults removed | four signatures in `exposure_regressions.R` |
+
+The unused `education_bands` argument of the specification city runs was removed, which also
+fixes `tools/explore/run_resolution_sensitivity.R`: it passed one three-group vector where a
+named list of maps was expected. No production output was rebuilt.
+
+**Before.** Shares of adults 25+ who report schooling, weighted, whole metro area,
+simulated from the sources on 26 November 2026 (the rebuilt census files replace them):
+
+| Level | CDMX before | CDMX after | Santiago 2017 before | Santiago 2017 after |
+|---|---|---|---|---|
+| None | 3.2% | 3.2% | 1.8% | 1.8% |
+| Below secondary | 47.8% | 47.8% | 30.9% | 30.9% |
+| Secondary | 20.8% | 21.0% | 30.4% | 30.3% |
+| Some tertiary | 18.5% | 7.3% | 18.3% | 14.5% |
+| Bachelor's | 6.8% | 17.3% | 15.1% | 19.2% |
+| Graduate | 3.0% | 3.4% | 3.5% | 3.3% |
+
+- **Mexico City:** four approved grades of licenciatura were 16 (Some tertiary) and only
+  five or more reached 17; especialidad was 17; one grade of maestría was 18; partial
+  doctorates were 20–22; and a later rule overwrote the cap at 12 for technical and normal
+  studies after secundaria (4–5 grades were 13, against `tab1_mexico`).
+- **Santiago 2017:** the years were INE's `escolaridad`, with `p14`/`p15` overrides above
+  19. INE caps profesional at 17 years, so a completed four-year degree was 16 and an
+  unfinished degree of five years was 17; no first degree reached 18–19.
+- **Santiago 2024:** the years were INE's `escolaridad` as shipped, so long first degrees
+  (18–19 years) fell in Graduate.
+- **Bogotá:** media was 11, so the Secondary band was 11–12, and current students were
+  coded as completing the level (149,000 adults in Bogotá D.C. at universitario still
+  attend). Levels move only for current students.
+- **Every city:** each module wrote its own cut points for the six bands, and unfinished
+  postgraduate studies were coded differently across cities.
 
 ## Reviewed baseline, 32 GB runs and export from a run — 19–24 November 2026
 
@@ -24,6 +301,42 @@ Desktop is set to 32 GB; 16 GB failed on 17 November and 24 GB is untested.
 `export_paper.R` gained `--source`, which exports the paper's artifacts from a verified run
 folder instead of the local `results/` (`export_paper_artifacts(code_root =)` checks the
 producer scripts in the repository).
+## Education levels as the paper's groups, with robustness and station sets — 19 November 2026
+
+On the coauthor's recommendation, every education result moved from education quintiles to
+the six harmonized education levels (None, Below secondary, Secondary, Some tertiary,
+Bachelor's, Graduate), with Graduate as the regression reference and a non-graduate
+against graduate test in the tables (evidence E14). `run_city_exposure()` takes
+`group_values` and `group_type` instead of `n_groups`; the scripts assign levels with
+`assign_education_level()` after reading the adults. São Paulo's census now reads
+attendance and the current course, which removes the 15.8% weighted adult non-response and
+fills Some tertiary. The availability table groups adults by level with the person-level
+IDW method. Manuscript-facing file names were kept.
+
+That code was written on 12 November against `bed38ff` and kept uncommitted; it was moved
+onto the current code (`0c8c1e2`) by a three-way merge. Main's later changes were kept:
+the IDW memory setting, CDMX imputation by station name, São Paulo codes as text, the
+density-trim tie bound and the reporting-stations heatmaps. The verification registry,
+added after 12 November, now names the level availability table (keys by `group`, bound
+for an IDW mean over adults) and the graduate-test coefficients; the regression bounds
+count the level cells (Bogotá 3 km: 195,153 instead of 161,767 quintile cells).
+
+Added on 19 November (evidence E15):
+
+| Change | Where |
+|---|---|
+| Tables A/B: the six levels as shares of the adults (25+) reporting schooling; no shares of women, employed, indigenous, household-head women, whites or blacks | `compute_distance_band_summary(adult_share_vars =)`, `band_education_shares`, `latex_distance_band_table(education_rows =)` |
+| Three attainment groups at 3 km as a robustness check, not exported | `scripts/{process_data,tables_images}/robustness/education_group3/`, targets `estimate_exposure_group3`, `figure_exposure_group3` |
+| Station sets of 6, 9 and 12 months in the specification exercise; a sixth Design A colour (validated palette slot 6, green) | `resolution_station_sets`, `figure_station_sets.R`, `design_a_grid.R` |
+
+| Check | Result |
+|---|---|
+| 12 November, on `bed38ff` | Synthetic 1,183 passed; São Paulo recode: weighted adult non-response 0%, levels 10.2/44.4/23.0/5.3/14.2/3.0%, agrees with `V6400` except 0.67% undetermined; main-path None − Graduate PM10 gap equal to the earlier Design A six-level values (Bogotá 6.03, Santiago 4.53) |
+| Synthetic tests, 19 November | 1,266 passed, 0 failed (`Rscript tests/testthat.R --mode=synthetic`) |
+| Harness tests and links | 15 harness tests OK; 487 local links, 0 errors |
+| Targets | 150 contract assertions passed; both graphs validate (371 and 21 targets) |
+| Tables A/B on current inputs (in memory, nothing written) | The six shares sum to 1 in every band; São Paulo's Some tertiary is 0 until its census is rebuilt with the recode |
+| Not run | `tar_make()` of the manuscript graph; the specification steps (São Paulo inputs must be re-frozen); the verification run and baselines |
 
 ## Every product registered, and the data each figure draws — 18 November 2026
 
@@ -280,7 +593,7 @@ is at most `2 gamma_m S`, with `m` rounding steps declared per row and explained
 `rounding_steps_basis` (Higham 2002, ch. 4). `S` is the baseline value for chains of
 nonnegative terms (proven) and the column's largest magnitude for the regression and
 imputation screens. The rule and its counting are in
-[HOW_TO_RUN](../HOW_TO_RUN.md#numerical-comparison-rule). The 54 exact rows stay exact.
+[the comparison-baseline guide](../guides/verification-baseline.md#numerical-comparison-rule). The 54 exact rows stay exact.
 
 Against the old rule, on the current outputs as baseline: the 29 value-scaled rows with
 rounding steps are tighter for every value (their relative bounds run from 2.2e-16 to
@@ -297,6 +610,308 @@ repeated exactly. Neither was adopted.
 |---|---|
 | `tests/testthat/test-artifact-comparisons.R` | 21 passed |
 | Portable checks | Synthetic suite 1,089 passed; harness tests 15 passed; 385 links, 0 errors. |
+
+## Specification-sensitivity runs — 16 September to 22 October 2026
+
+(Moved from `doc/RESOLUTION_SENSITIVITY.md` on 30 November 2026.)
+
+In October 2026 the exercise grew beyond geographic resolution into the
+specification-sensitivity analysis, with Design A on the buffer and exponent grid as the
+primary design; its scripts, functions and outputs moved to `specification_sensitivity/`
+subfolders, the pilot of the subfolder layout. Inputs were re-frozen on 14 October 2026
+from the 13 October manuscript products; the previous outputs are archived in
+`data/{interim,processed}/resolution_sensitivity/_frozen_20261001/`. The migration review
+of 5 October 2026 kept the four education definitions and the quintile default; portable
+numerical checks passed, but the structural migration did not accept the saved optional
+results as scientifically reproduced, and frozen inputs and saved outputs were not
+regenerated or relabelled. The run of 14–15 October took Bogotá's exponent-2 grid to six
+buffers for runtime. The six-, nine- and twelve-month station sets were added in November
+2026. Until 30 November 2026 the 3 km quintile run had to reproduce the archived Bogotá
+ladder (see that day's entry); until 26 November the census bands were not coded
+identically across cities (shares in the 26 November entry).
+
+### Verified execution, 16 September 2026
+
+- All three cities completed A, native/common B, classification-only C, and matrix
+  diagnostics for their retained supports. Thirty-six paired intervals used all 999
+  valid draws each. São Paulo's cross-resolution estimates remain descriptive.
+- All five historical Bogotá products matched the isolated reference rerun exactly,
+  including the 150 bootstrap summaries from 500 draws. The reference's 30 finest-level
+  coefficients also matched the maintained paper table within `1.5e-12`. The new A
+  implementation matched all 150 normalized group coefficients across the Bogotá ladder
+  within `1.2e-12`.
+- Fresh finest distance matrices matched saved distances exactly in all cities.
+  Fresh finest IDW outcomes passed their saved-exposure comparisons; A cell membership
+  and weights, B frozen groups, and weighted-mean/regression anchors passed.
+- All 60 matrix/outcome reconciliation checks passed, with a numerical qualification:
+  eight Santiago level/outcome checks required floating-point threshold-boundary
+  envelopes. Each affected unit differed by at most one hour between independent R
+  reconstruction and core DuckDB arithmetic. The core outputs and `>=` thresholds were
+  retained. The diagnostic envelope is `64 * machine epsilon * threshold`; it is never
+  used to round exposure, adjust thresholds, or replace analytical outcomes. Bogotá
+  and São Paulo reconciled without this qualification.
+- The synthetic suite passed **279 checks, zero failures, errors, skips, or warnings**.
+  Scripts parsed and the Makefile dry run confirmed the three optional stages. Analysis
+  used Framework R 4.6.1 and the project's installed library; no package or lockfile
+  changes were made. Session information and code/input hashes accompany the outputs.
+- The 16-page figure packet was rendered and visually inspected, including the separate
+  locality branch, missing C groups, matrix panels, and conditional interval labels.
+- Raw/download/legacy data and the manuscript pipeline were not modified. Full isolated
+  release reproduction and independent researcher review were not performed.
+
+The primary Design A annual-mean gaps are city-specific:
+
+| City | Pollutant | Finest gap | Municipio/comuna gap |
+|---|---|---:|---:|
+| Bogotá | PM10 | 7.264 | 1.118 |
+| Bogotá | PM2.5 | 2.956 | 0.349 |
+| Santiago | PM10 | 2.111 | 2.115 |
+| Santiago | PM2.5 | 1.610 | 1.633 |
+| São Paulo | PM10 | 0.750 | 0.206 |
+| São Paulo | PM2.5 | 0.084 | 0.188 |
+
+These are weighted Q1–Q5 differences in the repository's concentration units, conditional
+on the retained inputs. Preserve each city's reporting/reference-volume conventions;
+no new cross-city conversions were introduced. Fine support does not uniformly produce
+a larger gap. The pattern table records non-monotonic paths without imposing them.
+
+Coarse B coverage agrees with the pilot: Bogotá municipio has 4 covered units and
+224,520 education-reporting adults for each pollutant; Santiago comuna has 12 units and
+1,449,393 adults; São Paulo município has 6 PM10 units (about 1,134,538 adults) and 4 PM2.5
+units (about 848,105 adults). Coverage and populations differ from A. The municipal C
+classification populates only two groups in Bogotá and three in São Paulo.
+
+The geographic audit now distinguishes 49 Bogotá adult-populated IDs without finest
+polygons from the separate locality-crosswalk exclusions. The population-denominator
+output separately reports retained residents, adults, education-reporting adults, and
+Santiago's read-only source-census counts. Source counts for Bogotá/São Paulo were not
+independently rebuilt from raw during this extension and remain explicitly unavailable
+in that field. The area audit records child-area minus dissolved-union area, including
+small overlaps/repair differences; it is not proof of coverage against an independent
+metropolitan boundary.
+
+Matrix summaries distinguish catalog eligibility from active-pollutant eligibility.
+Per-unit `eligible_stations` and static effective-station counts use stations with at
+least one observed 2023 reading of that pollutant. Eligible-edge files also retain
+catalog stations without such readings. Under the current positive-weight rules, an
+active eligible station contributes in at least one observed hour; these last two
+station counts consequently coincide. Observed-hour distributions remain explicit.
+
+Current optional products occupy approximately 0.5 GB, mostly inspectable geometry and
+long Parquet matrices; the combined vector figure packet is approximately 6 MB. No hourly
+weight tensor was retained. Rejected geographic candidates remain documented above.
+
+### Education groupings, 1 October 2026
+
+- `edu_quintile_split`, `edu_group3` and `edu_level` each ran at 3 km and 20 km from the
+  same code revision. Every verification table matches the quintile run at that buffer:
+  all checks passed, with the same eight Santiago threshold-boundary qualifications at
+  3 km and descriptive-only São Paulo inference. All paired intervals (36 per run) used
+  999 valid draws. Regression anchors agreed within 4e-11.
+- Unit education totals matched the quintile cells (exactly, or within 4e-15 relative
+  for split quintiles and São Paulo's non-integer weights). Split quintiles hold 20.0% of
+  the weight each. Variances, matrices, reconciliations, point movement and populations
+  by design, support and outcome were identical to the quintile run; exposure changes
+  differed by at most 4e-14 relative.
+- With default arguments, the generalized code reproduced all 24 saved quintile tables of
+  the three cities at zero tolerance. The rerun six-band gaps equal the first run's.
+- Independent data.table recomputations of the finest and coarsest Design A gaps agreed
+  within 1.3e-9 (3 km) and 6.4e-9 (20 km) absolute, from summation order over up to
+  9.9 million weighted adults.
+- Figure packets, the 3 km versus 20 km figures and the definition comparison were
+  rendered and their main pages inspected. The review script's quintile tables were
+  byte-identical and its quintile figures rendered identically after the additions.
+
+Design A annual-mean PM10 gaps, lowest minus highest group, 3 km:
+
+| City | Support | Quintiles, geo-order ties | Quintiles, split ties | Three groups | Six levels |
+|---|---|---:|---:|---:|---:|
+| Bogotá | Finest | 7.264 | 5.982 | 5.725 | 6.026 |
+| Bogotá | Municipio | 1.118 | 1.217 | 1.215 | 1.204 |
+| Santiago | Finest | 2.111 | 2.131 | 2.168 | 4.533 |
+| Santiago | Comuna | 2.116 | 2.136 | 2.168 | 4.542 |
+| São Paulo | Finest | 0.750 | 0.808 | 0.818 | 1.094 |
+| São Paulo | Municipio | 0.206 | 0.164 | 0.185 | 0.261 |
+
+The geographic-order tie split changes Bogotá's headline materially. With ties split
+proportionally, the finest annual-mean gap falls from 7.26 to 5.98 (PM10) and from 2.96 to
+2.07 µg/m³ (PM2.5), while the PM10 IT1 gap rises from 16.5 to 21.1 hours; at 20 km the
+PM10 annual-mean gap falls from 4.06 to 2.99. Santiago changes little in annual means and
+by 7–8% in threshold hours; São Paulo's PM2.5 annual-mean gap changes sign (0.084 to −0.096).
+The finest Design A gap reproduces the maintained regression, so the same sensitivity
+applies to the paper's quintile estimates.
+
+Split quintiles and the three groups agree closely in every city and buffer, although the
+three groups compare different population shares (Bogotá 30% and 29%, Santiago 37% and
+14%, São Paulo 48% and 23% at the endpoints). Six levels compare 2–9% endpoints; Santiago's
+gap doubles because of its small graduate group. Within each definition, the resolution
+pattern is unchanged, and Design B changes at coarse supports remain mostly selection at
+3 km (Santiago comuna PM10 IT1: +96 h, of which +98 h selection) and vanish at 20 km.
+With three groups, C is defined at every support except Bogotá and São Paulo municipio;
+Bogotá's localidad C gap is −6.3 µg/m³ and rests on few endpoint-median areas.
+
+#### Six levels in detail
+
+- `--grouping=edu_level` at 3 km completed all three cities in about four minutes. The
+  verification table matches the quintile run's: all checks passed, with the same eight
+  Santiago threshold-boundary qualifications and descriptive-only São Paulo inference.
+  All 36 paired intervals used 999 valid draws.
+- Every reporting adult fell in exactly one band. Unit education totals matched the
+  quintile cells exactly in Bogotá and Santiago and within 6e-15 relative in São Paulo,
+  whose weights are non-integer. The regression anchor agreed within 4e-11.
+- Variances, matrices, reconciliations and point movement were identical to the quintile
+  run, as were populations by design, support and outcome. São Paulo's exposure changes
+  differed at most 5e-16 relatively, again through summation order.
+- With default arguments, the generalized code reproduced all 24 saved quintile
+  profile, contrast, interval, replicate, transition, composition, variance and
+  exposure-change tables of the three cities at zero tolerance (scratch recomputation).
+- An independent data.table recomputation of 24 finest and coarsest Design A gaps agreed
+  within 5.7e-10 absolute (Bogotá municipio, IT2 hours) and 1.5e-10 relative. These are
+  summation-order differences over 3.6 million weighted adults.
+- The figure packet was rendered and its main pages were inspected.
+
+Design A annual-mean gaps, none − graduate versus the quintile Q1 − Q5:
+
+| City | Pollutant | Finest, levels | Finest, quintiles | Coarsest, levels | Coarsest, quintiles |
+|---|---|---:|---:|---:|---:|
+| Bogotá | PM10 | 6.026 | 7.264 | 1.204 | 1.118 |
+| Bogotá | PM2.5 | 2.078 | 2.956 | 0.208 | 0.349 |
+| Santiago | PM10 | 4.533 | 2.111 | 4.542 | 2.116 |
+| Santiago | PM2.5 | 2.237 | 1.610 | 2.267 | 1.633 |
+| São Paulo | PM10 | 1.094 | 0.750 | 0.261 | 0.206 |
+| São Paulo | PM2.5 | 0.030 | 0.084 | 0.176 | 0.188 |
+
+The resolution pattern is unchanged: Bogotá is stable through sector and attenuates at
+localidad and municipio, Santiago does not move, and São Paulo PM10 shrinks at municipality.
+Endpoints differ from quintiles, so magnitudes are not comparable one-to-one. In Bogotá the
+"None" level is less exposed than "Below secondary", so the none − graduate gap is smaller
+than the gradient from levels 2–4. Full profiles should accompany the headline contrast.
+
+The 20 km level run (`--grouping=edu_level --buffer-km=20`) took about 14 minutes. It
+reused the 20 km quintile B exposures, whose inputs were unchanged, and wrote
+`education_level/buffer_20km/` and `results/tables/resolution_multicity_education_level_20km_*`.
+All verification checks passed; no Santiago boundary envelopes were needed, as in the
+20 km quintile run. All 36 paired intervals used 999 valid draws. The regression anchor
+agreed within 1.4e-11. Grouping-independent tables were identical to the 20 km quintile
+run, except São Paulo's exposure changes (at most 5e-14 relative). The independent
+recomputation agreed within 9.9e-10 absolute.
+
+| City | Pollutant | Finest, 3 km | Finest, 20 km | Coarsest, 3 km | Coarsest, 20 km | Finest, 20 km quintiles |
+|---|---|---:|---:|---:|---:|---:|
+| Bogotá | PM10 | 6.026 | 3.120 | 1.204 | 0.195 | 4.059 |
+| Bogotá | PM2.5 | 2.078 | 0.936 | 0.208 | -0.044 | 1.390 |
+| Santiago | PM10 | 4.533 | 2.612 | 4.542 | 2.581 | 1.663 |
+| Santiago | PM2.5 | 2.237 | 0.807 | 2.267 | 0.802 | 0.607 |
+| São Paulo | PM10 | 1.094 | 0.746 | 0.261 | 0.220 | 0.509 |
+| São Paulo | PM2.5 | 0.030 | -0.110 | 0.176 | -0.011 | -0.063 |
+
+These are Design A annual-mean none − graduate gaps. The 20 km sample is larger (Bogotá
+5.55 million reporting adults rather than 4.26 million; Santiago 3.93 rather than 1.43;
+São Paulo 9.87 rather than 3.21), and wide buffers smooth exposure, so the 3 and 20 km
+gaps differ in both population and exposure construction. The resolution pattern within
+each buffer is the same as at 3 km. As with quintiles, Design B selection nearly vanishes
+at 20 km: Santiago's comuna selection component falls from 5.79 to 0 µg/m³ (PM10).
+Bogotá's B municipio level still covers only 1.08 million adults because the Bogotá D.C.
+representative point lies 22.2 km from the nearest station. Wide buffers smooth hourly
+peaks: Bogotá's finest IT1 gaps fall to 0.42 h (PM10) and 0.10 h (PM2.5), against 20.9 h
+and 10.8 h at 3 km. `scripts/tables_images/figure_resolution_review.R` draws the 3 km
+versus 20 km native-B comparison for both groupings; the level versions are
+`resolution_review_education_level_buffer_{pm10,pm25}.pdf` and
+`resolution_review_education_level_buffer_gaps.csv`. Its quintile outputs were unchanged by
+this addition. Isolated release verification and researcher review were not done.
+
+### Specification grid and full rerun, 14–15 October 2026
+
+- **Snapshot.** The 1 October outputs were archived under
+  `data/interim/resolution_sensitivity/_frozen_20261001/` and
+  `data/processed/resolution_sensitivity/_frozen_20261001/` (including the former flat
+  `results/` tables and figures). Inputs were re-frozen from the 13 October derived files
+  (about 3 minutes). Every later step ran from this one snapshot. The grid script stops if
+  an input manifest or `snapshot.csv` differs.
+- **Robustness designs.** A/B/C ran at 3 and 20 km for all four groupings, exponent 1
+  (17:32–23:05, 14 October, including one run stopped for memory contention and rerun).
+  All eight verification tables pass, with the usual Santiago 3 km threshold-boundary
+  qualifications and descriptive São Paulo intervals.
+  - Two changes were needed:
+    - the B rebuild reads the panel's `year=2023` folder, because the new `_audit/`
+      Parquet broke hive-partition reading;
+    - DuckDB spills to a fixed temporary folder.
+  - Bogotá's 20 km B fine exposure was copied from the grid's identical exponent-1 file.
+    `exposure_source.csv` records this; the copy matched the manuscript file within
+    2.8e-14.
+- **IDW grid.** Ten buffers ran at exponent 1 and six at exponent 2 (1, 2, 3, 5, 10,
+  20 km). The exponent-2 subset was a runtime reduction: Bogotá at 20 km took 80 minutes.
+  Bogotá exponent-2 times were 34 s (1 km), 162 s (3 km) and 632 s (10 km).
+  - Two crashes forced a lower configuration: a bus error (external disk or swap) and a
+    DuckDB out-of-memory error at 4 threads. The grid then ran with 2 threads, 16 GB, a
+    spill on the internal disk, and a resumable loop (17:34, 14 October – 00:32,
+    15 October).
+  - Santiago and São Paulo exponent-2 files at 8, 12, 15 and 17 km remain from the first
+    attempt. They are unused.
+  - Grid exposures at exponent 1 equal the manuscript IDW files at 3, 5 and 20 km: 72 of
+    72 comparisons, max 6.8e-14. The md5 hashes of the 43 manuscript files in
+    `data/processed/idw_estimates/` were identical before and after; a Finder `.DS_Store`
+    file appeared in that folder.
+- **Design A grid** (27 minutes) and **panel.** All nine grid checks and all panel checks
+  pass:
+  - 3,840 rows;
+  - decomposition identity within 1.4e-14;
+  - variance identity within 7.3e-10;
+  - parity with the robustness Design A rows at 3 and 20 km: 480 of 480. This uses a
+    relative population tolerance of 1e-10, because exact equality of floating sums
+    failed on 156 rows;
+  - manuscript regression anchor: 18 of 18, within 1.3e-12.
+
+  The variance decomposition drops 8, 12, 15 and 17 km (no exponent 2) and records the
+  drop.
+- **Threshold ties.**
+  - Between 0.001% and 0.53% of station-hours equal a threshold exactly
+    (`design_a_grid_threshold_ties.csv`).
+  - For single-station units, annual means agree across exponents within 3.6e-14.
+    Threshold hours differ by up to 56 hours (Santiago PM2.5), because the hourly
+    $vw/w$ can round one unit in the last place below an integer threshold
+    (`design_a_grid_single_station.csv`).
+  - The estimator was not changed. The same arithmetic applies to the manuscript's
+    threshold outcomes.
+- **Tests and figures.**
+  - The synthetic suite passed **1,043 checks, zero failures, errors, skips or warnings**.
+  - The grid, review and variance figures were rendered and inspected. The exponent-change
+    figure was corrected to connect only buffers run at both exponents.
+  - Isolated release verification and researcher review were not done.
+
+### Station sets, 21–22 October 2026
+
+- **Run.** `make specification-station-sets` from the 14 October snapshot, at exponent 1
+  on 1–20 km. Santiago and São Paulo took about two minutes per set. Bogotá's
+  `both_pollutants` run overlapped a period when the machine slowed or slept (about six
+  hours of wall time). Its `three_months` run took 50 minutes (20 km: 38 minutes). A
+  rerun of Bogotá at 1 km took 28 s and reproduced the overnight file exactly.
+- **Resume fix.** The first resume stopped because the snapshot stored the rules as
+  deparsed R code, which `fread()` did not read back unchanged. The snapshot now has one
+  plain row per city and set. The old file was rewritten after its input checksums were
+  confirmed to match.
+- **Checks.**
+  - Set exposures equal the default grid wherever a set keeps a pollutant's whole
+    network: 144 of 144, max 8.5e-14. That covers Santiago in both sets, Bogotá PM2.5 in
+    `both_pollutants` and São Paulo PM10 in `three_months`.
+  - The recomputed default Design A equals the saved grid (360 rows, zero difference).
+  - Set samples nest in the default and in the buffer.
+  - Both decompositions add up within 1.4e-14.
+  - The São Paulo and Santiago tables equal an earlier scratch run exactly.
+  - The md5 of all 5,501 existing derived and result files are unchanged.
+  - The synthetic suite passed 1,062 checks, with zero failures or warnings.
+- **Networks.** Bogotá keeps 47/47 stations under `both_pollutants` and 45/44 under
+  `three_months`; Santiago keeps 10/10 under both. São Paulo keeps 18/18 under
+  `both_pollutants` and 28/18 under `three_months`, which drops the five December-only
+  PM2.5 records and Pinheiros (November–December).
+- **Results.** Bogotá and Santiago gaps keep their signs and barely move. In São Paulo:
+  - `both_pollutants` keeps 71% of the 3 km PM10 sample and raises its mean gap from 0.75
+    to 1.25;
+  - `three_months` removes 0.91 of 2.86 million adults from the 3 km PM2.5 sample and
+    doubles its IT2 gap (19.4 to 39.4 hours);
+  - the município PM2.5 gap stays above the finest gap at 3 and 20 km under both sets.
+
+  The interpretation is in the coauthor review note.
 
 ## Harness client reviews — 21 September to 21 October 2026
 
@@ -999,6 +1614,132 @@ Suggested review groups (human staging/committing only):
   `doc/ai/architecture.md`, `doc/HOW_TO_RUN.md`, `doc/planning/targets-migration.md`,
   and `doc/ai/implementation.md`.
 
+## Deletion review of August 2026 and its disposition — 23 September 2026
+
+(Moved from `doc/planning/deletion-candidates.md` on 30 November 2026; the rows on the
+Makefile and the sequential runner were resolved in November 2026.)
+
+### Current disposition — 23 September 2026
+
+The complete entry-point inventory is [remaining-work.md](remaining-work.md). A script's
+absence from targets is not evidence for removal. No optional or validation analysis was
+deleted in the reader-first revision. Readiness and scientific repair issues belong in
+that inventory; this file records removal proposals only.
+
+| Candidate | Current callers / consumers | Outputs and replacement | Consequence / disposition |
+|---|---|---|---|
+| Makefile manuscript scheduler | None | Derived manuscript files; scheduling by `scripts/run_pipeline.R` and `scripts/run_targets.R`, optional commands as documented CLI sequences | Removed in November 2026 after the targets graph was accepted, with its stamps, the RStudio Make build setting, `tools/reproduction/run_stage.R` and the Make path test. |
+| Sequential body of `scripts/run_pipeline.R` | None | Same manuscript products through the targets graph | Done in November 2026: the file is now a launcher of the graph. |
+| Historical `prepare_station_scatter_data()` | No definition or execution caller found in the current src/scripts tree | Maintained station inputs use `build_station_scatter_inputs()` | Already absent; the August proposal is stale, not a new deletion candidate. |
+| `summarize_stations_by_pollutant()` / `table_stations_by_pollutant()` | No execution callers found in current src/scripts search | Long city/year/pollutant summary and corresponding table; manuscript uses the distinct compact station-count route | Remove as a pair only if that optional long-form product is retired. No deletion now. |
+
+The August claims below are preserved as dated context, not current instructions.
+In particular, `safe_read_parquet()` is used by manuscript input operations and the station
+distance helper; `find_col()` still serves six column selections in `diagnostics.R`; and
+`format_int_latex()` serves three fields in `latex_census_summary()`. Their old script
+filenames/caller counts are superseded. Inlining them would change shared interfaces or
+schema behavior and is not justified by the targets migration.
+
+### Historical August 2026 review
+
+Functions that moved from `scripts/` into `src/` during the Step 4 refactor but look removable.
+**None of these has been deleted.** Each row says what it does, why it looks removable, and what
+breaks if it goes, so the call is yours. Deleting any of them is a one-line change now that they
+all live in `src/`.
+
+Written August 2026. Re-check before acting — the "used by" column is a snapshot.
+
+---
+
+### Dead code
+
+| Function | Now in | Why removable | What breaks |
+|---|---|---|---|
+| `prepare_station_scatter_data` | `plot/station_monitoring.R` | **No caller anywhere.** Verified with a repo-wide grep: the only occurrence is its own definition and doc block. | Nothing. It has never run. |
+
+### Thin wrappers over functions that already error usefully
+
+| Function | Now in | Why removable | What breaks |
+|---|---|---|---|
+| `safe_read_parquet` | `plot/station_monitoring.R` | Adds a `file.exists()` check in front of `arrow::read_parquet()`, which already errors with the path. The rules discourage defensive wrapping. | 8 call sites in `plot_station_monitoring_figures.R` would call `arrow::read_parquet()` directly; the error message loses the "File not found:" prefix but still names the file. |
+| ~~`safe_read_csv`~~ | — | **Deleted in Step 5**, as predicted: its only inputs were the four collapsed census CSVs, and those are now Parquet. Its callers moved to `safe_read_parquet`. | Already gone; nothing referenced it. |
+
+### Column-name fallback lists
+
+| Function | Now in | Why removable | What breaks |
+|---|---|---|---|
+| `find_col` | `base_utils.R` | Takes a list of acceptable column names and returns the first present — a guardrail standing in for a test. The city spec table already names `geo_id_col` explicitly; the other four columns could be named the same way. | 6 call sites in `station_education_quintile()`. Removing it means adding 4 columns to the city spec table in `compute_missing_proportions.R`. Stricter, and a schema change would then fail at the spec rather than silently picking a different column. |
+
+### Formatting one-liners
+
+| Function | Now in | Why removable | What breaks |
+|---|---|---|---|
+| `format_int_latex` | `base_utils.R` | One `formatC`-style call: `format(round(x), big.mark = ",", scientific = FALSE, trim = TRUE)`. | 3 call sites in `generate_census_summary_table.R`. Inlining is trivial; keeping it means the `scientific = FALSE` decision is made once. |
+
+### Not duplicates — findings that contradict the original plan
+
+Two functions were listed for deletion on the assumption they duplicated something in `src/`.
+**Both assumptions are wrong**, so both were moved rather than deleted:
+
+| Function | Now in | Finding |
+|---|---|---|
+| `.escape_latex` → **not moved, replaced** | — | It escaped **3** characters (`&`, `%`, `_`); the canonical `latex_escape()` escapes **9** (adds `\`, `$`, `#`, `{`, `}`, `~`, `^`). Switching is a behaviour *improvement*, not a no-op. Safe here because the only values escaped are the census level labels — "Census tract", "Municipality", "Weighting area" — none of which contain any special character. Verify if that column ever gains a new value. |
+| `write_station_count_latex` | `plot/latex_tables.R` | **Not** superseded by `table_stations_by_pollutant()`. That one renders city × year × pollutant from a coverage summary; this one renders the paper's compact three-column city / PM10 / PM2.5 table for a single year. Different outputs. **It also had a real bug**, fixed during the move: two header rows ended in a single `\` where LaTeX needs `\\`, so the rendered `.tex` had rows that did not terminate. Compare the regenerated table against `results/tables/station_counts/stations_by_pollutant_2023.tex` to see the fix. |
+
+### Path and format closures — already gone
+
+These were 2-5 line closures over script-level paths. They were replaced by named `src/`
+functions with explicit arguments rather than moved verbatim, so there is nothing left to decide:
+
+`read_idw` / `dist_pq` → `read_idw_artifact()`, `idw_artifact_path()` ·
+`read_artifact` → four direct `arrow::read_parquet()` calls ·
+`save_both` → `save_table_parquet_csv()` · `meta_first` → `set_meta_cols_first()` ·
+`stack_runs` → `stack_city_tables()` · `save_pdf` → `save_plot_pdf()` ·
+`group_axis_label` → `exposure_group_axis_label()` · `.read_table` → deleted (your call;
+every census input is Parquet as of Step 5) · `normalize_station_id` → deleted (5th
+byte-identical copy of `normalize_station()`).
+
+### Orphaned by the Step 6 merges
+
+The 7 merges left these with no caller. All still exist in `src/`; none was deleted.
+
+| Function | In | Why it has no caller now | What breaks |
+|---|---|---|---|
+| `summarize_stations_by_pollutant` | `process/diagnostics.R` | **Already had no caller before Step 6** — found while resolving the duplicate `stations_by_pollutant_2023.tex` producer. It builds the long city × year × pollutant coverage summary. | Nothing today. It is the only producer of the input `table_stations_by_pollutant()` expects, so the two live or die together. |
+| `table_stations_by_pollutant` | `plot/latex_tables.R` | Its only caller was `table_stations_by_pollutant.R`, which read a Parquet whose schema never matched: the producer writes wide `(city, pm10, pm25)`, this needs long `(city, year, pollutant, n_stations)`. It would have stopped with "missing required columns". | Nothing. `render_paper_tables.R` uses `write_station_count_latex()`, which matches the data that is actually produced. |
+
+Deleting both is one edit each. Keeping them only makes sense if you want the city × year
+version of the station table back, which would also need `summarize_stations_by_pollutant()`
+wired into `compute_descriptive_tables.R`.
+
+### Dead code removed during the Step 6 merges
+
+Computed and never used in the scripts they came from, so they were dropped rather than
+carried into the merged files. Each is a two-line restore if you want it back:
+
+- `legacy_mexico_plot` (`figure_cities_data_collection.R`) — a `plot_metro_area_national_context()`
+  call labelled "Mexico City (old version)" over `data/raw/cities_shapefiles(old)/`. Never
+  saved. It is an old-vs-new metro comparison, which belongs to the validation track if
+  anywhere.
+- `bogota_episodes` / `santiago_episodes` / `ciudad_mexico_episodes` / `sao_paulo_episodes`
+  (`figure_cities_interim_target_exposure.R`) — four `compute_time_spans_above_target()`
+  calls, commented in the source as "just for visual check". Never plotted or saved.
+- Two bare `plot_time_spans_it1` / `plot_time_spans_it2` statements in the same file, which
+  printed to whatever device happened to be open.
+- `santiago_raw_series` (`..._thermal_inversion.R`) — computed, then the "raw" `ggsave` passed
+  `santiago_plot_series` instead. See the defect note below; the merged script now saves the
+  raw series it computes.
+
+### Unused non-function items
+
+Not functions, listed here so they are not forgotten:
+
+- `has_ggrepel` in `plot_station_monitoring_figures.R` — computed a package availability flag
+  and never used it. **Removed** during the move; noted here for the record.
+- `results/figures/maps/santiago_grid_merra.pdf` and `sao_paulo_grid_merra.pdf` — present in
+  `results/` with **no producing script anywhere in the repo**. Either a script was deleted or
+  these are stale outputs from an earlier run. Not touched.
+
 ## City preparation — 23 September 2026
 
 Continued after Marcos accepted the distance pilot and confirmed the strict 90-character
@@ -1393,11 +2134,11 @@ Implemented in the working tree based on revision `720f6412761bbfdcdaba008a8909b
 
 The skill-creator quick_validate.py could not start because PyYAML is unavailable. Frontmatter was independently validated with the installed R YAML parser; this is not a claim that the official Python validator ran successfully. Hooks were tested as adapters; installed-client trust and live hook operation were not verified. No hook protection is advertised as active.
 
-The first local inventory/check/export report is [data/verification/20260907T201921/report.json](../../data/verification/20260907T201921/report.json). Its development test stage took about 28 seconds (231 checks at that point, one explicitly skipped release-only check). Later tests include the additional layout and runner assertions shown above. The local [release verification](../../data/verification/release-check/report.json) additionally records the absence of a reviewed baseline and fresh isolated rebuild. Reports describe the code snapshot they captured; later documentation edits are not silently attributed to earlier runs.
+The first local inventory/check/export report is `data/verification/20260907T201921/report.json` (local, untracked). Its development test stage took about 28 seconds (231 checks at that point, one explicitly skipped release-only check). Later tests include the additional layout and runner assertions shown above. The local release verification report (`data/verification/release-check/report.json`, local, untracked) additionally records the absence of a reviewed baseline and fresh isolated rebuild. Reports describe the code snapshot they captured; later documentation edits are not silently attributed to earlier runs.
 
 ## Acceptance still outstanding
 
-- **Full container reproduction was not executed.** Docker Desktop startup was approved, but the separate Docker build/run escalation was rejected by the user and was not retried. The [attempt record](../../data/verification/full-attempt/report.json) records that boundary. No tested image or full runtime measurement exists from this task.
+- **Full container reproduction was not executed.** Docker Desktop startup was approved, but the separate Docker build/run escalation was rejected by the user and was not retried. The attempt record (`data/verification/full-attempt/report.json`, local, untracked) records that boundary. No tested image or full runtime measurement exists from this task.
 - **Revision-matched numerical parity remains unverified.** The comparison registry is intentionally empty until genuine baseline provenance, unique keys and review are supplied. The verifier reports incomplete evidence rather than fabricating a baseline. Existing historical files were preserved.
 - **Clean source-to-geography preparation requires execution evidence.** City processors now
   rebuild their geographic prerequisites from preserved local sources with acquisition disabled.
@@ -1505,3 +2246,36 @@ Makefile, its RStudio build setting and the sequential runner therefore remain t
 After acceptance, remove Makefile, translate its optional commands using the inventory, and
 replace the sequential body with a targets compatibility launcher. Do not upgrade dependencies
 or substitute missing scientific inputs as part of this structural change.
+
+## Census schema and education bands — 14 August 2026
+
+The canonical census schema replaced `n` and `weight`, which were identical in three cities
+but not the fourth, with `n_records` and `pop_total`. Twenty-four columns of the collapsed
+files that held values identical to another column, checked with `all.equal()` on the data,
+were deleted:
+
+| File | Identical groups | Deleted |
+|---|---|---|
+| `bogota_2018` collapsed | `weight == n`; `education_mean == escolaridad == escolaridad_avg`; `share_grad_pop == share_graduate_educ_pop`; `share_employed_pop == share_employed` | 5 |
+| `cdmx_extended_2020` collapsed | `weight == n`; `education_mean == escolaridad`; `income_mean == income`; `share_grad_pop == share_grad_educ_pop` | 4 |
+| `santiago_2017` collapsed | `n == weight`; `education_mean == avg_escolaridad` | 2 |
+| `santiago_2024` collapsed | `weight == n`; `education_mean == educ_years == avg_escolaridad`; `share_grad_pop == share_grad_educ_pop` | 4 |
+| `sao_paulo_2010` collapsed | `weight == n == total_adult_pop`; `education_mean == years_schooling == avg_escolaridad`; `income_mean == income`; `share_employed_pop == share_employed`; `share_women_pop == share_female`; `share_black_pop == share_black` | 8 |
+| `santiago_2024` micro | `escolaridad == educ_years`, until the completed-level recode of 26 November 2026 made them differ (`raw_escolaridad` since) | 1 |
+
+**Bogotá bands.** `map_education_2018()` coded 0, 5, 9, 11, 13, 14, 17 and 19 years, but
+only four indicators existed (0; 11–12; 17; 18 or more). Primaria (5 years, 18.9% of
+adults), básica secundaria (9, 10.3%), normalista (13, 0.5%) and técnica or tecnológica
+(14, 12.8%) had none: 2,366,636 of 5,575,652 adults (42.4%) in no category, and the
+`share_*` columns summed to 0.576. The two "incomplete" bands were added (commit
+`79cbc3b`). No result lost those adults: every education result then used quintiles of
+`educ_years`, and nothing read the bands; they became the paper's groups only in November.
+
+**São Paulo missing schooling.** 15.39% of adult records (15.8% weighted) had no education
+value. It was the census skip pattern, not non-response: IBGE asks the highest course
+(`V0633`) only of former students, so adults who never attended school (4.8%) and adults
+still in school (11.0%) were missing, and the São Paulo education results excluded the
+bottom of the distribution. From 19 November 2026 `sp_process_census_2010()` reads
+attendance and the current course (`V0628`, `V0629`, `V0631`, `V0632`).
+
+(Moved from `doc/reference/data_dictionary.md` on 30 November 2026.)

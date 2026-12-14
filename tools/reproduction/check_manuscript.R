@@ -14,7 +14,7 @@
 # ============================================================================================
 # I: Read inputs
 # ============================================================================================
-source(here::here("src", "general_utilities", "reproducibility.R"))
+source(here::here("src", "general_utilities", "paper_export.R"))
 args <- commandArgs(trailingOnly = TRUE)
 if (length(args) != 1L) stop("Supply the main TeX file path.")
 refs <- manuscript_references(args[1])
