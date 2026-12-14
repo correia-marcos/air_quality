@@ -102,39 +102,44 @@ out_sp       <- here::here(outdir_station, "sao_paulo_2010",
 # II: Process data
 # ========================================================================================
 # Summarize each active station: annual concentrations and hours above each threshold
-pollution_bogota   <- compute_station_pollution_summary(arrow_dir   = arrow_bogota,
-                                                        year_filter = analysis_year,
-                                                        station_col = "station",
-                                                        pollutants  = summary_pollutants,
-                                                        who_it      = station_who_thresholds)
+pollution_bogota <- compute_station_pollution_summary(
+  arrow_dir   = arrow_bogota,
+  year_filter = analysis_year,
+  station_col = "station",
+  pollutants  = summary_pollutants,
+  who_it      = station_who_thresholds)
 
-pollution_cdmx     <- compute_station_pollution_summary(arrow_dir   = arrow_cdmx,
-                                                        year_filter = analysis_year,
-                                                        station_col = "station",
-                                                        pollutants  = summary_pollutants,
-                                                        who_it      = station_who_thresholds)
+pollution_cdmx <- compute_station_pollution_summary(
+  arrow_dir   = arrow_cdmx,
+  year_filter = analysis_year,
+  station_col = "station",
+  pollutants  = summary_pollutants,
+  who_it      = station_who_thresholds)
 
-pollution_santiago <- compute_station_pollution_summary(arrow_dir   = arrow_santiago,
-                                                        year_filter = analysis_year,
-                                                        station_col = "station",
-                                                        pollutants  = summary_pollutants,
-                                                        who_it      = station_who_thresholds)
+pollution_santiago <- compute_station_pollution_summary(
+  arrow_dir   = arrow_santiago,
+  year_filter = analysis_year,
+  station_col = "station",
+  pollutants  = summary_pollutants,
+  who_it      = station_who_thresholds)
 
-pollution_sp       <- compute_station_pollution_summary(arrow_dir   = arrow_sp,
-                                                        year_filter = analysis_year,
-                                                        station_col = "station",
-                                                        pollutants  = summary_pollutants,
-                                                        who_it      = station_who_thresholds)
+pollution_sp <- compute_station_pollution_summary(
+  arrow_dir   = arrow_sp,
+  year_filter = analysis_year,
+  station_col = "station",
+  pollutants  = summary_pollutants,
+  who_it      = station_who_thresholds)
 
 # Attach the census context, preserving each city's geographic definition
-context_bogota   <- compute_station_socio_context(stations_sf    = stations_bogota,
-                                                  geo_sf         = geo_bogota,
-                                                  census_col     = census_bogota,
-                                                  station_id_col = "station_name",
-                                                  geo_sf_id_col  = "GEO_ID",
-                                                  socio_vars     = "education_mean",
-                                                  context_method = "buffer",
-                                                  buffer_km      = station_context_buffer_km)
+context_bogota <- compute_station_socio_context(
+  stations_sf    = stations_bogota,
+  geo_sf         = geo_bogota,
+  census_col     = census_bogota,
+  station_id_col = "station_name",
+  geo_sf_id_col  = "GEO_ID",
+  socio_vars     = "education_mean",
+  context_method = "buffer",
+  buffer_km      = station_context_buffer_km)
 
 context_cdmx     <- compute_station_socio_context(stations_sf    = stations_cdmx,
                                                   geo_sf         = geo_cdmx,

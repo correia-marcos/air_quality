@@ -1,17 +1,17 @@
 # ============================================================================================
 # IDB: Air monitoring — Santiago module
 # ============================================================================================
-#' @Goal  : Santiago-specific parameters, download/process wrappers, and any site-specific code
+#' @Goal  : Santiago-specific parameters, download/process wrappers, and site code
 #' @Date   : Out 2025
 #' @Author : Marcos Paulo
 # Obs: Expect the caller to have already sourced:
-#   - src/config_utils_download_data.R  (selenium helpers, waits, clicking helpers, etc.)
-#   - src/config_utils_process_data.R   (merge, tidy, QA, parquet writing, etc.)
-#   - src/cities/registry.R
-# 
+#   - src/general_utilities/config_utils_download_data.R (Selenium and wait helpers)
+#   - src/general_utilities/config_utils_process_data.R  (merge, tidy, QA, Parquet)
+#   - src/city_specific/registry.R
+#
 # Others obs:
-# Definition of the metropolitan area comes from the Supreme Decrees No. 337 and No. 326 in the 
-# Official Gazette (2023):
+# Definition of the metropolitan area comes from Supreme Decrees No. 337 and No. 326
+# in the Official Gazette (2023):
 # — DECRETO 337 (17 de noviembre de 2023) CONSTITUYE ÁREA METROPOLITANA DE SANTIAGO
 # ============================================================================================
 
@@ -32,18 +32,23 @@ santiago_cfg <- list(
   processing_tz    = "UTC",
   dl_dir           = here::here("data", "downloads", "santiago"),
   out_dir          = here::here("data", "interim"),
-  which_states     = c("Libertador General Bernardo O'Higgimns", "Metropolitana de Santiago",
-                       "Valparaíso"), 
-  cities_in_metro  = c("Buin", "Calera de Tango", "Cerrillos", "Cerro Navia", "Colina",
-                       "Conchalí", "El Bosque", "El Monte", "Estación Central", "Huechuraba", 
-                       "Independencia", "Isla de Maipo", "La Cisterna", "La Florida",
-                       "La Granja", "La Pintana", "La Reina", "Lampa", "Las Condes",
-                       "Lo Barnechea", "Lo Espejo", "Lo Prado", "Macul", "Maipú", "María Pinto",
-                       "Ñuñoa", "Padre Hurtado", "Paine", "Pedro Aguirre Cerda", "Peñalolén", 
-                       "Pirque", "Providencia", "Pudahuel", "Puente Alto", "Quilicura",
-                       "Quinta Normal", "Recoleta", "Renca", "San Bernardo", "San Joaquín", 
-                       "San José de Maipo", "San Miguel", "San Ramón", "Santiago", "Talagante",
-                       "Tiltil", "Vitacura", "Peñaflor"),
+  which_states     = c(
+    "Libertador General Bernardo O'Higgimns",
+    "Metropolitana de Santiago",
+    "Valparaíso"
+  ),
+  cities_in_metro  = c(
+    "Buin", "Calera de Tango", "Cerrillos", "Cerro Navia", "Colina",
+    "Conchalí", "El Bosque", "El Monte", "Estación Central", "Huechuraba",
+    "Independencia", "Isla de Maipo", "La Cisterna", "La Florida",
+    "La Granja", "La Pintana", "La Reina", "Lampa", "Las Condes",
+    "Lo Barnechea", "Lo Espejo", "Lo Prado", "Macul", "Maipú", "María Pinto",
+    "Ñuñoa", "Padre Hurtado", "Paine", "Pedro Aguirre Cerda", "Peñalolén",
+    "Pirque", "Providencia", "Pudahuel", "Puente Alto", "Quilicura",
+    "Quinta Normal", "Recoleta", "Renca", "San Bernardo", "San Joaquín",
+    "San José de Maipo", "San Miguel", "San Ramón", "Santiago", "Talagante",
+    "Tiltil", "Vitacura", "Peñaflor"
+  ),
 
   # INE names -> the canonical schema of doc/data_dictionary.md. Two vintages with
   # different units of analysis, so each carries its own mapping. Applied by
@@ -508,7 +513,7 @@ santiago_prepare_metro_area_2024 <- function(source_zip,
 
     sf_admin <- sf::st_read(gpkg_found, layer = layer_admin, quiet = TRUE)
 
-    # INE has multiple LOCALIDAD-like columns; the second matched the earlier code.
+    # INE has multiple LOCALIDAD-like columns; the second carries the locality name.
     loc_cols <- grep("LOCALIDAD", names(sf_admin), value = TRUE,
                      ignore.case = TRUE)
 
@@ -683,7 +688,7 @@ santiago_download_pollution <- function(
   keys <- list(end = "\uE010", backspace = "\uE003", tab = "\uE004")
   
   # 2) Start Selenium ----------------------------------------------------------
-  if (!quiet) message("🚀 Starting Selenium...")
+  if (!quiet) message("Starting Selenium...")
   
   if (!container) {
     cid <- system(paste("docker run -d -p 4445:4444 --shm-size=2g", 
@@ -718,7 +723,7 @@ santiago_download_pollution <- function(
   
   # 3) PHASE 1: Build Job Queue ------------------------------------------------
   for (state in states) {
-    if (!quiet) message(sprintf("\n📍 MAPPING STATE: %s", state))
+    if (!quiet) message(sprintf("\nMAPPING STATE: %s", state))
     
     session$navigate(base_url)
     Sys.sleep(3) 
@@ -726,9 +731,12 @@ santiago_download_pollution <- function(
     # Open Menu
     menu_click_success <- FALSE
     for(k in 1:3) {
-      menu_link <- try(session$find_element("xpath", 
-                                            "//a[contains(text(),'Información histórica')]"), 
-                       silent=TRUE)
+      menu_link <- try(
+        session$find_element(
+          "xpath", "//a[contains(text(),'Información histórica')]"
+        ),
+        silent = TRUE
+      )
       if (!inherits(menu_link, "try-error")) {
         menu_link$click()
         menu_click_success <- TRUE
@@ -738,7 +746,7 @@ santiago_download_pollution <- function(
     }
     
     if(!menu_click_success) {
-      message("   ⚠️ Menu not found. Skipping state.")
+      message("   [warn] Menu not found. Skipping state.")
       next
     }
     Sys.sleep(2) 
@@ -760,7 +768,7 @@ santiago_download_pollution <- function(
     }
     
     if (inherits(el_state, "try-error") || is.null(el_state)) {
-      message("   ⚠️ State link not found: ", state)
+      message("   [warn] State link not found: ", state)
       next
     }
     el_state$click()
@@ -770,7 +778,7 @@ santiago_download_pollution <- function(
     # Parse Headers
     headers <- session$find_elements("css selector", "#tablaRegional thead th")
     if (length(headers) == 0) {
-      message("   ⚠️ No table found for state.")
+      message("   [warn] No table found for state.")
       next
     }
     
@@ -789,7 +797,7 @@ santiago_download_pollution <- function(
     
     # Collect URLs
     rows <- session$find_elements("css selector", "#tablaRegional tbody tr")
-    if (!quiet) message(sprintf("   📊 Mapping %d stations...", length(rows)))
+    if (!quiet) message(sprintf("   Mapping %d stations...", length(rows)))
     
     for (r_idx in seq_along(rows)) {
       r_xp <- sprintf("//*[@id='tablaRegional']/tbody/tr[%d]", r_idx)
@@ -819,7 +827,7 @@ santiago_download_pollution <- function(
   }
   
   # 4) PHASE 2: Execute Jobs with RETRY Logic ----------------------------------
-  if (!quiet) message(sprintf("\n⚡ PROCESSING %d JOBS...", length(job_queue)))
+  if (!quiet) message(sprintf("\nPROCESSING %d JOBS...", length(job_queue)))
   log <- list()
   
   for (i in seq_along(job_queue)) {
@@ -837,7 +845,7 @@ santiago_download_pollution <- function(
       # Adaptive wait time: Attempt 1 = 1x, Attempt 2 = 2x, etc.
       wait_factor <- attempt
       
-      if(attempt > 1) message(sprintf("     🔄 Retry %d/%d...", 
+      if(attempt > 1) message(sprintf("     Retry %d/%d...",
                                       attempt, max_retries))
       
       tryCatch({
@@ -883,7 +891,7 @@ santiago_download_pollution <- function(
         inp_to$send_keys(keys$tab)
         
         # 4.5 Prepare Download
-        if (!quiet) message("     ⬇️ Requesting file...")
+        if (!quiet) message("     Requesting file...")
         files_before <- list.files(root, full.names = TRUE)
         
         session$switch_to_parent_frame()
@@ -942,7 +950,7 @@ santiago_download_pollution <- function(
           fn   <- sprintf("%s_%s_%s_%s.txt", loc, s_st, s_pm, end_date_str)
           dest <- file.path(target_dir, fn)
           
-          if (!quiet) message("     📦 Moving to: ", fn)
+          if (!quiet) message("     Moving to: ", fn)
           if (file.exists(dest)) unlink(dest)
           
           if (file.exists(downloaded_file)) {
@@ -951,7 +959,7 @@ santiago_download_pollution <- function(
               unlink(downloaded_file)
               log[[length(log)+1]] <- list(state=job$state, station=job$station,
                                            param=job$param, file=dest, status="OK")
-              message("     ✅ Done.")
+              message("     [ok] Done.")
               success <- TRUE # Breaks the while loop
             } else {
               stop("Copy failed")
@@ -964,7 +972,7 @@ santiago_download_pollution <- function(
         }
         
       }, error = function(e) {
-        message(sprintf("     ❌ Attempt %d failed: %s", attempt, e$message))
+        message(sprintf("     [error] Attempt %d failed: %s", attempt, e$message))
       })
       
       if(!success) {
@@ -974,7 +982,7 @@ santiago_download_pollution <- function(
     } # End While
     
     if(!success) {
-      message(sprintf("     ⛔ Job failed after %d attempts.", max_retries))
+      message(sprintf("     [error] Job failed after %d attempts.", max_retries))
       log[[length(log)+1]] <- list(state=job$state, station=job$station, 
                                    param=job$param, file=NA, status="FAILED")
     }
@@ -982,7 +990,7 @@ santiago_download_pollution <- function(
     Sys.sleep(2)
   }
   
-  message("✅ All Jobs Processed.")
+  message("[ok] All Jobs Processed.")
   return(dplyr::bind_rows(log))
 }
 
@@ -1035,7 +1043,7 @@ santiago_download_station_info <- function(
     if (!dir.exists(target_dir)) dir.create(target_dir, recursive = TRUE)
   }
   
-  if (!quiet) message("🚀 Starting Selenium for Metadata Scraping...")
+  if (!quiet) message("Starting Selenium for Metadata Scraping...")
   
   if (!container) {
     cid <- system(paste("docker run -d -p 4445:4444 --shm-size=2g", 
@@ -1057,7 +1065,7 @@ santiago_download_station_info <- function(
   
   # 2) PHASE 1: Map Station URLs -----------------------------------------------
   for (state in states) {
-    if (!quiet) message(sprintf("\n📍 MAPPING STATE: %s", state))
+    if (!quiet) message(sprintf("\nMAPPING STATE: %s", state))
     
     session$navigate(base_url)
     Sys.sleep(3) 
@@ -1065,9 +1073,12 @@ santiago_download_station_info <- function(
     # Open Menu
     menu_click_success <- FALSE
     for(k in 1:3) {
-      menu_link <- try(session$find_element("xpath", 
-                                            "//a[contains(text(),'Información histórica')]"), 
-                       silent=TRUE)
+      menu_link <- try(
+        session$find_element(
+          "xpath", "//a[contains(text(),'Información histórica')]"
+        ),
+        silent = TRUE
+      )
       if (!inherits(menu_link, "try-error")) {
         menu_link$click()
         menu_click_success <- TRUE
@@ -1077,7 +1088,7 @@ santiago_download_station_info <- function(
     }
     
     if(!menu_click_success) {
-      message("   ⚠️ Menu not found. Skipping state.")
+      message("   [warn] Menu not found. Skipping state.")
       next
     }
     Sys.sleep(2) 
@@ -1098,7 +1109,7 @@ santiago_download_station_info <- function(
     }
     
     if (inherits(el_state, "try-error") || is.null(el_state)) {
-      message("   ⚠️ State link not found: ", state)
+      message("   [warn] State link not found: ", state)
       next
     }
     el_state$click()
@@ -1106,13 +1117,13 @@ santiago_download_station_info <- function(
     
     headers <- session$find_elements("css selector", "#tablaRegional thead th")
     if (length(headers) == 0) {
-      message("   ⚠️ No table found for state.")
+      message("   [warn] No table found for state.")
       next
     }
     
     # Iterate Rows
     rows <- session$find_elements("css selector", "#tablaRegional tbody tr")
-    if (!quiet) message(sprintf("   📊 Mapping %d stations...", length(rows)))
+    if (!quiet) message(sprintf("   Mapping %d stations...", length(rows)))
     
     for (r_idx in seq_along(rows)) {
       r_xp <- sprintf("//*[@id='tablaRegional']/tbody/tr[%d]", r_idx)
@@ -1139,7 +1150,7 @@ santiago_download_station_info <- function(
   }
   
   # 3) PHASE 2: Scrape Station Metadata ----------------------------------------
-  if (!quiet) message(sprintf("\n⚡ SCRAPING INFO FOR %d STATIONS...", 
+  if (!quiet) message(sprintf("\nSCRAPING INFO FOR %d STATIONS...",
                               length(job_queue)))
   
   data_list <- list()
@@ -1156,7 +1167,7 @@ santiago_download_station_info <- function(
                silent=TRUE)
     
     if (inherits(tbl, "try-error")) {
-      message("      ⚠️ Table 'tablaGeneral' not found.")
+      message("      [warn] Table 'tablaGeneral' not found.")
       next
     }
     
@@ -1196,7 +1207,7 @@ santiago_download_station_info <- function(
   
   # 4) Save Output -------------------------------------------------------------
   if (length(data_list) > 0) {
-    message("\n💾 Saving Data...")
+    message("\nSaving Data...")
     
     final_df <- dplyr::bind_rows(data_list)
     
@@ -1208,7 +1219,7 @@ santiago_download_station_info <- function(
     # Save (using base CSV to avoid extra dependencies, change to readr if preferred)
     write.csv(final_df, full_path, row.names = FALSE, fileEncoding = "UTF-8")
     
-    if (!quiet) message(sprintf("✅ Saved %d stations to: %s", 
+    if (!quiet) message(sprintf("[ok] Saved %d stations to: %s",
                                 nrow(final_df), full_path))
     
     return(invisible(final_df))
@@ -1243,9 +1254,8 @@ santiago_download_station_info <- function(
 #                 2024 (Google Storage Buckets).
 #              3. Downloads the file using httr with User-Agent headers.
 #              4. Validates the file size to avoid broken HTML downloads.
-# IMPORTANT: For 2017 Tabular data (people/homes/households),
-#              this function now blocks the download and redirects the user
-#              to use the 'censo2017' R package due to unstable URLs.
+# IMPORTANT: For 2017 tabular data (people/homes/households), this function blocks
+#              direct downloads and directs the caller to the 'censo2017' package.
 #' @Written_by: Marcos Paulo
 #' @Written_on: 16/01/2026
 # --------------------------------------------------------------------------------------------
@@ -1265,9 +1275,9 @@ santiago_download_census_data <- function(
       type %in% c("people", "homes", "households")) {
     
     stop(paste0(
-      "\n⛔️ DEPRECATED: Direct download for 2017 '", type, "' is unavailable.\n",
+      "\nDEPRECATED: Direct download for 2017 '", type, "' is unavailable.\n",
       "   The official URLs are broken/changed.\n\n",
-      "   👉 ACTION: Please use the 'censo2017' package logic instead.\n",
+      "   ACTION: Please use the 'censo2017' package logic instead.\n",
       "      Run: santiago_acquire_census_2017() to preserve the local DB.\n"
     ))
   }
@@ -1339,7 +1349,7 @@ santiago_download_census_data <- function(
   # 4) Sanity Checks ----------------------------------------------------------
   if (is.null(target_url)) {
     stop(
-      "\n❌ No URL found for Year: ", year, ", Type: '", type, "'.\n",
+      "\nNo URL found for Year: ", year, ", Type: '", type, "'.\n",
       "   Please provide a custom 'url' argument or check the type."
     )
   }
@@ -1355,7 +1365,7 @@ santiago_download_census_data <- function(
   # 5) Check Existing Files ---------------------------------------------------
   if (file.exists(dest_path) && !overwrite) {
     if (!quiet) {
-      message("↪︎  File exists: ", basename(dest_path), " (Skipping)")
+      message("-> File exists: ", basename(dest_path), " (Skipping)")
     }
     return(dplyr::tibble(
       year   = year,
@@ -1367,8 +1377,8 @@ santiago_download_census_data <- function(
   }
   
   # 6) Perform Download -------------------------------------------------------
-  if (!quiet) message("⬇️  Downloading to: ", dest_path)
-  if (!quiet) message("🔗 Source: ", substr(target_url, 1, 60), "...")
+  if (!quiet) message("Downloading to: ", dest_path)
+  if (!quiet) message("Source: ", substr(target_url, 1, 60), "...")
   
   ua <- httr::user_agent(paste0(
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) ",
@@ -1398,13 +1408,13 @@ santiago_download_census_data <- function(
     
     if (is_html || is_small) {
       if (file.exists(dest_path)) unlink(dest_path)
-      stop("❌ Download failed. The server returned an HTML error page.")
+      stop("Download failed. The server returned an HTML error page.")
     }
     
     if (!quiet) {
       sz <- format(structure(file.size(dest_path), class = "object_size"), 
                    units = "auto")
-      message("✅ Success! Size: ", sz)
+      message("[ok] Success! Size: ", sz)
     }
     
     return(dplyr::tibble(
@@ -1416,7 +1426,7 @@ santiago_download_census_data <- function(
     ))
     
   }, error = function(e) {
-    message("❌ Download Error: ", e$message)
+    message("[error] Download Error: ", e$message)
     if (file.exists(dest_path)) unlink(dest_path)
     return(dplyr::tibble(
       year   = year,

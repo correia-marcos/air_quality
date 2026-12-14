@@ -3,8 +3,8 @@
 # ============================================================================================
 #' @Goal: Functions for input comparisons.
 #
-#' @Description: Compares the inputs of record between the legacy and new pipelines: hourly panels, ground
-#   stations, metro-area definitions and census microdata.
+#' @Description: Compares inputs of record between the legacy and new pipelines: hourly
+#   panels, ground stations, metro-area definitions, and census microdata.
 #   Sourced by config_utils_validation_old_version.R; never sourced directly.
 #
 #' @Summary:
@@ -240,16 +240,13 @@ compare_panels <- function(
 #                                pipeline_tz, focus_pollutants (optional).
 #' @param out_root               the city's comparison folder (cfg$compare$city_dir).
 #' @param focus_pollutants       character; restrict comparison to these pollutants.
-#                                Must be a subset of cfg$compare$value_cols. Default NULL falls 
-#                                back to cfg$compare$focus_pollutants, then 
-#                                cfg$compare$value_cols (all pollutants)
-#' @param pipeline_tz            string; timezone used when the Arrow dataset was BUILT.
-#                                Set to "UTC" when bogota_process_stations_data_to_parquet was 
-#                                called with tz = "UTC" (the Bogotá default, used to avoid a 
-#                                DuckDB R-driver timezone-shift bug). Intentionally separate 
-#                                from cfg$tz, which holds the city's true local timezone and 
-#                                must remain intact for other pipeline steps. NULL falls back 
-#                                to cfg$compare$pipeline_tz, then cfg$tz.
+#                                Must be a subset of `cfg$compare$value_cols`. NULL falls
+#                                back to `cfg$compare$focus_pollutants`, then all values.
+#' @param pipeline_tz            string; timezone used when the Arrow dataset was built.
+#                                Set to "UTC" when Bogotá hourly data was written with
+#                                `tz = "UTC"` (avoids DuckDB R-driver timezone shifts),
+#                                kept separate from `cfg$tz` (city local timezone).
+#                                NULL falls back to `cfg$compare$pipeline_tz`, `cfg$tz`.
 #' @param tol               named numeric; per-pollutant tolerance. Default 0.
 #' @param quiet            logical; suppress messages. Default FALSE.
 #
@@ -456,7 +453,7 @@ compare_ground_stations <- function(
     new_prep <- new_prep[!new_prep$station %in% drop_std, , drop = FALSE]
   
   # 7) CRITICAL: restrict new_prep to the legacy station universe.
-  # We build a station_audit table first so the removed stations are documented in the output
+  # Build a station_audit table first so removed stations are documented in the output
   # (shown in the Quarto report).
   # -----------------------------------------------------------------------
   legacy_stations <- unique(legacy_prep$station)
@@ -558,10 +555,9 @@ compare_ground_stations <- function(
 #' @param new_stations_gpkg       character; path to the new pipeline stations GeoPackage.
 #' @param legacy_shp_dir         character; path to the directory containing the legacy
 #                                 metro area shapefile (.shp + sidecar files).
-#' @param station_audit          data.frame; output from compare_ground_stations()$station_audit.
-#                                 Used to identify which stations belong to the legacy RMCAB
-#                                 universe. If NULL, legacy stations are inferred from the
-#                                 new stations sf by filtering for source containing "RMCAB".
+#' @param station_audit          data.frame; `compare_ground_stations()$station_audit`.
+#                                Used to identify stations in the legacy RMCAB universe.
+#                                If NULL, inferred by filtering source for "RMCAB".
 #' @param buffer_km              numeric; radius (km) for outside-metro station buffers
 #                                 in the new pipeline map. Default 20.
 #' @param quiet                  logical; suppress messages. Default FALSE.

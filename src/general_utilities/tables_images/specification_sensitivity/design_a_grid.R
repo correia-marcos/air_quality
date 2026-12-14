@@ -217,7 +217,7 @@ plot_design_a_decomposition_levels <- function(x, title,
 # Function: plot_variance_shares
 #
 #' @param x     data.table: city, outcome_label (ordered), choice (ordered), share_type
-#'   ("First-order" or "Total"), share.
+#    ("First-order" or "Total"), share.
 #' @param title plot title.
 #
 #' @return  ggplot: share of the variance of the gap attributable to each choice, by
@@ -250,9 +250,9 @@ plot_variance_shares <- function(x, title) {
 # Function: plot_support_variance
 #
 #' @param x       data.table: city, metric, variance_lost (share of the fine-exposure
-#'   variance a coarser support averages away) and change_sd (gap at the support minus
-#'   the finest gap, in standard deviations of fine exposure), one row per coarser support
-#'   and specification.
+#    variance a coarser support averages away) and change_sd (gap at the support minus
+#    the finest gap, in standard deviations of fine exposure), one row per coarser support
+#    and specification.
 #' @param title   plot title.
 #' @param caption caption text.
 #

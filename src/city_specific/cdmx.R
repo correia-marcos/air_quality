@@ -33,7 +33,7 @@ cdmx_cfg <- list(
                        15013, 15020, 15022, 15023, 15024, 15025, 15028, 15029, 15030, 15031,
                        15033, 15035, 15037, 15038, 15039, 15044, 15046, 15053, 15057, 15058,
                        15059, 15060, 15069, 15070, 15075, 15081, 15083, 15084, 15089, 15091,
-                       15092, 15093, 15095, 15099, 15100, 15103, 15104, 15108, 15109, 15120, 
+                       15092, 15093, 15095, 15099, 15100, 15103, 15104, 15108, 15109, 15120,
                        15121, 15122, 15125),
   which_states     = c("Guerrero", "Hidalgo", "México", "Michoacán", "Morelos", "Querétaro",
                        "Puebla", "Tlaxcala"),
@@ -124,7 +124,9 @@ cdmx_cfg <- list(
   
   # B) OpenSSL 3 policy: lower security level for this request (keep verification ON)
   if (is_sslish(last_msg)) {
-    if (isTRUE(verbose)) message("⚠️ SSL policy error (OpenSSL 3). Retrying @SECLEVEL=1…")
+    if (isTRUE(verbose)) {
+      message("[warn] SSL policy error (OpenSSL 3). Retrying @SECLEVEL=1…")
+    }
     resp2 <- try(
       httr::RETRY(
         "GET", url, ua,
@@ -146,7 +148,9 @@ cdmx_cfg <- list(
   
   # C) Optional: single insecure try (verification OFF) as a last resort
   if (allow_insecure_fallback && is_sslish(last_msg)) {
-    if (isTRUE(verbose)) message("⚠️ SSL chain error. Retrying once without verification…")
+    if (isTRUE(verbose)) {
+      message("[warn] SSL chain error. Retrying once without verification…")
+    }
     resp3 <- try(
       httr::RETRY(
         "GET", url, ua,
@@ -354,7 +358,7 @@ sinaica_parse_alt <- function(txt) {
 #' @param session         SeleniumSession
 #' @param timeout         integer; max seconds to wait for items (default 10)
 #' @return     TRUE if the menu is open and items are present; error on timeout
-#' @Purpose  : Open the “Seleccionar estado” dropdown and wait until <p.selSMCA> items exist.
+#' @Purpose  : Open the "Seleccionar estado" dropdown and wait for <p.selSMCA> items.
 #' @Written_on: 13/10/2025
 #' @Written_by: Marcos Paulo
 # --------------------------------------------------------------------------------------------
@@ -1175,7 +1179,7 @@ sinaica_rehydrate_form <- function(session, base_url,
   st_df <- sinaica_wait_options(session, "estSelDesc", min_n = 1,
                                 timeout = timeout_est)
   if (!nrow(st_df)) {
-    message("      🚫 No stations in this red — skipping.")
+    message("      [skip] No stations in this red — skipping.")
     return(FALSE)
   }
   try(session$find_element("css selector", "#delLstEstDat")$click(),
@@ -1345,7 +1349,10 @@ sinaica_raw_open_datos_crudos <- function(session, base_url,
     # Fallback: find by text only
     sinaica_js_click_text(
       session,
-      "//a[contains(@href,'data.php?tipo=C') and contains(normalize-space(.),'Datos crudos')]"
+      paste0(
+        "//a[contains(@href,'data.php?tipo=C') ",
+        "and contains(normalize-space(.),'Datos crudos')]"
+      )
     )
   }
   
@@ -1865,8 +1872,8 @@ cdmx_download_geography <- function(base_url = cdmx_cfg$base_url_shp,
 #' @param quiet Suppress progress messages.
 #' @return An sf object; no acquisition or analytical output writes.
 #' @details Retains INEGI CRS EPSG:6372 and padded municipality identifiers.
-#' This provider CRS is not the metric CRS for distance calculations. Extraction
-#' uses a temporary directory; save separately with write_geopackage().
+#   This provider CRS is not the metric CRS for distance calculations. Extraction
+#   uses a temporary directory; save separately with write_geopackage().
 cdmx_prepare_metro_area <- function(source_zip, level = c("municipality", "ageb"),
     keep_municipality = cdmx_cfg$cities_in_metro, quiet = FALSE) {
   require_local_sources(source_zip,
@@ -2001,7 +2008,7 @@ cdmx_prepare_metro_area <- function(source_zip, level = c("municipality", "ageb"
 #' @param write_csv            logical; write .csv (default FALSE)
 #' @return     tibble with columns:
 #              entity, station, code, lon, lat, altitude_m, notes, id_station, source_url
-#' @Purpose  : Scrape the "Catálogo estaciones" for CDMX, read the CSV safely (Latin-1 → UTF-8),
+#' @Purpose  : Scrape the "Catálogo estaciones" for CDMX and read CSV (Latin-1 -> UTF-8),
 #              and return a clean tibble with station metadata (code, name, lat/lon, etc.).
 #' @Written_on: 2025-09-04
 # --------------------------------------------------------------------------------------------
@@ -2069,7 +2076,7 @@ cdmx_scrape_station_catalog <- function(
               msg, perl = TRUE))
   }
   
-  # ---- 0.1) Early exit: if requested outputs already exist, load and return ----------------
+  # ---- 0.1) Early exit: if requested outputs already exist, load and return --------------
   if (!missing(out_dir) && !missing(out_name) &&
       isTRUE(write_rds || write_parquet || write_csv)) {
     
@@ -2084,7 +2091,7 @@ cdmx_scrape_station_catalog <- function(
     have_all <- length(want) > 0 && all(file.exists(want))
     
     if (have_all) {
-      msg("↪︎ Outputs already exist — loading and returning without scraping.")
+      msg("-> Outputs already exist — loading and returning without scraping.")
       # Prefer Parquet → RDS → CSV
       fpq <- paste0(dir_path, ".parquet")
       frd <- paste0(dir_path, ".rds")
@@ -2101,7 +2108,7 @@ cdmx_scrape_station_catalog <- function(
         return(tibble::as_tibble(df))
       }
       # If we somehow couldn't load, fall through to scraping.
-      msg("⚠️  Existing files found but could not be read; proceeding to scrape.")
+      msg("[warn] Existing files found but could not be read; proceeding to scrape.")
     }
   }
   
@@ -2242,7 +2249,7 @@ cdmx_scrape_station_catalog <- function(
     if (isTRUE(write_rds)) {
       rds <- file.path(out_dir, paste0(out_name, ".rds"))
       saveRDS(df, rds, compress = "xz")
-      if (verbose) message("💾 Wrote RDS → ", rds)
+      if (verbose) message("Wrote RDS -> ", rds)
     }
     
     if (isTRUE(write_parquet)) {
@@ -2251,13 +2258,13 @@ cdmx_scrape_station_catalog <- function(
       }
       pq <- file.path(out_dir, paste0(out_name, ".parquet"))
       arrow::write_parquet(df, pq, compression = "zstd")
-      if (verbose) message("🧱 Wrote Parquet → ", pq)
+      if (verbose) message("Wrote Parquet -> ", pq)
     }
     
     if (isTRUE(write_csv)) {
       csv <- file.path(out_dir, paste0(out_name, ".csv"))
       readr::write_csv(df, csv)
-      if (verbose) message("📝 Wrote CSV → ", csv)
+      if (verbose) message("Wrote CSV -> ", csv)
     }
   } else if (isTRUE(verbose)) {
     message("No out_dir/out_name provided → returning tibble only.")
@@ -2323,7 +2330,7 @@ cdmx_scrape_states_merge <- function(
     have_all <- length(want) > 0 && all(file.exists(want))
     
     if (have_all) {
-      msg("↪︎ Outputs already exist — loading and returning without scraping.")
+      msg("-> Outputs already exist — loading and returning without scraping.")
       # Prefer Parquet → RDS → CSV
       fpq <- paste0(dir_path, ".parquet")
       frd <- paste0(dir_path, ".rds")
@@ -2340,7 +2347,7 @@ cdmx_scrape_states_merge <- function(
         return(tibble::as_tibble(df))
       }
       # If we somehow couldn't load, fall through to scraping.
-      msg("⚠️  Existing files found but could not be read; proceeding to scrape.")
+      msg("[warn] Existing files found but could not be read; proceeding to scrape.")
     }
   }
   
@@ -2353,7 +2360,7 @@ cdmx_scrape_states_merge <- function(
   if (is.null(session)) {
     close_on_exit <- TRUE
     if (!container) {
-      msg("🚀 Starting local Selenium on 4445…")
+      msg("Starting local Selenium on 4445…")
       cid <- system(
         paste0(
           "docker run -d -p 4445:4444 --shm-size=2g ",
@@ -2416,7 +2423,7 @@ cdmx_scrape_states_merge <- function(
   
   # ---- 3) Loop for states ---------------------------------------------------------------
   for (state_name in states) {
-    msg("🗺️  State: ", state_name)
+    msg("State: ", state_name)
     
     # Fresh page each time (avoids residual overlays).
     session$navigate(base_url)
@@ -2459,10 +2466,10 @@ cdmx_scrape_states_merge <- function(
     # ---- 5) Read table and iterate Estación cells ---------------------------------------
     st_tbl <- sinaica_read_state_table(session)
     if (!nrow(st_tbl)) {
-      msg("   ⚠️ No station table found for ", state_name, " — skipping.")
+      msg("   [warn] No station table found for ", state_name, " — skipping.")
       next
     }
-    msg(sprintf("   ↳ %d stations listed", nrow(st_tbl)))
+    msg(sprintf("   -> %d stations listed", nrow(st_tbl)))
     
     # ---- 6) For each station: open detail → wait detail → parse → append row ------------
     for (i in seq_len(nrow(st_tbl))) {
@@ -2470,19 +2477,19 @@ cdmx_scrape_states_merge <- function(
       st_name0 <- sinaica_clean_text(st_tbl$station[i])
       red_name <- sinaica_clean_text(st_tbl$red[i])
       
-      msg(sprintf("      🏷️  %s — %s (id=%s)", red_name, st_name0, est_id))
+      msg(sprintf("      %s — %s (id=%s)", red_name, st_name0, est_id))
       
       css_cell <- sprintf("td.tdEst#est_%s", est_id)
       sinaica_scroll_into_view_sel(session, css_cell)
       el <- try(session$find_element("css selector", css_cell), silent = TRUE)
       if (inherits(el, "try-error")) {
-        msg("         ⚠️  Station cell not found; skipping.")
+        msg("         [warn] Station cell not found; skipping.")
         next
       }
       sinaica_click_el(session, el)
       
       if (!sinaica_wait_station_detail(session, timeout = timeout_ctrl)) {
-        msg("         ⚠️  Detail table not visible; skipping.")
+        msg("         [warn] Detail table not visible; skipping.")
         isTRUEtry(session$execute_script("history.back();"))
         isTRUEtry(wait_for(
           session, "css selector", "td.tdEst[id^='est_']",
@@ -2558,7 +2565,7 @@ cdmx_scrape_states_merge <- function(
     if (isTRUE(write_rds)) {
       rds <- file.path(out_dir, paste0(out_name, ".rds"))
       saveRDS(df, rds, compress = "xz")
-      msg("💾 Wrote RDS → ", rds)
+      msg("Wrote RDS -> ", rds)
     }
     
     if (isTRUE(write_parquet)) {
@@ -2567,13 +2574,13 @@ cdmx_scrape_states_merge <- function(
       }
       pq <- file.path(out_dir, paste0(out_name, ".parquet"))
       arrow::write_parquet(df, pq, compression = "zstd")
-      msg("🧱 Wrote Parquet → ", pq)
+      msg("Wrote Parquet -> ", pq)
     }
     
     if (isTRUE(write_csv)) {
       csv <- file.path(out_dir, paste0(out_name, ".csv"))
       readr::write_csv(df, csv)
-      msg("📝 Wrote CSV → ", csv)
+      msg("Wrote CSV -> ", csv)
     }
   } else if (isTRUE(verbose)) {
     msg("No out_dir/out_name provided → returning tibble only.")
@@ -2629,7 +2636,7 @@ cdmx_download_sinaica_data <- function(
     subdir        = "Ground_stations/Mexico/SINAICA"
 ) {
   
-  # -- local: safer Buscar/CSV discovery (avoids throwing when missing) ---------------------
+  # -- local: safer Buscar/CSV discovery (avoids throwing when missing) -------------------
   robust_find_btns <- function(session) {
     buscar <- NULL
     e1 <- try(session$find_element("css selector", "#buscIndDesc"), silent = TRUE)
@@ -2671,7 +2678,7 @@ cdmx_download_sinaica_data <- function(
     list(buscar = buscar, csv = csv, href = csv_href)
   }
   
-  # -- local: sweep the top-level downloads folder for stale CSVs ---------------------------
+  # -- local: sweep the top-level downloads folder for stale CSVs -------------------------
   cleanup_top_downloads <- function(dir, grace_sec = 120) {
     old <- list.files(dir, pattern = "\\.csv$", full.names = TRUE)
     if (!length(old)) return(invisible(TRUE))
@@ -2693,7 +2700,7 @@ cdmx_download_sinaica_data <- function(
   # 1) Ensure folders exist
   downloads_root <- Sys.getenv("DOWNLOADS_DIR", here::here("data", "downloads"))
   dir.create(downloads_root, recursive = TRUE, showWarnings = FALSE)
-  message("✔️ Downloads dir: ", downloads_root)
+  message("Downloads dir: ", downloads_root)
   
   # 2) Resolve subdir destination
   is_abs <- function(p) grepl("^(/|[A-Za-z]:[/\\\\])", p)
@@ -2706,7 +2713,7 @@ cdmx_download_sinaica_data <- function(
     subdir_norm <- normalize_safe(subdir)
     target_dir  <- if (is_abs(subdir)) subdir_norm else file.path(downloads_root, subdir)
     dir.create(target_dir, recursive = TRUE, showWarnings = FALSE)
-    message("📂 Target subdir : ", target_dir)
+    message("Target subdir : ", target_dir)
   }
   
   # -- 3.1) EARLY EXIT: skip if target_dir already looks complete -------------------------
@@ -2732,9 +2739,11 @@ cdmx_download_sinaica_data <- function(
     
     if (already_complete) {
       msg_dir <- target_dir
-      msg_cnt <- sprintf("✅ There are %d files downloaded%s",
+      msg_cnt <- sprintf("[ok] There are %d files downloaded%s",
                          n_csv, if (n_csv >= 1000) " (≥ 1000)" else "")
-      message(sprintf("\n↪︎ Data already present on \"%s\" - Skipping the download", msg_dir))
+      message(sprintf(
+        "\n-> Data already present on \"%s\" - Skipping the download", msg_dir
+      ))
       message(msg_cnt)
       
       # Return a tiny log so callers can tell we skipped on purpose
@@ -2757,7 +2766,7 @@ cdmx_download_sinaica_data <- function(
   if (is.null(session)) {
     close_on_exit <- TRUE
     if (!container) {
-      message("🚀 Starting local Selenium on 4445…")
+      message("Starting local Selenium on 4445…")
       cid <- system(
         paste0(
           "docker run -d -p 4445:4444 --shm-size=2g ",
@@ -2838,7 +2847,7 @@ cdmx_download_sinaica_data <- function(
   log <- list()
   
   for (smca in smca_targets) {
-    message("\n🏷️  SMCA: ", smca$text)
+    message("\nSMCA: ", smca$text)
     
     # -- Adaptive budgets for the slow CDMX group -----------------------------------------
     is_cdmx <- identical(smca$value, "61") || grepl("^\\s*CDMX", smca$text)
@@ -2867,7 +2876,7 @@ cdmx_download_sinaica_data <- function(
     for (ri in seq_len(nrow(redes_df))) {
       red_name <- redes_df$text[ri]
       red_val  <- redes_df$value[ri]
-      message("   🌐 Red: ", red_name)
+      message("   Red: ", red_name)
       
       # Fresh page; ensure stations exist before reading parámetros
       Sys.sleep(if (is_cdmx) 6 else 4)
@@ -2879,7 +2888,7 @@ cdmx_download_sinaica_data <- function(
       st_df <- sinaica_wait_options(session, "estSelDesc",
                                     min_n = 1, timeout = timeout_est_sm)
       if (!nrow(st_df)) {
-        message("   🚫 No stations in this red — skipping whole red.")
+        message("   [skip] No stations in this red — skipping whole red.")
         next
       }
       
@@ -2891,14 +2900,14 @@ cdmx_download_sinaica_data <- function(
       params_df <- sinaica_wait_options(session, "paramSelDesc",
                                         min_n = 1, timeout = timeout_param_sm)
       if (!nrow(params_df)) {
-        message("   ⚠️ Parámetros empty for this red — skipping.")
+        message("   [warn] Parámetros empty for this red — skipping.")
         next
       }
       
       for (pi in seq_len(nrow(params_df))) {
         par_name <- iconv(params_df$text[pi], from = "", to = "UTF-8", sub = "byte")
         par_val  <- params_df$value[pi]
-        message("      🧪 Parámetro: ", par_name)
+        message("      Parámetro: ", par_name)
         
         ok_form <- sinaica_rehydrate_form(
           session, base_url, smca, red_val, par_val,
@@ -2906,7 +2915,7 @@ cdmx_download_sinaica_data <- function(
           long_pause = long_pause_cdmx
         )
         if (!isTRUE(ok_form)) {
-          message("      ⏭️  Skip parámetro due to no stations.")
+          message("      [skip] Skip parámetro due to no stations.")
           next
         }
         if (settle_after_param > 0) Sys.sleep(settle_after_param)
@@ -2916,7 +2925,7 @@ cdmx_download_sinaica_data <- function(
           session, par_val, timeout = timeout_year_sm
         )
         if (!nrow(years_df)) {
-          message("      ↪︎ Years empty; hard reload and retry…")
+          message("      -> Years empty; hard reload and retry…")
           ok_form <- sinaica_rehydrate_form(
             session, base_url, smca, red_val, par_val,
             timeout_page, timeout_ctrl_sm, timeout_est_sm,
@@ -2930,7 +2939,7 @@ cdmx_download_sinaica_data <- function(
         avail_years <- sort(unique(suppressWarnings(as.integer(years_df$value))))
         avail_years <- avail_years[is.finite(avail_years)]
         if (!length(avail_years)) {
-          message("      ⚠️ No available years listed — skipping parámetro.")
+          message("      [warn] No available years listed — skipping parámetro.")
           next
         }
         
@@ -2941,10 +2950,10 @@ cdmx_download_sinaica_data <- function(
         years_iter <- avail_years[avail_years >= min_req & avail_years <= end_cap]
         if (!length(years_iter)) years_iter <- avail_years[avail_years <= end_cap]
         if (!length(years_iter)) {
-          message("      ⚠️ No matching years after cap — skipping parámetro.")
+          message("      [warn] No matching years after cap — skipping parámetro.")
           next
         }
-        message(sprintf("         ↳ Years available here: %s",
+        message(sprintf("         -> Years available here: %s",
                         paste(years_iter, collapse = ", ")))
         
         # Year loop
@@ -2952,7 +2961,7 @@ cdmx_download_sinaica_data <- function(
           attempt <- 0L
           repeat {
             attempt <- attempt + 1L
-            message(sprintf("         📥 Año %d (attempt %d/%d)…",
+            message(sprintf("         Año %d (attempt %d/%d)…",
                             yr, attempt, max_attempts))
             
             newest_path <- NA_character_
@@ -3001,7 +3010,7 @@ cdmx_download_sinaica_data <- function(
                 
                 res <- sinaica_wait_csv_or_nodata(session, timeout = csv_wait_this)
                 if (identical(res$type, "nodata")) {
-                  message("            ↪︎ No hay datos — skipping this year quickly.")
+                  message("            -> No hay datos — skipping this year quickly.")
                   log[[length(log) + 1L]] <- tibble::tibble(
                     smca      = smca$text,
                     red       = red_name,
@@ -3047,7 +3056,7 @@ cdmx_download_sinaica_data <- function(
                 file.copy(src, dest, overwrite = TRUE); unlink(src)
               }
               newest_path <- dest
-              message("            ✅ ", basename(newest_path))
+              message("            [ok] ", basename(newest_path))
             }, silent = TRUE)
             
             # Always keep the top-level downloads tidy (ignore errors).
@@ -3065,10 +3074,10 @@ cdmx_download_sinaica_data <- function(
               break
             } else if (attempt < max_attempts) {
               back <- min(45, 6 ^ attempt)
-              message(sprintf("            ⚠️  Failed; backoff %ds, retrying…", back))
+              message(sprintf("            [warn] Failed; backoff %ds, retrying…", back))
               Sys.sleep(back)
             } else {
-              message("            ❌ Failed after max attempts.")
+              message("            [error] Failed after max attempts.")
               log[[length(log) + 1L]] <- tibble::tibble(
                 smca      = smca$text,
                 red       = red_name,
@@ -3165,7 +3174,7 @@ cdmx_download_remaining_raw_sinaica <- function(
     settle_after_param_sec   = 0.5
 ) {
   
-  # -- Standard SMCA → slug mapping (keep in sync with validated pipeline) ------------------
+  # -- Standard SMCA -> slug mapping (keep in sync with validated pipeline) -------------
   smca_slug_map <- c(
     "EDOMEX : México"         = "mexico_state",
     "HGO : Hidalgo"           = "hidalgo",
@@ -3179,7 +3188,7 @@ cdmx_download_remaining_raw_sinaica <- function(
   )
   target_smca_slugs <- unique(unname(smca_slug_map))
   
-  # -- 1) Inspect validated folder to see which SMCA slugs miss `year_check` ----------------
+  # -- 1) Inspect validated folder to see which SMCA slugs miss `year_check` --------------
   if (!dir.exists(subdir_existing)) {
     stop("Validated folder not found: ", subdir_existing)
   }
@@ -3200,7 +3209,7 @@ cdmx_download_remaining_raw_sinaica <- function(
   needed  <- setdiff(target_smca_slugs, have_yr)
   
   if (!length(needed)) {
-    message("✅ All SMCA slugs already have validated data for ", year_check, ".")
+    message("[ok] All SMCA slugs already have validated data for ", year_check, ".")
     return(invisible(
       tibble::tibble(
         smca      = character(0),
@@ -3216,18 +3225,18 @@ cdmx_download_remaining_raw_sinaica <- function(
   
   message("Missing ", year_check, " for slugs: ", paste(needed, collapse = ", "))
   
-  # -- 2) Prepare output dirs and Selenium session ------------------------------------------
+  # -- 2) Prepare output dirs and Selenium session ----------------------------------------
   downloads_root <- Sys.getenv("DOWNLOADS_DIR", here::here("data", "downloads"))
   dir.create(downloads_root, recursive = TRUE, showWarnings = FALSE)
   dir.create(out_subdir_raw, recursive = TRUE, showWarnings = FALSE)
-  message("📥  Top-level downloads: ", downloads_root)
-  message("📂  Raw output dir     : ", out_subdir_raw)
+  message("Top-level downloads: ", downloads_root)
+  message("Raw output dir     : ", out_subdir_raw)
   
   close_on_exit <- FALSE
   if (is.null(session)) {
     close_on_exit <- TRUE
     if (!container) {
-      message("🚀 Starting local Selenium on 4445…")
+      message("Starting local Selenium on 4445…")
       cid <- system(
         paste0(
           "docker run -d -p 4445:4444 --shm-size=2g ",
@@ -3279,7 +3288,7 @@ cdmx_download_remaining_raw_sinaica <- function(
   }
   if (isTRUE(close_on_exit)) on.exit(session$close(), add = TRUE)
   
-  # -- 3) Open raw module and read the (red, station, state) index --------------------------
+  # -- 3) Open raw module and read the (red, station, state) index ------------------------
   sinaica_raw_open_datos_crudos(session, base_url, timeout_page, timeout_ctrl)
   idx <- sinaica_raw_list_networks_and_stations(session)
   
@@ -3345,7 +3354,7 @@ cdmx_download_remaining_raw_sinaica <- function(
   idx_need <- idx[!is.na(idx$state_slug) & idx$state_slug %in% need_set, ,
                   drop = FALSE]
   if (!nrow(idx_need)) {
-    message("⚠️ Could not match any station rows to missing states: ",
+    message("[warn] Could not match any station rows to missing states: ",
             paste(need_set, collapse = ", "))
     return(invisible(
       tibble::tibble(
@@ -3360,7 +3369,7 @@ cdmx_download_remaining_raw_sinaica <- function(
     ))
   }
   
-  # -- 4) Main loop: for each (network, station) in missing states, pull all parameters -----
+  # -- 4) Main loop: for each (network, station) in missing states, pull all params -------
   log <- list()
   
   # Rename/move into 5-part schema
@@ -3387,7 +3396,7 @@ cdmx_download_remaining_raw_sinaica <- function(
     state_slug   <- norm_state_slug(idx_need$state_slug[i])
     smca_slug_final <- state_slug
     
-    message(sprintf("\n🌐 Red: %s  |  📍 Estación: %s  |  🏷️ Estado: %s",
+    message(sprintf("\nRed: %s  |  Estación: %s  |  Estado: %s",
                     red_text, station_text, state_slug))
     
     # Select station
@@ -3398,7 +3407,7 @@ cdmx_download_remaining_raw_sinaica <- function(
       Sys.sleep(0.5)
     }
     if (!ok_sel) {
-      message("   ❌ Could not select station, skipping.")
+      message("   [error] Could not select station, skipping.")
       next
     }
     if (settle_after_station_sec > 0) Sys.sleep(settle_after_station_sec)
@@ -3406,13 +3415,13 @@ cdmx_download_remaining_raw_sinaica <- function(
     # Parameters for this station
     params <- sinaica_raw_list_parametros(session)
     if (!length(params)) {
-      message("   ⚠️ No parameters listed for this station, skipping.")
+      message("   [warn] No parameters listed for this station, skipping.")
       next
     }
     
     for (pname in params) {
       par_slug <- sinaica_slugify(pname)
-      message("   🧪 Param: ", pname)
+      message("   Param: ", pname)
       
       attempt <- 0L
       repeat {
@@ -3429,7 +3438,7 @@ cdmx_download_remaining_raw_sinaica <- function(
           # Dato base → hourly
           db <- sinaica_raw_set_datobase_hourly(session)
           if (identical(db, "none")) {
-            message("      ↪︎ No 'Dato base' options; skipping parameter.")
+            message("      -> No 'Dato base' options; skipping parameter.")
             log[[length(log) + 1L]] <- tibble::tibble(
               smca      = smca_slug_final,
               red       = red_text,
@@ -3468,7 +3477,7 @@ cdmx_download_remaining_raw_sinaica <- function(
           newest_path <- save_download(
             src, smca_slug_final, red_slug, par_slug, station_slug
           )
-          message("      ✅ ", basename(newest_path))
+          message("      [ok] ", basename(newest_path))
         }, silent = TRUE)
         
         if (!inherits(res_try, "try-error")) {
@@ -3484,12 +3493,12 @@ cdmx_download_remaining_raw_sinaica <- function(
           break
         } else if (attempt < max_attempts) {
           back <- min(45, 3 ^ attempt)
-          message(sprintf("      ⚠️ Failed attempt %d — backoff %ds, retrying…",
+          message(sprintf("      [warn] Failed attempt %d — backoff %ds, retrying…",
                           attempt, back))
           Sys.sleep(back)
         } else {
-          # ------------------------- LAST-TRY with doubled budgets -------------------------
-          message("      🔁 Last-try: hard reload with doubled timeouts…")
+          # ----------------------- LAST-TRY with doubled budgets -----------------------
+          message("      Last-try: hard reload with doubled timeouts…")
           last_try <- try({
             # Re-open the module with doubled page/control timeouts
             sinaica_raw_open_datos_crudos(session, base_url,
@@ -3545,7 +3554,7 @@ cdmx_download_remaining_raw_sinaica <- function(
             newest_path2 <- save_download(
               src2, smca_slug_final, red_slug, par_slug, station_slug
             )
-            message("      ✅ (last-try) ", basename(newest_path2))
+            message("      [ok] (last-try) ", basename(newest_path2))
             newest_path2
           }, silent = TRUE)
           
@@ -3560,7 +3569,7 @@ cdmx_download_remaining_raw_sinaica <- function(
               file      = as.character(last_try)
             )
           } else {
-            message("      ❌ Failed after last-try reload.")
+            message("      [error] Failed after last-try reload.")
             log[[length(log) + 1L]] <- tibble::tibble(
               smca      = smca_slug_final,
               red       = red_text,
@@ -3621,7 +3630,7 @@ cdmx_download_census_data <- function(
     dst  <- file.path(out_dir, need$filename[i])
     
     if (file.exists(dst) && !overwrite) {
-      if (!quiet) message("↪︎ ", area, ": already present (skip).")
+      if (!quiet) message("-> ", area, ": already present (skip).")
       bytes <- suppressWarnings(file.size(dst))
       return(tibble::tibble(
         area      = area,
@@ -3631,7 +3640,7 @@ cdmx_download_census_data <- function(
       ))
     }
     
-    if (!quiet) message("⬇️  ", area, ": downloading CSV ZIP…")
+    if (!quiet) message(area, ": downloading CSV ZIP…")
     got <- .http_retry_get_zip(url, dst, retries = retries,
                                quiet = quiet, referer = base_url)
     
@@ -3639,7 +3648,7 @@ cdmx_download_census_data <- function(
       # Treat <1MB as failure for these archives
       if (file.exists(dst)) unlink(dst)
       status <- if (got$code != 200L) paste0("http_", got$code) else "too_small"
-      if (!quiet) message("⚠️  ", area, ": failed (", status, ").")
+      if (!quiet) message("[warn] ", area, ": failed (", status, ").")
       return(tibble::tibble(
         area      = area,
         file_path = NA_character_,
@@ -3650,7 +3659,7 @@ cdmx_download_census_data <- function(
     
     if (!quiet) {
       pretty <- format(structure(got$bytes, class = "object_size"))
-      message("✅ ", area, ": ", basename(dst), " (", pretty, ")")
+      message("[ok] ", area, ": ", basename(dst), " (", pretty, ")")
     }
     
     tibble::tibble(
@@ -3668,10 +3677,14 @@ cdmx_download_census_data <- function(
 #  CDMX-specific functions for processing data - helpers
 # ============================================================================================
 
-# --------------------------------------------------------------------------------------------
-# Helper: .read_xls_xml (NATIVE XLS PARSER using XML package)
-# Implements the user's discovered logic: htmlParse -> //table/row -> xmlToDataFrame
-# --------------------------------------------------------------------------------------------
+# ----------------------------------------------------------------------------------------
+# Function: .read_xls_xml
+#
+#' @param path Character path to a SpreadsheetML `.xls` export from SINAICA.
+#' @return Data frame of parsed character columns, or NULL if `XML` is missing or empty.
+#' @details Parses XML-backed `.xls` downloads via `XML::htmlParse()` and promotes row 1
+#   as column headers while dropping blank spacer rows lacking date or value fields.
+# ----------------------------------------------------------------------------------------
 .read_xls_xml <- function(path) {
   if (!requireNamespace("XML", quietly = TRUE)) {
     warning("Package 'XML' is required for .xls parsing.")
@@ -3717,9 +3730,15 @@ cdmx_download_census_data <- function(
 }
 
 
-# --------------------------------------------------------------------------------------------
-# Helper: .prepare_station_lookup (Prepare Station Lookup Table from SF Object)
-# --------------------------------------------------------------------------------------------
+# ----------------------------------------------------------------------------------------
+# Function: .prepare_station_lookup
+#
+#' @param stations_sf `sf` POINT table of filtered Mexico City metropolitan stations.
+#' @return Data frame with `lookup_key` (`<state>__<station>`), `code`, and
+#   `station_name_official`, or NULL when `stations_sf` is NULL.
+#' @details Standardizes entity abbreviations and ASCII-transliterated station slugs so
+#   primary SINAICA CSV headers can be matched jointly by state, code, and name.
+# ----------------------------------------------------------------------------------------
 .prepare_station_lookup <- function(stations_sf) {
   if (is.null(stations_sf)) return(NULL)
   
@@ -3774,12 +3793,9 @@ cdmx_download_census_data <- function(
 #' @details
 #   SINAICA station codes are unique only within a monitoring network, and one state's
 #   download holds all its networks. A column is accepted only when the file's state,
-#   the code and the name (normalize_station()) match one catalogue station of the
-#   buffer. Matching the code alone admitted four stations of other networks:
-#   Corregidora (Querétaro, COR) as CORENA, Palacio de Gobierno (Tlaxcala, PGO) as
-#   Cuernavaca 01, and Tecnológico (Puebla) and Tecnológico de Zacatepec (Morelos), both
-#   TEC, as Cerro del Tepeyac. In the November 2026 downloads, the 60 accepted columns
-#   match their catalogue station exactly; no spelling variant needed mapping.
+#   code, and normalized name (`normalize_station()`) jointly match a buffer catalogue
+#   station; matching by code alone collides with stations from other networks (e.g.,
+#   COR, PGO, TEC).
 #
 #' @Written_on : November 2026
 #' @Written_by : Marcos Paulo
@@ -3797,30 +3813,15 @@ cdmx_download_census_data <- function(
 }
 
 
-# --------------------------------------------------------------------------------------------
-# Helper: MEMORY engine (RAM-path; writes per-year partitioned Parquet)
-#' @param csvs               character vector of CSV paths (Type 1 structure)
-#' @param new_source_files   character vector of XLSX/XLS paths (Type 2)
-#' @param station_lookup     data.frame (lookup_key, code, official_name).
-#' @param years              integer vector of years to keep
-#' @param tz                 Olson tz; kept for signature symmetry. Datetimes are
-#                            stored as the source wall clock with no tz attribute
-#                            (see DATETIME CONVENTION), so a non-UTC tz does not
-#                            shift or relabel the output.
-#' @param out_dir, out_name— output; dataset -> out_dir/<out_name>_dataset/
-#' @param write_parquet      logical; write partitioned dataset if TRUE
-#' @param write_rds, write_csv — optional single-file artifacts
-#' @param cleanup            logical; remove source files after success
-#' @param verbose            logical; print progress
-#' @param stations_keep_codes   vector of station codes to keep
-#' @Return: Arrow Dataset handle (if write_parquet) or tibble.
+# ----------------------------------------------------------------------------------------
+# Function: .cdmx_guess_parameter
 #
-# DATETIME CONVENTION (gold standard, shared with the Bogota reader):
-#   Source timestamps are the station's local wall clock. We build them as naive
-#   POSIXct in UTC (UTC chosen only so no DST gaps/folds distort the hourly grid)
-#   and never convert or relabel. The stored clock equals the source clock. This
-#   matches Bogota and CDMX's duckdb engine, so all cities share one convention.
-# --------------------------------------------------------------------------------------------
+#' @param path Character path to a SINAICA CSV or spreadsheet download.
+#' @return Standardized pollutant label (`"PM10"`, `"PM2.5"`, `"NO2"`, `"SO2"`, `"O3"`,
+#   `"CO"`), or `NA_character_` if no known token matches the filename.
+#' @details Infers the pollutant parameter from lower-cased filename patterns used by
+#   SINAICA validated CSV and raw spreadsheet exports.
+# ----------------------------------------------------------------------------------------
 .cdmx_guess_parameter <- function(path) {
   name <- tolower(basename(path))
   patterns <- c(PM10 = "pm10|particulas_menores_a_10",
@@ -3831,6 +3832,15 @@ cdmx_download_census_data <- function(
   if (length(matches)) matches[1] else NA_character_
 }
 
+# ----------------------------------------------------------------------------------------
+# Function: .cdmx_read_primary_csv
+#
+#' @param path Character path to a SINAICA validated CSV download.
+#' @return Character-typed tibble with non-breaking spaces trimmed and dash placeholders
+#   converted to `NA_character_`.
+#' @details Reads Latin-1 primary SINAICA CSVs as raw strings so downstream parsing
+#   controls numeric coercion, missing markers, and station-column validation explicitly.
+# ----------------------------------------------------------------------------------------
 .cdmx_read_primary_csv <- function(path) {
   data <- readr::read_csv(path, locale = readr::locale(encoding = "Latin1"),
     col_types = readr::cols(.default = readr::col_character()),
@@ -3844,6 +3854,16 @@ cdmx_download_census_data <- function(
   data
 }
 
+# ----------------------------------------------------------------------------------------
+# Function: .cdmx_source_files
+#
+#' @param csvs         Character vector of validated SINAICA CSV paths.
+#' @param spreadsheets Character vector of raw SINAICA XLSX/XLS paths.
+#' @return Data frame with stable `source_id`, relative `source_file`, SHA-256 hash,
+#   provider metadata, and `source_status` (`"validated"` or `"raw_unvalidated"`).
+#' @details Hashes each input file and builds deterministic per-file identifiers attached
+#   to station readings and written to the CDMX source manifest.
+# ----------------------------------------------------------------------------------------
 .cdmx_source_files <- function(csvs, spreadsheets) {
   paths <- c(csvs, spreadsheets)
   status <- c(rep("validated", length(csvs)), rep("raw_unvalidated", length(spreadsheets)))
@@ -3863,6 +3883,18 @@ cdmx_download_census_data <- function(
     retrieved_at = NA_character_, retrieval_status = "unknown", stringsAsFactors = FALSE)
 }
 
+# ----------------------------------------------------------------------------------------
+# Function: .cdmx_write_source_manifest
+#
+#' @param files    Data frame returned by `.cdmx_source_files()`.
+#' @param coverage Data frame of parsed and selected row counts per `source_id`.
+#' @param out_dir  Directory where the manifest and coverage CSVs are saved.
+#' @param out_name Filename stem prefixed to `_source_manifest.csv` and
+#   `_source_coverage.csv`.
+#' @return Invisibly returns the augmented `files` manifest table.
+#' @details Aggregates parsed vs. selected contributions per source file, formats UTC
+#   record timestamps, and writes the sibling manifest and coverage CSVs.
+# ----------------------------------------------------------------------------------------
 .cdmx_write_source_manifest <- function(files, coverage, out_dir, out_name) {
   # Coverage describes parsed records separately from nonnegative analytical contributors.
   totals <- data.table::as.data.table(coverage)[,
@@ -3885,6 +3917,26 @@ cdmx_download_census_data <- function(
   invisible(files)
 }
 
+# ----------------------------------------------------------------------------------------
+# Function: .cdmx_merge_memory_engine
+#
+#' @param csvs                    Character vector of validated CSV paths (Type 1).
+#' @param new_source_files        Character vector of raw XLSX/XLS paths (Type 2).
+#' @param station_lookup          Data frame from `.prepare_station_lookup()`.
+#' @param years                   Integer vector of years to retain.
+#' @param tz                      Timezone kept for signature symmetry; timestamps remain
+#   naive wall-clock UTC with no DST shift.
+#' @param out_dir,out_name        Output directory and dataset stem.
+#' @param write_parquet           Logical; write year-partitioned Parquet dataset if TRUE.
+#' @param write_rds,write_csv     Logical; write optional single-file outputs.
+#' @param cleanup                 Logical; remove source files after success if TRUE.
+#' @param verbose                 Logical; print progress diagnostics.
+#' @param stations_keep_codes     Optional character vector of station codes to retain.
+#' @param include_source_metadata Logical; attach source IDs and write source manifest.
+#' @return Arrow Dataset handle (when `write_parquet = TRUE`) or tibble.
+#' @details In-memory engine merging validated SINAICA CSVs and raw spreadsheets onto the
+#   shared naive-UTC wall-clock convention used across all four cities.
+# ----------------------------------------------------------------------------------------
 .cdmx_merge_memory_engine <- function(
     csvs,
     new_source_files = NULL,
@@ -4796,7 +4848,7 @@ cdmx_download_census_data <- function(
 #     hourly mean; after the mean they would be indistinguishable from a low valid hour.
 #     Downstream outlier detection cannot catch them: it flags only values above the
 #     station-month p99. Counts print per station-year-pollutant so the loss is auditable
-#     for documented review. No automatic whole-station or station-year exclusion is applied.
+#     for documented review. No automatic station or station-year exclusion is applied.
 #' @Written_on: 20/08/2025
 #' @Written_by: Marcos Paulo
 # --------------------------------------------------------------------------------------------
@@ -4854,8 +4906,7 @@ cdmx_merge_pollution_data <- function(
                        file.path(out_dir, paste0(out_name, "_station_columns.csv")))
   }
 
-  # 4. Run Engine
-  # We now pass the raw XLS/XLSX files directly to the engines
+  # 4. Run Engine (pass raw XLS/XLSX files directly to the selected engine)
   if (engine == "duckdb") {
     .cdmx_merge_duckdb_engine(
       csvs = csvs,
@@ -4989,16 +5040,16 @@ cdmx_filter_stations_in_metro <- function(
 
   # 8) Write GeoPackage
   if (file.exists(out_file) && !overwrite_gpkg) {
-    if (!verbose) message("↪︎ Output exists and overwrite_gpkg=FALSE: ", out_file)
+    if (!verbose) message("-> Output exists and overwrite_gpkg=FALSE: ", out_file)
   } else {
-    if (!verbose) message("💾 Writing GeoPackage → ", out_file)
+    if (!verbose) message("Writing GeoPackage -> ", out_file)
     if (file.exists(out_file) && overwrite_gpkg) unlink(out_file, force = TRUE)
     suppressMessages(sf::st_write(out, out_file, verbose = TRUE))
   }
   
   # 9) Friendly summary
   if (!verbose) {
-    message("✅ Done. Selected ", row(out), " stations that at most", radius_km, 
+    message("[ok] Done. Selected ", row(out), " stations that at most", radius_km,
             " km from the metro area")
   }
 
@@ -5050,7 +5101,7 @@ mexico_filter_census <- function(
   }
   
   if (!quiet) {
-    message("🔎 Found ", length(zip_files), " ZIPs in source directory.")
+    message("Found ", length(zip_files), " ZIPs in source directory.")
   }
   
   extracted_files <- character()
@@ -5072,7 +5123,7 @@ mexico_filter_census <- function(
     )
     
     if (length(target_row) == 0) {
-      warning("⚠️  Skipping ", zip_name, ": 'Personas' CSV not found inside.")
+      warning("Skipping ", zip_name, ": 'Personas' CSV not found inside.")
       next
     }
     
@@ -5083,14 +5134,14 @@ mexico_filter_census <- function(
     
     # Check overwrite condition
     if (file.exists(dest_path) && !isTRUE(overwrite)) {
-      if (!quiet) message("↪︎ Skipped (exists): ", file_base)
+      if (!quiet) message("-> Skipped (exists): ", file_base)
       extracted_files <- c(extracted_files, dest_path)
       next
     }
     
     # Extract ONLY that specific file
     # junkpaths = TRUE flattens the structure (drops 'conjunto_de_datos/')
-    if (!quiet) message("📦 Extracting ", file_base, " from ", zip_name)
+    if (!quiet) message("Extracting ", file_base, " from ", zip_name)
     
     tryCatch({
       utils::unzip(
@@ -5102,13 +5153,13 @@ mexico_filter_census <- function(
       )
       extracted_files <- c(extracted_files, dest_path)
     }, error = function(e) {
-      warning("❌ Failed to extract ", file_base, ": ", e$message)
+      warning("Failed to extract ", file_base, ": ", e$message)
     })
   }
   
   # --- 4. Build Index ---------------------------------------------------------
   if (length(extracted_files) == 0) {
-    if (!quiet) message("ℹ️  No files were extracted or found.")
+    if (!quiet) message("No files were extracted or found.")
     return(tibble::tibble(
       file = character(), 
       size = numeric(), 
@@ -5127,7 +5178,7 @@ mexico_filter_census <- function(
   )
   
   if (!quiet) {
-    message("✅ Process complete. ", nrow(index), " files available in output.")
+    message("[ok] Process complete. ", nrow(index), " files available in output.")
   }
   
   return(index)

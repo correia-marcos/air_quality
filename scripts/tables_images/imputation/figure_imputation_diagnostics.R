@@ -20,6 +20,7 @@
 # ==========================================================================================
 # I: Import data
 # ==========================================================================================
+# Load plotting functions, paper theme, and shared settings
 source(here::here("src", "general_utilities", "tables_images", "imputation_diagnostics.R"))
 source(here::here("src", "general_utilities", "tables_images", "station_monitoring.R"))
 source(here::here("src", "general_utilities", "theme_paper.R"))
@@ -141,8 +142,10 @@ for (pollutant in imputation_pollutants) {
 # ==========================================================================================
 # III: Save outputs
 # ==========================================================================================
+# Create the figure folder and save fitted-vs-observed series plots, then ratio plots
 dir.create(dir_figures, recursive = TRUE, showWarnings = FALSE)
 
+# Save time-series diagnostic plots for each city and pollutant
 for (pollutant in imputation_pollutants) {
   ggplot2::ggsave(filename = files_series_bogota[[pollutant]],
                   plot = series_bogota[[pollutant]], width = 12, height = 8,
@@ -161,6 +164,7 @@ for (pollutant in imputation_pollutants) {
                   dpi = 300, device = grDevices::cairo_pdf, limitsize = FALSE, bg = "white")
 }
 
+# Save missing-vs-observed ratio plots ordered by nearby education
 for (pollutant in imputation_pollutants) {
   ggplot2::ggsave(filename = files_ratio_bogota[[pollutant]],
                   plot = plots_ratio_bogota[[pollutant]], width = 8.5, height = 5.8,

@@ -3,8 +3,8 @@
 # ============================================================================================
 #' @Goal: Functions for geo-to-station distance matrices.
 #
-#' @Description: Builds the station-to-station and geographic-unit-to-station distance matrices
-#   every later stage joins on, on an AEQD metre grid centered on each metro area.
+#' @Description: Builds the station-to-station and geographic-unit-to-station distance
+#   matrices every later stage joins on, on an AEQD metre grid centered on each metro area.
 #   Source base_utils.R before this file. Computation returns tables; saving is separate.
 #
 #' @Summary:

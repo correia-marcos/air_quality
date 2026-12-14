@@ -101,6 +101,7 @@ census_source <- santiago_acquire_census_2017()
 # ==========================================================================================
 # III: Check acquisition outputs
 # ==========================================================================================
+# Collect returned source paths and download logs for quick session inspection
 acquisition_results <- list(
   geography_sources_2017 = geography_sources_2017,
   geography_source_2024 = geography_source_2024,

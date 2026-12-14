@@ -3,8 +3,8 @@
 # ============================================================================================
 #' @Goal: Functions for inverse-distance-weighted exposure.
 #
-#' @Description: Interpolates hourly station readings to each geographic unit inside a buffer,
-#   then aggregates to annual exposure and WHO interim-target exceedance hours.
+#' @Description: Interpolates hourly station readings to each geographic unit within a
+#   buffer, then aggregates to annual exposure and WHO interim-target exceedance hours.
 # Source base_utils.R and geo_ids.R for identifier helpers. Scripts and targets call
 # these functions directly; large outputs are written during processing.
 #
@@ -194,8 +194,8 @@ duckdb_memory_limit_gb <- function(mem_gb, reserve_gb = 8) {
 #   is at or above the WHO target. The value is sum(v * w) / sum(w) in floating point.
 #   When every station in reach reports the target exactly (common: CDMX, Santiago and
 #   São Paulo report whole numbers), the computed value can fall one unit in the last
-#   place below it, and whether the hour counted then depended on summation order and on
-#   last-digit differences in the weights (up to 209 hours a year for one CDMX unit). The
+#   place below it, so whether the hour counts would otherwise depend on summation order
+#   and last-digit weight differences (up to 209 hours a year for one CDMX unit). The
 #   comparison therefore allows the value's proven rounding bound gamma_m =
 #   m * u / (1 - m * u), m = 2k + 1 operations for k stations (all stations in the
 #   distance matrix, an upper bound) and u = 2^-53: about 1e-14 relative. See

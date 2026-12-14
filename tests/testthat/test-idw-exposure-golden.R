@@ -183,7 +183,7 @@ test_that("an hour exactly at a WHO target counts despite last-digit rounding", 
   expect_equal(as.numeric(res["g2"]$hrs_d_pm10_it4), 0)
 })
 
-test_that("run_idw_city writes ungrouped adults whose later groups match the old cut", {
+test_that("run_idw_city writes ungrouped adults whose later groups match direct assignment", {
   testthat::skip_if_not_installed("arrow")
   testthat::skip_if_not_installed("duckdb", minimum_version = "0.9.2")
 

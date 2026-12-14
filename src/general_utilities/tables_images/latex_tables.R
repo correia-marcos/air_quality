@@ -31,9 +31,9 @@
 #' @Author: Marcos Paulo
 # ============================================================================================
 
-# ############################################################################################
+# ########################################################################################
 # Main Functions
-# ############################################################################################
+# ########################################################################################
 
 # --------------------------------------------------------------------------------------------
 # Function: table_state_metro_distances
@@ -243,7 +243,7 @@ table_who_exceedances <- function(
     
     writeLines(latex_who_exceedances(wide, caption, label, digits),
                out_file)
-    if (!quiet) message("📝 Wrote LaTeX table → ", out_file)
+    if (!quiet) message("Wrote LaTeX table: ", out_file)
   }
   
   invisible(wide)
@@ -275,7 +275,9 @@ table_stations_by_pollutant <- function(
     stations_long,
     save_latex_table = FALSE,
     out_file         = NULL,
-    caption          = "Number of monitoring stations reporting each pollutant by city-year.",
+    caption          = paste(
+      "Number of monitoring stations reporting each pollutant by city-year."
+    ),
     label            = "tab:stations_by_pollutant",
     overwrite_tex    = FALSE,
     quiet            = FALSE
@@ -311,7 +313,7 @@ table_stations_by_pollutant <- function(
     body <- apply(wide, 1L, function(r) paste(paste(r, collapse = " & "), "\\\\"))
     footer <- c("\\bottomrule", "\\end{tabular}", "\\end{table}")
     writeLines(c(header, body, footer), out_file)
-    if (!quiet) message("📝 Wrote LaTeX table → ", out_file)
+    if (!quiet) message("Wrote LaTeX table: ", out_file)
   }
   
   invisible(wide)
@@ -370,7 +372,7 @@ table_missing_by_dimension <- function(
     
     writeLines(latex_missing_dimension(dt, dim, city_label, caption, label, digits),
                out_file)
-    if (!quiet) message("📝 Wrote LaTeX table → ", out_file)
+    if (!quiet) message("Wrote LaTeX table: ", out_file)
   }
   invisible(dt)
 }

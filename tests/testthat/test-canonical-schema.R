@@ -87,7 +87,7 @@ skip_without_census <- function() {
           "re-run scripts/process_data/inputs/process_<city>_data.R")
   )
 
-  # Census files written before November 2026 carry no edu_level column.
+  # Microdata census files must carry the canonical `edu_level` column.
   pre_levels <- vapply(files, function(f) {
     f$level == "micro" &&
       !"edu_level" %in% names(arrow::read_parquet(f$path, as_data_frame = FALSE))

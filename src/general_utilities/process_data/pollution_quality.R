@@ -1,6 +1,34 @@
-# Screening and audit tables for standardized hourly particulate concentrations.
+# ========================================================================================
+# IDB: Air monitoring — hourly particulate concentration screening and audit tables
+# ========================================================================================
+#' @Goal: Screen standardized hourly PM10/PM2.5 series and write bounded audit tables.
+#
+#' @Description: Validates screening bounds, masks negative and above-bound hourly
+#   concentrations without modifying inputs in place, records per-year input hashes and
+#   source-file links under `_audit/`, and builds station-year quality summaries and
+#   excluded-reading logs.
+#
+#' @Summary:
+#   1. pollution_input_identities
+#   2. validate_pollution_quality_options
+#   3. screen_pollution_quality
+#   4. write_pollution_audit_partition
+#   5. summarize_pollution_quality
+#   6. write_pollution_quality_summary
+#   7. collect_pollution_screening_records
+#
+#' @Date: December 2026
+#' @Author: Marcos Paulo
+# ========================================================================================
+
+# ----------------------------------------------------------------------------------------
+# Function: pollution_input_identities
+#
 #' @param arrow_dir Directory of the original year-partitioned hourly input.
 #' @return Year and SHA-256 input identities, independent of the absolute directory.
+#' @details Hashes each Parquet file under `year=YYYY/` and combines relative paths with
+#   their digests per year so audit fingerprints stay portable across worktrees.
+# ----------------------------------------------------------------------------------------
 pollution_input_identities <- function(arrow_dir) {
   files <- sort(list.files(arrow_dir, pattern = "[.]parquet$", recursive = TRUE,
                            full.names = TRUE))
@@ -14,9 +42,15 @@ pollution_input_identities <- function(arrow_dir) {
                                 algo = "sha256", serialize = FALSE)), by = year]
 }
 
+# ----------------------------------------------------------------------------------------
+# Function: validate_pollution_quality_options
+#
 #' @param upper_bounds NULL or uniquely named positive bounds; Inf disables one bound.
 #' @param pollutants Requested pollutant columns.
 #' @return Invisibly TRUE; invalid bounds fail before output replacement.
+#' @details Checks that custom bounds are finite or infinite positive numbers keyed only
+#   by recognized pollutant names so misconfigured scripts fail fast.
+# ----------------------------------------------------------------------------------------
 validate_pollution_quality_options <- function(upper_bounds, pollutants) {
   if (!is.null(upper_bounds) &&
       (!is.numeric(upper_bounds) || is.null(names(upper_bounds)) ||
@@ -28,6 +62,9 @@ validate_pollution_quality_options <- function(upper_bounds, pollutants) {
   invisible(TRUE)
 }
 
+# ----------------------------------------------------------------------------------------
+# Function: screen_pollution_quality
+#
 #' @param data Standardized hourly table; copied, never changed in place.
 #' @param pollutants Pollutant columns to screen.
 #' @param upper_bounds Named bounds in ug/m3; equality and zero pass, NULL disables bounds.
@@ -35,6 +72,7 @@ validate_pollution_quality_options <- function(upper_bounds, pollutants) {
 #' @details Codes: 0 within bounds, 1 above bound, 2 negative, 3 missing/nonfinite.
 #   Source validation describes acquisition evidence, not project acceptance. Bounds are
 #   uniform project choices. No per-reading overrides or concentration capping are used.
+# ----------------------------------------------------------------------------------------
 screen_pollution_quality <- function(data, pollutants = c("pm10", "pm25"),
     upper_bounds = c(pm25 = 2000, pm10 = 6000)) {
   validate_pollution_quality_options(upper_bounds, pollutants)
@@ -59,10 +97,16 @@ screen_pollution_quality <- function(data, pollutants = c("pm10", "pm25"),
   out
 }
 
+# ----------------------------------------------------------------------------------------
+# Function: write_pollution_audit_partition
+#
 #' @param data One cleaned year, before removing repeated diagnostics and source IDs.
 #' @param audit_dir The cleaned dataset's _audit directory, ignored by Arrow discovery.
 #' @param pollutants Requested pollutant columns.
 #' @return Bounded station-month diagnostics; source contributions are written by year.
+#' @details Separates per-reading source-ID links into `_audit/source_contributions/`
+#   and collapses repeated temporal/spatial SD counters to one row per station-month.
+# ----------------------------------------------------------------------------------------
 write_pollution_audit_partition <- function(data, audit_dir, pollutants) {
   data <- data.table::copy(data)
   data[, datetime := as.POSIXct(as.numeric(datetime), origin = "1970-01-01", tz = "UTC")]
@@ -97,9 +141,15 @@ write_pollution_audit_partition <- function(data, audit_dir, pollutants) {
   diagnostics
 }
 
+# ----------------------------------------------------------------------------------------
+# Function: summarize_pollution_quality
+#
 #' @param arrow_dir Cleaned observed partitions with the compact audit schema.
 #' @param pollutants Pollutants to summarize.
 #' @return Bounded station/year/pollutant counts by screening and statistical reason.
+#' @details Aggregates hour counts lazily via Arrow across cleaned partitions so quality
+#   summaries stay compact without materializing full multi-year panels in memory.
+# ----------------------------------------------------------------------------------------
 summarize_pollution_quality <- function(arrow_dir, pollutants = c("pm10", "pm25")) {
   dataset <- arrow::open_dataset(arrow_dir)
   data.table::rbindlist(lapply(pollutants, function(pol) {
@@ -120,15 +170,24 @@ summarize_pollution_quality <- function(arrow_dir, pollutants = c("pm10", "pm25"
   }))
 }
 
+# ----------------------------------------------------------------------------------------
+# Function: write_pollution_quality_summary
+#
 #' @param summary Named quality-count or screened-record table.
 #' @param path CSV destination outside the Arrow dataset.
 #' @return Saved filename.
+#' @details Creates parent directories if needed and writes the audit table as a CSV
+#   sibling outside the Arrow partition tree so dataset scans never pick it up.
+# ----------------------------------------------------------------------------------------
 write_pollution_quality_summary <- function(summary, path) {
   dir.create(dirname(path), recursive = TRUE, showWarnings = FALSE)
   data.table::fwrite(summary, path)
   path
 }
 
+# ----------------------------------------------------------------------------------------
+# Function: collect_pollution_screening_records
+#
 #' @param arrow_dir Cleaned partitions, with original values.
 #' @param pollutants Pollutants whose bound/negative exclusions require a linked record.
 #' @param source_manifest NULL, or the source manifest CSV (`source_id`, `source_file`)
@@ -137,6 +196,9 @@ write_pollution_quality_summary <- function(summary, path) {
 #   pollutant, value, source_validation, source_files and screen_reason. `source_files`
 #   lists the files that contributed the reading ("|"-separated), translated from the
 #   `_audit/source_contributions/` ids through the manifest; NA without a manifest.
+#' @details Extracts only readings flagged with `screen_reason` 1 (above bound) or 2
+#   (negative) and joins per-reading source IDs for only affected station-years.
+# ----------------------------------------------------------------------------------------
 collect_pollution_screening_records <- function(arrow_dir, pollutants = c("pm10", "pm25"),
                                                 source_manifest = NULL) {
   dataset <- arrow::open_dataset(arrow_dir)

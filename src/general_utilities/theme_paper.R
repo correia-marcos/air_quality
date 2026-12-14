@@ -21,8 +21,8 @@
 #
 #' @return     invisible NULL. Registers the font and sets the global ggplot theme.
 #
-#' @Purpose  : Gives every figure in the paper one font and one theme, from one call a reader
-#              can see at the top of the script rather than inheriting invisibly.
+#' @Purpose  : Give every figure in the paper one font and theme via an explicit call
+#              at the top of the script rather than implicit side effects on source.
 #
 #' @details    showtext_auto() routes text through showtext for all later devices, which is
 #              what makes the registered font appear in the PDFs. Both are global settings,

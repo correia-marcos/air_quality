@@ -3,11 +3,10 @@
 # ========================================================================================
 #' @Goal: Guard that no tracked result is older than the code and data it was built from.
 #
-#' @Description: In August 2026 the regression inputs were regenerated while the figure
-# layer kept June files, and nothing said so. The targets store records what each result
-# was built from, so a stale result is an outdated target. This test asks the store
-# which manuscript targets would rerun and fails while any would. Without a store (a
-# fresh clone, synthetic checks) it skips; release checks require one.
+#' @Description: The targets store records what each result was built from, so a stale
+# result is an outdated target. This test asks the store which manuscript targets would
+# rerun and fails while any would. Without a store (a fresh clone, synthetic checks) it
+# skips; release checks require one.
 #
 #' @Summary:
 #   I.  Locate the targets store.

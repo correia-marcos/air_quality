@@ -450,8 +450,19 @@ compute_exposure_regressions_individual <- function(exposure_dt,
 # Kept small and shared so all of them read the data the same way.
 # --------------------------------------------------------------------------------------------
 
-# Merge geo-level exposure with the geo-by-group population table.
-# Returns a filtered data.table ready for collapsing or fitting.
+# ----------------------------------------------------------------------------------------
+# Function: .exposure_merge_geo_group
+#
+#' @param exposure_dt   data.table; geo-level exposure metrics.
+#' @param individual_dt data.table; census population by geo unit and socioeconomic group.
+#' @param group_col     character; socioeconomic group column name.
+#' @param group_values  vector; valid socioeconomic group values to retain.
+#' @param year_filter   integer or NULL; optional single-year filter on `exposure_dt`.
+#' @param quiet         logical; suppress census-match diagnostic messages.
+#' @return Filtered data.table merging geo-level exposure with positive-weight census rows.
+#' @details Reconciles geo IDs against the census before performing an inner join so
+#   width/zero-padding mismatches are caught and reported as a match rate.
+# ----------------------------------------------------------------------------------------
 .exposure_merge_geo_group <- function(exposure_dt, individual_dt,
                                       group_col, group_values,
                                       year_filter = NULL, quiet = FALSE) {
@@ -510,7 +521,16 @@ compute_exposure_regressions_individual <- function(exposure_dt,
 }
 
 
-# Select exposure outcome columns matching the pattern and the pollutants.
+# ----------------------------------------------------------------------------------------
+# Function: .exposure_outcome_cols
+#
+#' @param dt              data.table; exposure table containing candidate outcome columns.
+#' @param outcome_pattern character; regex identifying exposure outcome columns.
+#' @param pollutants      character vector; pollutant tokens to include.
+#' @return Character vector of matching outcome column names; errors if none match.
+#' @details Filters column names by both `outcome_pattern` and `pollutants` so regression
+#   and summary wrappers process an identical ordered set of outcomes.
+# ----------------------------------------------------------------------------------------
 .exposure_outcome_cols <- function(dt, outcome_pattern, pollutants) {
   candidate <- grep(outcome_pattern, names(dt), value = TRUE)
   out_cols  <- candidate[grepl(paste(pollutants, collapse = "|"), candidate)]
@@ -523,7 +543,15 @@ compute_exposure_regressions_individual <- function(exposure_dt,
 }
 
 
-# Split an outcome column name into its outcome label and pollutant.
+# ----------------------------------------------------------------------------------------
+# Function: .exposure_parse_outcome
+#
+#' @param col        character; single exposure outcome column name.
+#' @param pollutants character vector; candidate pollutant tokens.
+#' @return Named list with `outcome` and `pollutant` strings.
+#' @details Selects the longest matching pollutant token so prefix collisions (e.g.,
+#   `"pm2"` inside `"pm25"`) never misclassify an outcome column.
+# ----------------------------------------------------------------------------------------
 .exposure_parse_outcome <- function(col, pollutants) {
   hits <- which(vapply(pollutants, function(p) grepl(p, col, fixed = TRUE),
                        logical(1)))
@@ -541,7 +569,15 @@ compute_exposure_regressions_individual <- function(exposure_dt,
 }
 
 
-# Population-weighted median (used for the raw summaries only).
+# ----------------------------------------------------------------------------------------
+# Function: .exposure_weighted_median
+#
+#' @param x numeric vector of values.
+#' @param w numeric vector of nonnegative weights.
+#' @return Numeric population-weighted median, or `NA_real_` when no valid rows exist.
+#' @details Drops missing values and nonpositive weights, sorts by `x`, and returns the
+#   first value where cumulative weight reaches 50 percent of total weight.
+# ----------------------------------------------------------------------------------------
 .exposure_weighted_median <- function(x, w) {
   ok <- !is.na(x) & !is.na(w) & w > 0
   
@@ -559,7 +595,17 @@ compute_exposure_regressions_individual <- function(exposure_dt,
 }
 
 
-# Build the coefficient table from a fitted lm with the requested SE type.
+# ----------------------------------------------------------------------------------------
+# Function: .exposure_coef_table
+#
+#' @param fit        Fitted `lm` object.
+#' @param model_dt   data.table; estimation table carrying `.cluster_geo` when clustered.
+#' @param se_type    character; `"classic"` or `"cluster_geo"`.
+#' @param conf_level numeric; two-sided confidence level (e.g., `0.95`).
+#' @return data.table with `term`, `estimate`, `std_error`, `ci_low`, and `ci_high`.
+#' @details Computes either classical model-based SEs or HC1 geographic-cluster sandwich
+#   SEs with t(G - 1) critical values, returning NA intervals when clusters G <= k.
+# ----------------------------------------------------------------------------------------
 .exposure_coef_table <- function(fit, model_dt, se_type, conf_level) {
 
   # classic: model-based vcov with the t critical value (reproduces confint()).
@@ -611,8 +657,23 @@ compute_exposure_regressions_individual <- function(exposure_dt,
 }
 
 
-# Fit one outcome and return tidy rows (base group plus each comparison group).
-# regression_unit = "individual" keeps one row per person instead of collapsing.
+# ----------------------------------------------------------------------------------------
+# Function: .exposure_fit_one
+#
+#' @param outcome_col     character; name of the outcome column in `dt`.
+#' @param dt              data.table; merged geo-by-group exposure table.
+#' @param group_col       character; socioeconomic group column name.
+#' @param group_values    vector; ordered group values to include.
+#' @param base_group      scalar; reference group for contrasts and normalization.
+#' @param pollutants      character vector; pollutant tokens used to parse `outcome_col`.
+#' @param se_type         character; `"classic"` or `"cluster_geo"`.
+#' @param conf_level      numeric; two-sided confidence level.
+#' @param normalized      logical; divide outcome by weighted `base_group` mean if TRUE.
+#' @param regression_unit character; `"geo_group"` (collapsed) or `"individual"`.
+#' @return Tidy data.table of group contrasts plus base-group row, or NULL if degenerate.
+#' @details Fits one weighted linear contrast model for a single outcome, collapsing to
+#   geo-by-group totals unless `regression_unit == "individual"`.
+# ----------------------------------------------------------------------------------------
 .exposure_fit_one <- function(outcome_col, dt, group_col,
                               group_values, base_group, pollutants,
                               se_type, conf_level, normalized,

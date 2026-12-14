@@ -107,7 +107,7 @@ plot_resolution_sample_shares <- function(shares, title) {
 # Function: plot_resolution_monitoring
 #
 #' @param summary Monitoring summary with city_label, level_label (ordered factor),
-#'   group and weighted nearest-distance quantiles.
+#    group and weighted nearest-distance quantiles.
 #' @param title   Plot title.
 #
 #' @return  ggplot: median and p10-p90 nearest active-station distance for Q1 and Q5.

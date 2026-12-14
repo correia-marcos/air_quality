@@ -714,8 +714,8 @@ save_station_distance_figures <- function(
 #' @details
 #   The radius-independent half of the family: station-level outcomes against the
 #   education of the unit the station sits in, PM10 and PM2.5 on a shared dual axis.
-#   Split from the distance figures because nothing here depends on a radius, so
-#   sweeping radii would otherwise redraw these three plots unchanged each time.
+#   Kept separate from the distance figures because nothing here depends on a radius,
+#   avoiding redundant redraws when sweeping radii.
 #
 #' @Written_on : August 2026
 #' @Written_by : Marcos Paulo

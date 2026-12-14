@@ -1,4 +1,20 @@
-# Hourly metropolitan PM2.5 summaries from observed station partitions.
+# ========================================================================================
+# IDB: Air monitoring — observed metropolitan hourly PM2.5 summaries
+# ========================================================================================
+#' @Goal: Summarize observed city-hour PM2.5 series and save temporal checkpoints.
+#
+#' @Description: Computes equal-weighted hourly metropolitan PM2.5 averages and reporting
+#   station counts directly from cleaned station partitions (without satellite or imputed
+#   inputs), and saves the hourly Parquet and IT2 episode CSV checkpoints.
+#
+#' @Summary:
+#   1. summarize_city_hourly_pm25
+#   2. write_station_hourly
+#   3. write_station_episodes
+#
+#' @Date: December 2026
+#' @Author: Marcos Paulo
+# ========================================================================================
 
 # ----------------------------------------------------------------------------------------
 # Function: summarize_city_hourly_pm25
@@ -55,9 +71,11 @@ summarize_city_hourly_pm25 <- function(station_data, year) {
 
 # ----------------------------------------------------------------------------------------
 # Function: write_station_hourly
-#' @param hourly Hourly metropolitan summary returned by summarize_city_hourly_pm25().
-#' @param file Explicit destination filename.
-#' @return Destination path. Writes a small Parquet checkpoint; does not recompute data.
+#
+#' @param hourly data.frame; hourly summary returned by summarize_city_hourly_pm25().
+#' @param file   character; explicit destination Parquet filename.
+#' @return Destination path after writing the Parquet checkpoint.
+#' @details Creates parent folders if needed and writes the hourly series unchanged.
 # ----------------------------------------------------------------------------------------
 write_station_hourly <- function(hourly, file) {
   dir.create(dirname(file), recursive = TRUE, showWarnings = FALSE)
@@ -67,9 +85,12 @@ write_station_hourly <- function(hourly, file) {
 
 # ----------------------------------------------------------------------------------------
 # Function: write_station_episodes
-#' @param episodes Named city episode table with start date/hour and consecutive duration.
-#' @param file Explicit destination CSV path, separate from the PDF rendering.
-#' @return Destination path, after saving the underlying appendix episode data.
+#
+#' @param episodes data.frame; city episode table with start date/hour and duration.
+#' @param file     character; explicit destination CSV path.
+#' @return Destination path after writing the appendix episode table.
+#' @details Writes the underlying IT2 episode counts separately from PDF rendering so
+#   verification can compare episode durations numerically.
 # ----------------------------------------------------------------------------------------
 write_station_episodes <- function(episodes, file) {
   dir.create(dirname(file), recursive = TRUE, showWarnings = FALSE)

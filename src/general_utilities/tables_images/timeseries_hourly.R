@@ -1,5 +1,25 @@
-# Ground-station hourly profiles and consecutive pollution episodes.
-# Sourced by manuscript and diagnostic recipes; no analysis runs on import.
+# ========================================================================================
+# IDB: Air monitoring — hourly ridgeline, episode-span, and stacked-station plots
+# ========================================================================================
+#' @Goal: Visualize diurnal PM2.5 distributions, consecutive exceedance episodes, and
+#   station-level hourly profiles.
+#
+#' @Description: Provides plotting and episode-duration functions sourced by temporal
+#   manuscript and diagnostic recipes. Functions return ggplot objects or episode tables;
+#   no analysis runs on import.
+#
+#' @Summary:
+#   1. plot_hourly_ridgeline_pollution
+#   2. compute_time_spans_above_target
+#   3. plot_time_spans_ridgeline
+#   4. plot_episode_spans_ridgeline
+#   5. summarize_hourly_by_station
+#   6. plot_hourly_stacked_stations
+#
+#' @Date: December 2026
+#' @Author: Marcos Paulo
+# ========================================================================================
+
 suppressPackageStartupMessages({
   library(dplyr)
   library(tidyr)
@@ -7,22 +27,19 @@ suppressPackageStartupMessages({
   library(ggridges)
 })
 
-# --------------------------------------------------------------------------------------------
+# ----------------------------------------------------------------------------------------
 # Function: plot_hourly_ridgeline_pollution
-#' @param        df is a data frame with columns "Date", "Hour", and PM2.5 data
-#                (the manuscript uses "pm25_stations").
-#' @param        region_name is a string representing the region or city name.
-#' @param        pollution_var is a string specifying which column of PM2.5 data to visualize.
-#' @return       A ggplot object showing the distribution of PM2.5 across 24 hours in ridgeline
-#                form, with dashed vertical lines indicating WHO Interim Targets: IT2 (50 µg/m³, 
-#                orange) and IT1 (75 µg/m³, dark red), using 24-hour reference values.
-#                Returns without printing, saving or changing the global theme.
-#' @Purpose    : To visualize the distribution (rather than just the mean) of pollutants by
-#                hour of day, helping to spot patterns in how pollution accumulates over time.
-#' @Written_on  : 28/02/2025
-#' @Written_by  : Marcos Paulo
-# --------------------------------------------------------------------------------------------
-plot_hourly_ridgeline_pollution <- function(df, 
+#
+#' @param df            Data frame with `Date`, `Hour`, and a PM2.5 column
+#   (the manuscript uses `pm25_stations`).
+#' @param region_name   Character scalar naming the city or region.
+#' @param pollution_var Character column name to plot.
+#' @return A ggplot ridgeline object across the 24 hours of the day.
+#' @details Visualizes the full hourly distribution rather than only hourly means, with
+#   dashed vertical lines at WHO 24-hour Interim Targets IT2 (50 µg/m³) and IT1
+#   (75 µg/m³). Returns without printing, saving, or changing the global theme.
+# ----------------------------------------------------------------------------------------
+plot_hourly_ridgeline_pollution <- function(df,
                                             region_name,
                                             pollution_var = "pm25_stations") {
 
@@ -43,16 +60,15 @@ plot_hourly_ridgeline_pollution <- function(df,
       alpha = 0.3
     ) +
     scale_fill_viridis_c(
-      option = "viridis",                # or "magma", "inferno", "viridis", etc.
-      name   = "PM2.5\n(µg/m³)",       # keep the unit visible in the PDF legend
-      # breaks = c(0, 25, 50, 75, 100),   # where the ticks will appear
-      # labels = c("0", "25", "50", "75", "100"),
+      option = "viridis",
+      name   = "PM2.5\n(µg/m³)",
       guide  = guide_colorbar(
-        barheight   = unit(5, "cm"),    # increase the height for a smoother gradient
-        barwidth    = unit(0.8, "cm"),  # narrower or wider as you prefer
-        frame.colour = "black",         # add a frame around the color bar
-        ticks.colour = "black")         # color of the tick marks
-      ) +
+        barheight    = unit(5, "cm"),
+        barwidth     = unit(0.8, "cm"),
+        frame.colour = "black",
+        ticks.colour = "black"
+      )
+    ) +
     labs(
       title = paste("Hourly PM2.5 Distribution in", region_name, "using", pollution_var),
       x     = "PM2.5 (µg/m³)",
@@ -73,24 +89,20 @@ plot_hourly_ridgeline_pollution <- function(df,
 }
 
 
-# --------------------------------------------------------------------------------------------
+# ----------------------------------------------------------------------------------------
 # Function: compute_time_spans_above_target
-#' @param        df is a data frame with columns "Date", "Hour", and at least one
-#                PM2.5 column (the manuscript uses "pm25_stations").
-#' @param        city_name is a string identifying the city/region (e.g., "Bogotá").
-#' @param        target is a string, either "IT1" or "IT2".
-#                "IT1" => threshold = 75 µg/m³
-#                "IT2" => threshold = 50 µg/m³
-#' @param        pollution_var is a string specifying which PM2.5 column to check.
-#' @return       A data frame listing each episode above the chosen threshold,
-#                with columns: Date, Hour, time_span_above_target, city.
-#' @details Missing readings and timestamp gaps end episodes; equality is above target.
-# All termination paths return the same columns, including episodes at the final row.
-#' @Purpose    : To identify consecutive hours where PM2.5 is >= the chosen WHO interim target
-#                (IT1 or IT2), facilitating further analysis and plotting.
-#' @Written_on  : 10/03/2025
-#' @Written_by  : Marcos Paulo
-# --------------------------------------------------------------------------------------------
+#
+#' @param df            Data frame with `Date`, `Hour`, and at least one PM2.5 column
+#   (the manuscript uses `pm25_stations`).
+#' @param city_name     Character scalar identifying the city (e.g., `"Bogotá"`).
+#' @param target        Threshold label: `"IT1"` (75 µg/m³) or `"IT2"` (50 µg/m³).
+#' @param pollution_var Character column name to evaluate.
+#' @return Data frame listing each consecutive episode with columns `Date`, `Hour`,
+#   `time_span_above_target`, and `city`.
+#' @details Identifies consecutive hours where PM2.5 >= the selected WHO 24-hour interim
+#   target. Missing readings and timestamp gaps end episodes; equality counts as above
+#   target, and all termination paths return identical columns.
+# ----------------------------------------------------------------------------------------
 compute_time_spans_above_target <- function(df, city_name,
                                             target = c("IT1", "IT2"),
                                             pollution_var = "pm25_stations") {
@@ -121,20 +133,19 @@ compute_time_spans_above_target <- function(df, city_name,
 }
 
 
-# --------------------------------------------------------------------------------------------
+# ----------------------------------------------------------------------------------------
 # Function: plot_time_spans_ridgeline
-#' @param        list_of_dfs is a named list of data frames (e.g.,
-#                list("Bogotá" = bogota_pm25, "Santiago" = santiago_pm25, ...)).
-#' @param        target is a string, either "IT1" or "IT2".
-#' @param        pollution_var is a string specifying which PM2.5 column to check.
-#' @return       A ggplot object showing the distribution of consecutive hours
-#                above the chosen WHO Interim Target, faceted by city on the y-axis.
-#' @Purpose     : To reveal how often and for how long each city experiences 
-#                pollution levels above a WHO interim target, using a ridgeline plot.
-#' @Written_on  : 06/03/2025
-#' @Written_by  : Marcos Paulo
-# --------------------------------------------------------------------------------------------
-plot_time_spans_ridgeline <- function(list_of_dfs, 
+#
+#' @param list_of_dfs   Named list of city data frames (e.g.,
+#   `list("Bogotá" = bogota_pm25, "Santiago" = santiago_pm25, ...)`).
+#' @param target        Threshold label: `"IT1"` or `"IT2"`.
+#' @param pollution_var Character column name to evaluate.
+#' @return A ggplot ridgeline object of consecutive exceedance hours faceted by city.
+#' @details Computes consecutive episode spans per city via
+#   `compute_time_spans_above_target()` and delegates plotting to
+#   `plot_episode_spans_ridgeline()`.
+# ----------------------------------------------------------------------------------------
+plot_time_spans_ridgeline <- function(list_of_dfs,
                                       target = c("IT1", "IT2"),
                                       pollution_var = "pm25_stations") {
 
@@ -164,9 +175,12 @@ plot_time_spans_ridgeline <- function(list_of_dfs,
 
 # ----------------------------------------------------------------------------------------
 # Function: plot_episode_spans_ridgeline
-#' @param final_episodes Named episode table returned by compute_time_spans_above_target().
-#' @param target Display label for the threshold used to compute the episodes.
-#' @return Ridgeline plot; episode calculations remain inspectable separately.
+#
+#' @param final_episodes Named episode table from `compute_time_spans_above_target()`.
+#' @param target         Display label for the threshold used to compute the episodes.
+#' @return Ridgeline ggplot object; episode calculations remain inspectable separately.
+#' @details Plots the distribution of consecutive hours above `target` by city from a
+#   precomputed episode table so recipes can save the table and plot independently.
 # ----------------------------------------------------------------------------------------
 plot_episode_spans_ridgeline <- function(final_episodes, target = "IT2") {
   # 3) Build a ridgeline plot: x = time_span_above_target, y = city
@@ -200,22 +214,21 @@ plot_episode_spans_ridgeline <- function(final_episodes, target = "IT2") {
 }
 
 
-# ---------------------------------------------------------------------------------------------
+# ----------------------------------------------------------------------------------------
 # Function: summarize_hourly_by_station
-#' @param        df           a data frame with columns for station code, datetime, and value.
-#' @param        station_col  name of the station code column (default "station_code").
-#' @param        datetime_col name of the datetime column (default "date2_hour").
-#' @param        value_col    name of the pollutant column to average - default pm25_validated
-#' @param        filter_type  one of "none", "gt_it1", or "gt_it2" for threshold filtering.
-#' @param        it1, it2     numeric thresholds (defaults reflect WHO annual PM2.5 IT1/IT2).
-#' @param        tz           timezone for parsing if needed (kept for signature parity).
-#' @return       A data frame with columns Station, Hour, mean_value, n and an attribute
-#                "station_levels" giving a fixed station order across hours.
-#' @Purpose    : Build hourly means per station, optionally filtering by WHO interim targets,
-#                and attach a stable station ordering for consistent stacked plots.
-#' @Written_on  : 12/08/2025
-#' @Written_by  : Marcos Paulo
-# ---------------------------------------------------------------------------------------------
+#
+#' @param df           Data frame with station code, datetime, and pollutant value.
+#' @param station_col  Name of the station code column (default `"station_code"`).
+#' @param datetime_col Name of the datetime column (default `"date2_hour"`).
+#' @param value_col    Name of the pollutant column to average (`"pm25_validated"`).
+#' @param filter_type  One of `"none"`, `"gt_it1"`, or `"gt_it2"` for threshold filtering.
+#' @param it1,it2      Numeric thresholds (defaults reflect WHO annual PM2.5 IT1/IT2).
+#' @param tz           Timezone argument kept for signature parity.
+#' @return Data frame with `Station`, `Hour`, `mean_value`, `n`, and attribute
+#   `station_levels` fixing station order across hours.
+#' @details Computes station-by-hour averages after optional WHO threshold filtering and
+#   orders `Station` descending by overall mean for stable stacked bar plots.
+# ----------------------------------------------------------------------------------------
 summarize_hourly_by_station <- function(df,
                                         station_col    = "station_code",
                                         datetime_col   = "date2_hour",
@@ -266,23 +279,23 @@ summarize_hourly_by_station <- function(df,
 }
 
 
-# ---------------------------------------------------------------------------------------------
+# ----------------------------------------------------------------------------------------
 # Function: plot_hourly_stacked_stations
-#' @param        hourly_df      output of summarize_hourly_by_station().
-#' @param        region_name    string for the plot title (e.g., "Santiago").
-#' @param        pollutant_label label to show (e.g., "PM2.5" or "PM10").
-#' @param        filter_label   subtitle (e.g., "All values", "Values > IT1 (35 µg/m³)").
-#' @param        normalize      if TRUE, 100% stacks by hour (shares); else stacks abs means.
-#' @param        show_it_lines  if TRUE and not normalized, add IT2/IT1 vertical lines.
-#' @param        year           integer shown in title (default 2012L for signature parity).
-#' @param        it1, it2       numeric WHO lines if show_it_lines = TRUE.
-#' @param        base_family    font family for theme.
-#' @return       A ggplot object (horizontal stacked bars; one bar per hour; segment = station).
-#' @Purpose     : Visualize composition and level (or share) of hourly averages by station
-# with a fixed station order across all hours to ease comparisons.
-#' @Written_on  : 12/08/2025
-#' @Written_by  : Marcos Paulo
-# ---------------------------------------------------------------------------------------------
+#
+#' @param hourly_df       Output of `summarize_hourly_by_station()`.
+#' @param region_name     Character string for the plot title (e.g., `"Santiago"`).
+#' @param pollutant_label Pollutant label to display (e.g., `"PM2.5"` or `"PM10"`).
+#' @param filter_label    Subtitle describing any threshold filter applied.
+#' @param normalize       Logical; if TRUE, stack 100% hourly shares instead of levels.
+#' @param show_it_lines   Logical; if TRUE and not normalized, add IT2/IT1 vertical lines.
+#' @param year            Integer shown in title (default `2012L` for signature parity).
+#' @param it1,it2         Numeric WHO lines when `show_it_lines = TRUE`.
+#' @param base_family     Font family for the plot theme.
+#' @return A ggplot object of horizontal stacked bars (one bar per hour, segments by
+#   station).
+#' @details Visualizes composition and level (or share) of hourly station averages using
+#   the fixed station factor ordering attached by `summarize_hourly_by_station()`.
+# ----------------------------------------------------------------------------------------
 plot_hourly_stacked_stations <- function(hourly_df,
                                          region_name     = "Santiago",
                                          pollutant_label = "PM2.5",
@@ -340,12 +353,14 @@ plot_hourly_stacked_stations <- function(hourly_df,
   # 4) Optional WHO lines (only meaningful on absolute scale)
   if (show_it_lines && !normalize) {
     p <- p +
-      geom_vline(xintercept = it2, color = "orange",  linetype = "dashed", linewidth = 0.5) +
-      geom_vline(xintercept = it1, color = "darkred", linetype = "dashed", linewidth = 0.5) +
-      annotate("text", x = it2 + 1, y = max(as.numeric(factor(dfp$Hour))), label = "IT2",
-               vjust = -0.4, color = "orange",  size = 3) +
-      annotate("text", x = it1 + 1, y = max(as.numeric(factor(dfp$Hour))), label = "IT1",
-               vjust = -0.4, color = "darkred", size = 3)
+      geom_vline(xintercept = it2, color = "orange",
+                 linetype = "dashed", linewidth = 0.5) +
+      geom_vline(xintercept = it1, color = "darkred",
+                 linetype = "dashed", linewidth = 0.5) +
+      annotate("text", x = it2 + 1, y = max(as.numeric(factor(dfp$Hour))),
+               label = "IT2", vjust = -0.4, color = "orange", size = 3) +
+      annotate("text", x = it1 + 1, y = max(as.numeric(factor(dfp$Hour))),
+               label = "IT1", vjust = -0.4, color = "darkred", size = 3)
   }
   
   return(p)

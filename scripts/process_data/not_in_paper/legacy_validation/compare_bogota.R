@@ -1,18 +1,17 @@
-# ============================================================================================
+# ========================================================================================
 # IDB: Air monitoring
-# ============================================================================================
+# ========================================================================================
 #' @Goal: Run all validation comparisons for Bogotá and render a single city-level report.
 #
 #' @Description: This script compares the new automated pipeline against the legacy dataset.
 #   Artefacts are written to: data/validation/bogota/{data_type}/
 #
-#' @Details: This script is the single entry point for comparing every data layer
-# of the Bogotá pipeline against the coauthor's legacy dataset. Comparison functions are called
-# in pipeline order (raw → interim → processed → results). It also maps education quintiles
-# and 2023 PM at the legacy stations on the 2005 area, at 3 and 5 km. All artefacts are
-# written to:
-#     data/validation/bogota/
-# A single self-contained HTML report is rendered from bogota_report.qmd.
+#' @details This script is the single entry point for comparing every data layer of the
+# Bogotá pipeline against the coauthor's legacy dataset. Comparison functions are called
+# in pipeline order (raw -> interim -> processed -> results). It also maps education
+# quintiles and 2023 PM at the legacy stations on the 2005 area, at 3 and 5 km. All
+# artefacts are written to data/validation/bogota/, and a single self-contained HTML
+# report is rendered from bogota_report.qmd.
 #
 #' @Summary:
 #   I. Setup.
@@ -21,7 +20,7 @@
 #
 #' @Date: April 2026
 #' @Author: Marcos Paulo
-# ============================================================================================
+# ========================================================================================
 
 # Load all utility functions and city configs
 # ============================================================================================

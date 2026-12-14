@@ -3,8 +3,8 @@
 # ============================================================================================
 #' @Goal: Functions for MERRA-2 satellite products.
 #
-#' @Description: Reads MERRA-2 .nc4 aerosol fields over a city polygon, converts them to PM2.5, and
-#   compares the result against NASA country means and against the ground stations.
+#' @Description: Reads MERRA-2 .nc4 aerosol fields over a city polygon, converts them to
+#   PM2.5, and compares the result against NASA country means and against ground stations.
 #   Scripts and targets source these definitions and retain tables before saving.
 #
 #' @Summary:
@@ -27,9 +27,9 @@ suppressPackageStartupMessages({
   library(foreach)
 })
 
-# ############################################################################################
+# ########################################################################################
 # Functions
-# ############################################################################################
+# ########################################################################################
 
 # --------------------------------------------------------------------------------------------
 # Function: process_merra2_region_hourly
@@ -48,14 +48,11 @@ suppressPackageStartupMessages({
 #' @param        parallel is a logical indicating whether to attempt parallel processing.
 #                When TRUE, the function checks if available RAM is > 30GB. Otherwise,
 #                processing is sequential.
-#' @return       A data frame with Date, Hour, and the aerosol variables. When extraction_fun
-#                is not NULL, a single row per hour is returned (aggregated over the shapefile).
-#                When extraction_fun is NULL, the output includes one row per grid (feature) 
-#                per hour, including a 'feature_index' column. No analytical files are written.
-#' @Purpose    : Processes MERRA-2 .nc4 files for a given region by extracting aerosol variables
-#                at hourly resolution. The extraction can be done in an aggregated manner (e.g.,
-#                using "mean") or on a per-grid basis. The function automatically selects
-#               parallel or sequential processing based on user input and available system RAM.
+#' @return       Data frame with Date, Hour, and aerosol variables. With `extraction_fun`,
+#                returns one row per hour aggregated over the shapefile; when NULL, returns
+#                one row per grid feature per hour with `feature_index`. Writes no files.
+#' @Purpose    : Extract hourly MERRA-2 aerosol variables over a polygon or grid, choosing
+#                parallel or sequential execution based on `parallel` and available RAM.
 #' @Written_on  : 02/12/2024
 #' @Written_by  : Marcos Paulo
 # --------------------------------------------------------------------------------------------
@@ -69,8 +66,7 @@ process_merra2_region_hourly <- function(shapefile,
   # Record the starting time
   start_time <- Sys.time()
   
-  # If an aggregation function is provided, union the shapefile so it becomes a single polygon.
-  # This ensures that the aggregation (e.g., "mean") returns one value per hour.
+  # Union polygons when aggregating so exact_extract returns one value per hour.
   if (!is.null(extraction_fun)) {
     shapefile <- sf::st_union(shapefile)
   }
@@ -85,7 +81,10 @@ process_merra2_region_hourly <- function(shapefile,
     if (run_parallel) {
       cat("System has more than 30GB RAM -> using parallel processing.\n")
     } else {
-      cat("System does not have enough RAM for parallel processing -> running sequentially.\n")
+      cat(paste0(
+        "System does not have enough RAM for parallel processing -> ",
+        "running sequentially.\n"
+      ))
     }
   } else {
     cat("Parallel set to FALSE -> running sequentially.\n")
@@ -111,7 +110,7 @@ process_merra2_region_hourly <- function(shapefile,
       # Reproject the shapefile to match the raster's CRS
       shapefile_proj <- sf::st_transform(shapefile, crs = terra::crs(nc_data))
       
-      # Crop the raster to the extent of the shapefile and then mask it to the shapefile's shape
+      # Crop the raster to the shapefile extent and mask it to the polygon boundary
       nc_data_cropped <- terra::crop(nc_data, terra::vect(shapefile_proj), snap = "out")
       nc_data_masked <- terra::mask(nc_data_cropped, terra::vect(shapefile_proj))
       
@@ -220,10 +219,12 @@ process_merra2_region_hourly <- function(shapefile,
     # Set up a parallel cluster.
     cl <- parallel::makeCluster(num_cores)
     doParallel::registerDoParallel(cl)
-    results_list <- foreach::foreach(nc_file = nc_files,
-                                     .packages = c("terra", "sf", "exactextractr")) %dopar% {
-                                       process_one_file(nc_file)
-                                     }
+    results_list <- foreach::foreach(
+      nc_file   = nc_files,
+      .packages = c("terra", "sf", "exactextractr")
+    ) %dopar% {
+      process_one_file(nc_file)
+    }
     parallel::stopCluster(cl)
     results_list <- Filter(Negate(is.null), results_list)
     results <- do.call(rbind, results_list)
@@ -255,10 +256,9 @@ process_merra2_region_hourly <- function(shapefile,
 #' @return       The original data frame with:
 #                1) The given aerosol mass columns converted from kg m^-3 to µg m^-3.
 #                2) An additional column for estimated PM2.5 (also in µg m^-3).
-#' @Purpose    : This function first converts the specified aerosol mass columns from kg m^-3
-#                to µg m^-2. Then, it calculates the PM2.5 estimate based on the formula:
-#                PM2.5 = DUSMASS25 + OCSMASS + BCSMASS + SSSMASS25 + (SO4SMASS * 132.14/96.06)
-#                The final PM2.5 column will also be in µg m^-3.
+#' @Purpose    : Convert aerosol mass columns from kg m^-3 to µg m^-3 and estimate PM2.5:
+#                PM2.5 = DUSMASS25 + OCSMASS + BCSMASS + SSSMASS25 + SO4SMASS * 132.14/96.06
+#                (all outputs in µg m^-3).
 #' @Written_on  : 13/12/2024
 #' @Written_by  : Marcos Paulo
 # --------------------------------------------------------------------------------------------
@@ -295,7 +295,7 @@ convert_and_add_pm25 <- function(df, new_column_name = "pm25_estimate") {
 #' @param        nasa_monthly_data (data frame of monthly data from NASA, containing:
 #                - a "date" column in YYYY-MM format (e.g. "2023-01")
 #                - a column named exactly as the country, e.g. "Brazil").
-#' @param        country_name (string, e.g., "Brazil"), matching column in nasa_monthly_data.
+#' @param        country_name string (e.g., "Brazil") matching a `nasa_monthly_data` column.
 #' @return       A data frame with three columns: "country", "my_pm25", and "nasa_pm25".
 #' @Purpose     : This function computes monthly means from your hourly PM2.5, then merges
 #                with NASA's monthly PM2.5, producing a simple comparison table.
@@ -344,28 +344,25 @@ compare_pm25_to_nasa <- function(user_pm_data,
 #' @param        shapefile is an 'sf' object containing boundaries for all regions.
 #' @param        filter_field is a string specifying the column name in the shapefile used
 #                to identify a region (e.g., "sov_a3" or "admin").
-#' @param        filter_value is a string with the value in filter_field corresponding to the
-#                desired region (e.g., "BRA" for Brazil or "Argentina" for Argentina).
+#' @param        filter_value string value in `filter_field` for the desired region
+#                (e.g., "BRA" for Brazil or "Argentina" for Argentina).
 #' @param        region_name is a string with the full name of the region (or country) used
 #                for labeling in the output (e.g., "Brazil" or "Argentina").
 #' @param        nc_files is a vector of file paths to the MERRA-2 .nc4 files.
-#' @param        nasa_monthly_data is a dataframe with monthly PM2.5 values from NASA. It should
-#                contain a "date" column (in "YYYY-MM" format) and a column named exactly as
-#                region_name.
-#' @param        num_cores is the number of CPU cores to use for parallel processing (default:
-#                NULL, which uses one less than the total available cores).
+#' @param        nasa_monthly_data data frame of monthly NASA PM2.5 values with a "date"
+#                column ("YYYY-MM") and a column named `region_name`.
+#' @param        num_cores CPU cores to use in parallel mode (default NULL uses
+#                `detectCores() - 1`).
 #' @param        extraction_fun is either a character string (e.g., "mean") for aggregated
 #                extraction, or NULL to return grid-level values.
 #' @param        parallel is a logical indicating whether to attempt parallel processing.
 #                When TRUE, the function checks if available RAM is >30GB before running in
 #                parallel.
-#' @return       A data frame with columns "country", "year_month", "IDB_pm25" (the region's
-#                monthly PM2.5 estimate from your MERRA-2 processing) and "nasa_pm25" (NASA's
-#                monthly PM2.5 value).
-#' @Purpose    : This function automates the creation of a monthly PM2.5 comparison panel for a
-#                given region. It filters the shapefile, processes MERRA-2 netCDF files to
-#                generate hourly data, converts the data to monthly averages, and then merges
-#                the result with NASA's PM2.5 data.
+#' @return       Data frame with "country", "year_month", "IDB_pm25" (monthly mean from
+#                MERRA-2 processing), and "nasa_pm25" (NASA's monthly PM2.5 value).
+#' @Purpose    : Build a monthly PM2.5 comparison panel for one region by filtering the
+#                shapefile, extracting hourly MERRA-2 series, averaging monthly, and
+#                joining NASA's monthly reference series.
 #' @Written_on  : 01/02/2025
 #' @Written_by  : Marcos Paulo
 # --------------------------------------------------------------------------------------------
@@ -411,21 +408,18 @@ generate_region_comparison <- function(shapefile,
 #' @param        station_df is a data frame containing ground station PM2.5 measurements
 #' @param        station_datetime_col is a string with the name of the column in station_df
 #                that stores the date-time information (e.g., "datetime"). 
-#' @param        station_pm25_col is a string with the name of the PM2.5 column in station_df
-#' @param        merra2_df is a data frame representing MERRA-2 data, which must have columns:
-#                "Date", "Hour", and "pm25_estimate".
+#' @param        station_pm25_col string naming the PM2.5 column in `station_df`.
+#' @param        merra2_df data frame of MERRA-2 data with columns "Date", "Hour", and
+#                "pm25_estimate".
 #' @return       A data frame with the following columns:
 #                - "Date"          : The date (in YYYY-MM-DD format)
 #                - "Hour"          : The hour of the day (0 to 23)
 #                - "pm25_stations" : The averaged PM2.5 values from the ground station data
 #                - "pm25_merra2"   : The PM2.5 estimates from the MERRA-2 data
-#' @Purpose     : This function merges hourly ground station PM2.5 data with MERRA-2 PM2.5
-#                estimates by matching on date and hour. The ground station data may contain 
-#                multiple stations in the same city; the function computes an average PM2.5 for 
-#                each hour across available station rows. The left join retains MERRA-2
-#                timestamps and duplicate rows. All-missing station hours remain NaN.
-#                Date/hour extraction retains the input/session timezone behavior; no
-#                timezone correction is applied. Inputs are not modified; no files are saved.
+#' @Purpose     : Merge hourly ground-station PM2.5 with MERRA-2 estimates by date and hour,
+#                averaging across stations per hour. Left join retains MERRA-2 timestamps
+#                and duplicate rows; all-missing station hours stay NaN, and no timezone
+#                correction is applied. Inputs are unchanged; no files are saved.
 #' @Written_on  : 13/02/2025
 #' @Written_by  : Marcos Paulo
 # --------------------------------------------------------------------------------------------
@@ -520,28 +514,38 @@ aggregate_and_correlate <- function(df, time_scale = "daily") {
 #                "Date", "pm25_merra2", and "pm25_stations".
 #' @param        timescales is a character vector specifying the aggregation levels to test.
 #                Default is c("hourly", "daily", "monthly").
-#' @return       A data frame with columns "City", "Time_Scale", and "Correlation", containing
-#                the Pearson correlation between pm25_merra2 and pm25_stations for each city and
-#                each specified time scale.
-#' @Purpose    : This function computes the correlation between MERRA-2 and ground station PM2.5
-#                measurements at different time scales for a collection of cities.
+#' @return       Data frame with "City", "Time_Scale", and "Correlation" giving Pearson
+#                correlations between `pm25_merra2` and `pm25_stations` per city and scale.
+#' @Purpose    : Compute MERRA-2 vs. ground-station PM2.5 correlations across time scales
+#                for a named list of cities.
 #' @Written_on  : 14/02/2025
 #' @Written_by  : Marcos Paulo
 # --------------------------------------------------------------------------------------------
 compute_correlations_for_cities <- function(city_dfs,
                                             timescales = c("hourly", "daily", "monthly")) {
   
-  # Create new empty data frame 
-  results <- data.frame(City = character(), Time_Scale = character(), Correlation = numeric(), 
-                        stringsAsFactors = FALSE)
+  # Create new empty data frame
+  results <- data.frame(
+    City        = character(),
+    Time_Scale  = character(),
+    Correlation = numeric(),
+    stringsAsFactors = FALSE
+  )
   
   # Adding values using nested for loops
   for (city in names(city_dfs)) {
     df <- city_dfs[[city]]
     for (ts in timescales) {
       cor_val <- aggregate_and_correlate(df, time_scale = ts)
-      results <- rbind(results, data.frame(City = city, Time_Scale = ts, Correlation = cor_val,
-                                           stringsAsFactors = FALSE))
+      results <- rbind(
+        results,
+        data.frame(
+          City        = city,
+          Time_Scale  = ts,
+          Correlation = cor_val,
+          stringsAsFactors = FALSE
+        )
+      )
     }
   }
   return(results)
@@ -552,7 +556,7 @@ compute_correlations_for_cities <- function(city_dfs,
 #' @param hourly Observed city-hour summary with Date, Hour, pm25_stations, n_reporting.
 #' @param merra2 PM2.5 conversion with Date, Hour and pm25_estimate columns.
 #' @return Optional comparison on MERRA timestamp support, including duplicate MERRA hours.
-#' @details Joins already summarized current stations without reweighting individual readings.
+#' @details Joins pre-summarized current stations without reweighting individual readings.
 # Original balanced-panel comparisons remain available through legacy validation functions.
 # ----------------------------------------------------------------------------------------
 join_station_hourly_merra2 <- function(hourly, merra2) {

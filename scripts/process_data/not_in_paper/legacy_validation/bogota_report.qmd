@@ -1010,13 +1010,13 @@ if (!is.null(gs_sta_audit)) {
   gs_sta_audit |>
     mutate(Status = case_when(
       in_legacy & in_new & !sisaire_only
-        ~ "✓ Matched in both pipelines",
+        ~ "Matched in both pipelines",
       sisaire_only
-        ~ "⚠ SISAIRE-only (new pipeline only — filtered for comparison)",
+        ~ "SISAIRE-only (new pipeline only — filtered for comparison)",
       in_legacy & !in_new
-        ~ "✗ Dropbox legacy only",
+        ~ "Dropbox legacy only",
       TRUE
-        ~ "⊕ New pipeline only"
+        ~ "New pipeline only"
     )) |>
     select(Station = station, Status) |>
     kable() |>

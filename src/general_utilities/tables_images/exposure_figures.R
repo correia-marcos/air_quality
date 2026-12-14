@@ -818,10 +818,9 @@ plot_hours_above_target_by_quintile <- function(
 #' @return  ggplot2 object. Error bars are the intervals already in ci_table.
 #
 #' @details
-#   Draws regression gaps relative to the base group with confidence intervals.
-#   The function now supports one or more pollutants in the same plot. This is
-#   useful for exceedance-hour outcomes, where PM2.5 and PM10 should be compared
-#   directly. By default, PM2.5 is dark red and PM10 is black.
+#   Draws regression gaps relative to the base group with confidence intervals for one
+#   or more pollutants in the same plot (for exceedance-hour outcomes, PM2.5 and PM10
+#   are compared directly; by default, PM2.5 is dark red and PM10 is black).
 #   When ci_table carries n_clusters and n_coef, the caption reports both: a G = 6
 #   interval is otherwise drawn exactly like a G = 37,000 one. No threshold is applied,
 #   because none is defensible -- the caption informs, it does not adjudicate. Where
@@ -888,7 +887,7 @@ plot_group_ci <- function(ci_table,
     }
   }
   
-  # 3. Keep backward compatibility with old single-color calls
+  # 3. Allow single-color override via `color_line` when plotting one pollutant
   # -----------------------------------------------------------------------
   if (!is.null(color_line) && length(pol_) == 1L) {
     pollutant_colors[pol_] <- color_line
@@ -1101,13 +1100,29 @@ plot_group_levels <- function(summary_table,
 }
 
 
-# Group numbers as an ordered x-axis factor; labelled groups wrap at the first space.
+# ----------------------------------------------------------------------------------------
+# Function: .exposure_group_factor
+#
+#' @param group        Integer or character group identifiers.
+#' @param group_labels Optional character vector of display labels, lowest group first.
+#' @return Ordered factor for x-axis plotting; multi-word labels wrap at the first space.
+#' @details Keeps numeric group order when `group_labels` is NULL and otherwise replaces
+#   the first space with a newline so five-level education labels fit below plot panels.
+# ----------------------------------------------------------------------------------------
 .exposure_group_factor <- function(group, group_labels = NULL) {
   if (is.null(group_labels)) return(factor(group))
   factor(group, levels = seq_along(group_labels), labels = sub(" ", "\n", group_labels))
 }
 
 
+# ----------------------------------------------------------------------------------------
+# Function: .format_pollutant_label
+#
+#' @param pollutants Character vector of internal pollutant keys (`"pm25"`, `"pm10"`).
+#' @return Character vector of publication display labels (`"PM2.5"`, `"PM10"`).
+#' @details Maps standard internal column suffixes to formatted labels while upper-casing
+#   any additional pollutant keys passed by callers.
+# ----------------------------------------------------------------------------------------
 .format_pollutant_label <- function(pollutants) {
   data.table::fcase(
     pollutants == "pm25", "PM2.5",
@@ -1185,9 +1200,9 @@ save_exposure_figures <- function(plots, out_dir) {
 #' @return  string; x-axis label, e.g. "Education level" or "Income quintile".
 #
 #' @details
-#   Keys on both fields because the two no longer imply each other: CDMX income runs on
-#   quintiles while Sao Paulo income runs on deciles, so keying on group_type alone would
-#   label a CDMX income figure "Education quintile".
+#   Keys on both fields because `socio_var` and `group_type` vary independently: Mexico
+#   City income uses quintiles while São Paulo income uses deciles, so keying on
+#   `group_type` alone would label a Mexico City income figure "Education quintile".
 #
 #' @Written_by : Marcos Paulo
 #' @Updated_on : August 2026
@@ -1202,7 +1217,7 @@ exposure_group_axis_label <- function(socio_var, group_type) {
 # Function: build_exposure_ci_figures
 #
 #' @param ci_dt      data.table; CI estimates from estimate_exposure.R, one or more
-#'                   buffers stacked (the buffer_km column tells the rows apart).
+#                    buffers stacked (the buffer_km column tells the rows apart).
 #' @param tag        string; grouping tag used in the file name, e.g. "education".
 #' @param city_labels named character; city -> display label.
 #' @param city_files named character; city -> file-safe name.
@@ -1210,7 +1225,7 @@ exposure_group_axis_label <- function(socio_var, group_type) {
 #                    education_level_labels. NULL prints the group numbers.
 #
 #' @return  named list of ggplot objects; each element's name is its output file name,
-#'          which embeds the buffer radius taken from the data's buffer_km column.
+#           which embeds the buffer radius taken from the data's buffer_km column.
 #
 #' @details
 #   Exceedance-hour outcomes carry both pollutants, so PM2.5 and PM10 are drawn in the
@@ -1263,14 +1278,14 @@ build_exposure_ci_figures <- function(ci_dt, tag, city_labels, city_files,
 # Function: build_exposure_level_figures
 #
 #' @param sum_dt     data.table; group summaries from estimate_exposure.R, one or more
-#'                   buffers stacked (the buffer_km column tells the rows apart).
+#                    buffers stacked (the buffer_km column tells the rows apart).
 #' @param tag        string; grouping tag used in the file name, e.g. "education".
 #' @param city_labels named character; city -> display label.
 #' @param city_files named character; city -> file-safe name.
 #' @param group_labels character or NULL; as in build_exposure_ci_figures().
 #
 #' @return  named list of ggplot objects; each element's name is its output file name,
-#'          which embeds the buffer radius taken from the data's buffer_km column.
+#           which embeds the buffer radius taken from the data's buffer_km column.
 #
 #' @details
 #   Plot builders can return NULL for a city that lacks the columns a figure needs;
@@ -1310,10 +1325,10 @@ build_exposure_level_figures <- function(sum_dt, tag, city_labels, city_files,
 # Function: paper_exposure_filename
 #
 #' @param fname       string; a file name produced by build_exposure_ci_figures() or
-#'                    build_exposure_level_figures(), e.g.
-#'                    "bogota_education_3km_hrs_d_it1_pm25_pm10_ci.pdf".
+#                     build_exposure_level_figures(), e.g.
+#                     "bogota_education_3km_hrs_d_it1_pm25_pm10_ci.pdf".
 #' @param paper_files named character; repo city file stem -> the manuscript's spelling,
-#'                    e.g. c(bogota = "bogota", mexico_city = "mexico").
+#                     e.g. c(bogota = "bogota", mexico_city = "mexico").
 #' @param year        integer; analysis year the manuscript writes into the name.
 #' @param imputed     logical; name the figure as the imputed robustness variant.
 #
@@ -1321,16 +1336,13 @@ build_exposure_level_figures <- function(sum_dt, tag, city_labels, city_files,
 #           manuscript does not print it.
 #
 #' @details
-#   The manuscript names these figures by what they show; this repo names them by the run
-#   that produced them. Selected plots are saved once using this mapping. Historical
-#   figures with different bytes remain distinct until comparison supports consolidation.
-#   Only the 3 km runs are printed, so every 5 km name maps to NA, as does the Santiago
-#   commune robustness run. The income CI figures keep the manuscript's "decile" wording
-#   even where the pipeline now estimates quintiles -- see doc/planning/remaining-work.md.
+#   Maps repository run filenames to the manuscript's export filenames. Only 3 km main
+#   and imputed runs are printed, so 5 km runs and the Santiago commune robustness run
+#   map to NA. Income CI filenames retain the manuscript's `"decile"` token even where
+#   the pipeline estimates quintiles; see `config/paper_artifacts.csv`.
 #
-#   The function returns a file name only. The calling recipe chooses the folder, named
-#   for its analysis (exposure/, imputation/), not for the manuscript's own Final/ and
-#   descriptives/, which said nothing about content.
+#   The function returns a file name only; the calling recipe selects the subfolder under
+#   `results/figures/` (`exposure/`, `imputation/`).
 #
 #' @Written_on : August 2026
 #' @Written_by : Marcos Paulo

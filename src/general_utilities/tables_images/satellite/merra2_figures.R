@@ -1,5 +1,22 @@
-# Optional MERRA-2 composition and station-comparison plots.
-# Functions return plot objects; execution and destinations belong to optional recipes.
+# ========================================================================================
+# IDB: Air monitoring — optional MERRA-2 composition and station-comparison plots
+# ========================================================================================
+#' @Goal: Build exploratory MERRA-2 aerosol distributions and ground-station comparisons.
+#
+#' @Description: Provides plotting helpers for optional MERRA-2 satellite comparison
+#   recipes. Functions return ggplot objects or write multi-page PDFs when called
+#   explicitly; sourcing the file runs no analysis.
+#
+#' @Summary:
+#   1. plot_city_distributions
+#   2. save_plot_list_to_pdf
+#   3. plot_pm25_timeseries_smooth
+#   4. plot_hourly_avg_pollution
+#
+#' @Date: December 2026
+#' @Author: Marcos Paulo
+# ========================================================================================
+
 suppressPackageStartupMessages({
   library(dplyr)
   library(tidyr)
@@ -7,22 +24,17 @@ suppressPackageStartupMessages({
   library(zoo)
 })
 
-# --------------------------------------------------------------------------------------------
+# ----------------------------------------------------------------------------------------
 # Function: plot_city_distributions
-#' @param        df is a data frame containing columns "Date", "Hour",
-#                "DUSMASS25", "OCSMASS", "BCSMASS", "SSSMASS25", "SO4SMASS" and "pm25_estimate".
-#' @param        city_name is a string representing the city's name.
-#' @return       A list of five ggplot objects, each representing the distribution
-#                of a selected variable for the given city.
-#' @Purpose     : This function creates five distribution plots (histograms) for 
-#                selected variables from the given data frame. The chosen variables are:
-#                - DUSMASS25, OCSMASS, BCSMASS, SSSMASS25, and pm25_estimate.
-#                For pm25_estimate, two vertical lines are added to indicate WHO guidelines:
-#                Interim Target 1 (IT1): 35 µg/m³
-#                Interim Target 2 (IT2): 25 µg/m³
-#' @Written_on  : 13/12/2024
-#' @Written_by  : Marcos Paulo
-# --------------------------------------------------------------------------------------------
+#
+#' @param df        Data frame with columns `Date`, `Hour`, `DUSMASS25`, `OCSMASS`,
+#   `BCSMASS`, `SSSMASS25`, `SO4SMASS`, and `pm25_estimate`.
+#' @param city_name Character scalar naming the city.
+#' @return Named list of ggplot density objects for each aerosol component and PM2.5.
+#' @details Plots density distributions for each MERRA-2 aerosol component and overlays
+#   WHO Interim Target 1 (35 µg/m³) and Interim Target 2 (25 µg/m³) vertical markers on
+#   `pm25_estimate`.
+# ----------------------------------------------------------------------------------------
 plot_city_distributions <- function(df, city_name) {
   
   # Associate variable names with descriptions
@@ -77,11 +89,8 @@ plot_city_distributions <- function(df, city_name) {
                      color = "darkred", linetype = "dashed", linewidth = 0.5) +
         annotate("text", x = 26.1, y = (max_y - 0.01), label = "IT2", vjust = -1, 
                  color = "orange", size = 3) +
-        annotate("text", x = 36.1, y = (max_y - 0.01), label = "IT1", vjust = -1, 
+        annotate("text", x = 36.1, y = (max_y - 0.01), label = "IT1", vjust = -1,
                  color = "darkred", size = 3)
-      # +
-      # labs(
-        #   subtitle = "WHO Interim Targets: IT1 = 35 µg/m³, IT2 = 25 µg/m³")
     }
     
     plot_list[[var]] <- p
@@ -93,16 +102,16 @@ plot_city_distributions <- function(df, city_name) {
 }
 
 
-# --------------------------------------------------------------------------------------------
+# ----------------------------------------------------------------------------------------
 # Function: save_plot_list_to_pdf
-#' @param      plot_list is a list of ggplot objects for a single city.
-#' @param      city_name is a string specifying the name of the city.
-#' @param      output_dir is a string specifying the directory to save the PDFs.
-#' @return     Saves a single PDF for the provided plot list.
-#' @Purpose   : Save each list of plots into a separate PDF efficiently.
-#' @Written_on: 13/12/2024
-#' @Written_by: Marcos Paulo
-# --------------------------------------------------------------------------------------------
+#
+#' @param plot_list  List of ggplot objects for a single city.
+#' @param city_name  Character scalar naming the city.
+#' @param output_dir Directory where the multi-page PDF is written.
+#' @return Invisibly NULL; writes `<city_name>_aerosols.pdf` inside `output_dir`.
+#' @details Opens a 16x9 PDF device, prints every plot in `plot_list` to its own page,
+#   and closes the device.
+# ----------------------------------------------------------------------------------------
 save_plot_list_to_pdf <- function(plot_list, city_name, output_dir) {
   # Ensure the output directory exists
   if (!dir.exists(output_dir)) {
@@ -128,23 +137,21 @@ save_plot_list_to_pdf <- function(plot_list, city_name, output_dir) {
 }
 
 
-# --------------------------------------------------------------------------------------------
+# ----------------------------------------------------------------------------------------
 # Function: plot_pm25_timeseries_smooth
-#' @param        df is a data frame with columns "Date", "Hour", and PM 2.5 data.
-#' @param        region_name is a string representing the region or city name.
-#' @param        apply_rolling is a logical indicating whether to apply a rolling window.
-#' @param        window_hours is an integer specifying size (in hours) of the rolling window.
-#' @param        corr_method is a string specifying the correlation method ("pearson" default).
-#' @param        color_merra2 is a string specifying the color for the MERRA-2 series.
-#' @param        color_stations is a string specifying the color for the ground station series.
-#' @return       A ggplot object showing the PM2.5 time series (raw or optionally smoothed),
-#                with an annotation showing the correlation (based on raw data).
-#' @Purpose    : To visualize PM2.5 from MERRA-2 and ground stations, optionally applying a
-#                rolling average to reduce noise, and annotate the correlation of the raw data.
-#' @Written_on  : 14/02/2025
-#' @Written_by  : Marcos Paulo
-# --------------------------------------------------------------------------------------------
-plot_pm25_timeseries_smooth <- function(df, 
+#
+#' @param df             Data frame with `Date`, `Hour`, `pm25_merra2`, `pm25_stations`.
+#' @param region_name    Character scalar naming the city or region.
+#' @param apply_rolling  Logical; if TRUE, plot a right-aligned rolling mean.
+#' @param window_hours   Integer rolling-window width in hours.
+#' @param corr_method    Character correlation method passed to `cor()`.
+#' @param color_merra2   Color for the MERRA-2 series.
+#' @param color_stations Color for the ground-station series.
+#' @return A ggplot object of raw or smoothed PM2.5 series annotated with raw correlation.
+#' @details Computes pairwise-complete correlation on unsmoothed hourly readings before
+#   optionally smoothing the displayed lines with `zoo::rollmean()`.
+# ----------------------------------------------------------------------------------------
+plot_pm25_timeseries_smooth <- function(df,
                                         region_name, 
                                         apply_rolling  = TRUE, 
                                         window_hours   = 24,
@@ -197,9 +204,12 @@ plot_pm25_timeseries_smooth <- function(df,
                 linewidth = 0.7, na.rm = TRUE) +
       geom_line(aes(y = pm25_stations_smooth, color = legend_names[2]),
                 linewidth = 0.7, na.rm = TRUE) +
-      scale_color_manual(values = setNames(c(color_merra2, color_stations), legend_names)) +
+      scale_color_manual(
+        values = setNames(c(color_merra2, color_stations), legend_names)
+      ) +
       labs(
-        title = paste("PM2.5 Time Series in", region_name, "(Rolling", window_hours, "hrs)"),
+        title = paste("PM2.5 Time Series in", region_name,
+                      "(Rolling", window_hours, "hrs)"),
         x     = "Datetime",
         y     = "PM2.5 (µg/m³)",
         color = "Legend"
@@ -209,9 +219,13 @@ plot_pm25_timeseries_smooth <- function(df,
   } else {
     # Build plot with raw lines
     p <- ggplot(df, aes(x = Datetime)) +
-      geom_line(aes(y = pm25_merra2, color = "MERRA-2"), linewidth = 0.2, na.rm = TRUE) +
-      geom_line(aes(y = pm25_stations, color = "Stations"), linewidth = 0.2, na.rm = TRUE) +
-      scale_color_manual(values = c("MERRA-2" = color_merra2, "Stations" = color_stations)) +
+      geom_line(aes(y = pm25_merra2, color = "MERRA-2"),
+                linewidth = 0.2, na.rm = TRUE) +
+      geom_line(aes(y = pm25_stations, color = "Stations"),
+                linewidth = 0.2, na.rm = TRUE) +
+      scale_color_manual(
+        values = c("MERRA-2" = color_merra2, "Stations" = color_stations)
+      ) +
       labs(
         title = paste("PM2.5 Time Series in", region_name, "(Raw)"),
         x     = "Datetime",
@@ -243,29 +257,23 @@ plot_pm25_timeseries_smooth <- function(df,
 }
 
 
-# --------------------------------------------------------------------------------------------
+# ----------------------------------------------------------------------------------------
 # Function: plot_hourly_avg_pollution
-#' @param        df is a data frame with columns "Date", "Hour", "pm25_merra2"
-#                and "pm25_stations".
-#' @param        region_name is a string representing the region or city name.
-#' @param        plot_ci is a logical indicating whether to add error bars (standard error).
-#' @param        bar_width is a numeric value for the width of the bars (default is 0.7).
-#' @param        color_merra2_main is a string specifying the main color for MERRA-2 bars.
-#' @param        color_stations_main is a string specifying the main color for stations bars.
-#' @param        color_merra2_error is a string specifying the color for MERRA-2 error bars.
-#' @param        color_stations_error is a string specifying the color for station error bars.
-#' @return       A ggplot object showing the average hourly PM2.5 (from MERRA-2 and stations),
-#                with optional error bars in matching/darker tones, and with dashed vertical 
-#                lines indicating WHO Interim Targets: IT2 (25 µg/m³, orange) and IT1 (35 µg/m³,
-#                dark red). These are the IT1 and IT2 values for annual averages.
-#                Returns without printing, saving or changing the global theme.
-#' @Purpose     : To visualize and compare the hourly persistence of PM2.5 pollution, 
-#                facilitating an understanding of differences among cities/hours.
-#                The IT dashed lines help highlight when pollutant concentrations
-#                exceed WHO targets.
-#' @Written_on  : 28/02/2025
-#' @Written_by  : Marcos Paulo
-# --------------------------------------------------------------------------------------------
+#
+#' @param df                   Data frame with `Date`, `Hour`, `pm25_merra2`,
+#   `pm25_stations`.
+#' @param region_name          Character scalar naming the city or region.
+#' @param plot_ci              Logical; if TRUE, draw standard-error bars.
+#' @param bar_width            Numeric bar width (default 0.7).
+#' @param color_merra2_main    Fill color for MERRA-2 bars.
+#' @param color_stations_main  Fill color for ground-station bars.
+#' @param color_merra2_error   Color for MERRA-2 error bars.
+#' @param color_stations_error Color for ground-station error bars.
+#' @return A ggplot object comparing hourly mean PM2.5 across MERRA-2 and stations.
+#' @details Compares diurnal persistence across MERRA-2 and ground stations with dashed
+#   WHO annual Interim Target markers at IT2 (25 µg/m³) and IT1 (35 µg/m³), returning the
+#   plot without printing, saving, or modifying the global ggplot theme.
+# ----------------------------------------------------------------------------------------
 plot_hourly_avg_pollution <- function(df, 
                                       region_name, 
                                       plot_ci             = FALSE, 
@@ -274,12 +282,7 @@ plot_hourly_avg_pollution <- function(df,
                                       color_stations_main = "#009999",
                                       color_merra2_error  = "#440154FF",
                                       color_stations_error= "#440154FF") {
-  # ---
-  # Summarize data by Hour - group by Hour and then compute:
-  # - Mean and standard deviation (for both MERRA-2 and station data)
-  # - Count of non-missing observations (n)
-  # - Standard error (SE) as sd/sqrt(n)
-  # ---
+  # Summarize hourly means, SDs, counts, and standard errors for both series
   summary_df <- df %>%
     group_by(Hour) %>%
     summarise(
@@ -307,15 +310,11 @@ plot_hourly_avg_pollution <- function(df,
       se = ifelse(series == "MERRA2", se_MERRA2, se_Stations)
     )
   
-  # ---
-  # Build the Plot
-  # ---
-  # We'll define color mapping for bar fills:
+  # Define color mapping for bar fills and error bars
   fill_values <- c(
     "MERRA2"   = color_merra2_main,
     "Stations" = color_stations_main
   )
-  # For error bars, we need a color scale as well:
   error_colors <- c(
     "MERRA2"   = color_merra2_error,
     "Stations" = color_stations_error
@@ -347,10 +346,12 @@ plot_hourly_avg_pollution <- function(df,
       guides(color = "none")  # Hide separate legend for error bars
   }
   
-  # Add Interim Target Lines (IT2 and IT1)
+  # Add Interim Target lines (IT2 and IT1)
   p <- p +
-    geom_vline(xintercept = 25, color = "orange", linetype = "dashed", linewidth = 0.5) +
-    geom_vline(xintercept = 35, color = "darkred", linetype = "dashed", linewidth = 0.5) +
+    geom_vline(xintercept = 25, color = "orange",
+               linetype = "dashed", linewidth = 0.5) +
+    geom_vline(xintercept = 35, color = "darkred",
+               linetype = "dashed", linewidth = 0.5) +
     annotate("text", x = 26, y = 23, label = "IT2", vjust = -0.5,
              color = "orange", size = 3) +
     annotate("text", x = 36, y = 23, label = "IT1", vjust = -0.5,

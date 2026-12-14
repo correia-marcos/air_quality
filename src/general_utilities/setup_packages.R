@@ -3,10 +3,9 @@
 # ============================================================================================
 #' @Goal: One implementation of "check the project library, then attach".
 #
-#' @Description: Sourced by each config_utils_<stage>.R, which then calls both functions on its
-#   own `pkgs` vector. The mechanism is shared; the package LIST is not — each stage declares
-#   its own, because that list is the stage's dependency declaration and belongs next to it.
-#   Defines functions only, so it is safe to source more than once.
+#' @Description: Sourced by each `config_utils_<stage>.R`, which calls `attach_packages()`
+#   on its own `pkgs` vector. The mechanism is shared; the package list is declared in
+#   each stage config next to the code that uses it. Defines functions only.
 #
 #' @Summary:
 #   I.  ensure_installed — fail loudly, or install, when the project library is incomplete
@@ -23,12 +22,10 @@
 #
 #' @return     invisible NULL. Installs anything missing from the project library.
 #
-#' @Purpose  : A referee restoring the package with renv should get a clear message naming what
-#              is missing rather than a "there is no package called X" deep inside a function.
+#' @Purpose  : Report missing packages clearly before installing into the project library.
 #
-#' @details    rnaturalearthhires is not on CRAN, so it comes from the rOpenSci r-universe. That
-#              needs a different `repos`, which is restored on exit — leaving it set would send
-#              every later install in the session to r-universe.
+#' @details    `rnaturalearthhires` is hosted on the rOpenSci r-universe rather than CRAN,
+#              so installing it temporarily overrides `repos` and restores it on exit.
 #
 #' @Written_by: Marcos Paulo
 #' @Updated_on: August 2026
@@ -74,8 +71,9 @@ ensure_installed <- function(pkgs) {
 #
 #' @return     invisible NULL.
 #
-#' @Purpose  : Attaches the stage's packages without the startup banners, so a script's console
-#              output starts with the pipeline's own messages.
+#' @Purpose  : Attach a stage's packages quietly without startup banners.
+#' @details    Wraps `library()` in `suppressPackageStartupMessages()` so script console
+#              output begins with pipeline diagnostics rather than package banners.
 #
 #' @Written_by: Marcos Paulo
 #' @Updated_on: August 2026

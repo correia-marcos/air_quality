@@ -1,19 +1,19 @@
 # ============================================================================================
 # IDB: Air monitoring — São Paulo module
 # ============================================================================================
-#' @Goal  : São Paulo-specific parameters, download/process wrappers, and any site-specific code
+#' @Goal  : São Paulo-specific parameters, download/process wrappers, and site code
 #' @Date   : Dec 2025
 #' @Author : Marcos Paulo
 # Obs: Expect the caller to have already sourced:
-#   - src/config_utils_download_data.R  (selenium helpers, waits, clicking helpers, etc.)
-#   - src/config_utils_process_data.R   (merge, tidy, QA, parquet writing, etc.)
-#   - src/cities/registry.R
-# 
+#   - src/general_utilities/config_utils_download_data.R (Selenium and wait helpers)
+#   - src/general_utilities/config_utils_process_data.R  (merge, tidy, QA, Parquet)
+#   - src/city_specific/registry.R
+#
 # Others obs:
-# Definition of the metropolitan area comes from the State-Complementary Law No. 1139 in 
-# 16/06/2011
-# — Lei Complementar nº 1.139, de 16 de junho de 2011: Reorganiza a Região Metropolitana da 
-# Grande São Paulo, cria o respectivo Conselho de Desenvolvimento e dá providências correlatas.
+# Definition of the metropolitan area comes from State Complementary Law No. 1139 of
+# 16/06/2011:
+# — Lei Complementar nº 1.139, de 16 de junho de 2011: Reorganiza a Região Metropolitana
+# da Grande São Paulo, cria o Conselho de Desenvolvimento e dá providências correlatas.
 # ============================================================================================
 
 # Package required by this module.
@@ -31,11 +31,13 @@ sao_paulo_cfg <- list(
   dl_dir           = here::here("data", "downloads", "sao_paulo"),
   out_dir          = here::here("data", "interim"),
   which_states     = c("São_Paulo"), 
-  cities_in_metro  = c(3503901, 3505708, 3506607, 3509007, 3509205, 3510609, 3513009, 3513801,
-                       3515004, 3515103, 3515707, 3516309, 3516408, 3518305, 3518800, 3522208,
-                       3522505, 3523107, 3525003, 3526209, 3528502, 3529401, 3530607, 3534401,
-                       3539103, 3539806, 3543303, 3544103, 3545001, 3546801, 3547304, 3547809,
-                       3548708, 3548807, 3549953, 3550308, 3552502, 3552809, 3556453),
+  cities_in_metro  = c(
+    3503901, 3505708, 3506607, 3509007, 3509205, 3510609, 3513009, 3513801,
+    3515004, 3515103, 3515707, 3516309, 3516408, 3518305, 3518800, 3522208,
+    3522505, 3523107, 3525003, 3526209, 3528502, 3529401, 3530607, 3534401,
+    3539103, 3539806, 3543303, 3544103, 3545001, 3546801, 3547304, 3547809,
+    3548708, 3548807, 3549953, 3550308, 3552502, 3552809, 3556453
+  ),
   advanced_url_qualar = 
     "https://qualar.cetesb.sp.gov.br/qualar/exportaDadosAvanc.do?method=pesquisarInit",
   metadata_url_qualar =
@@ -125,11 +127,11 @@ download_qualar_year <- function(
   
   # Skip if already exists (Idempotency)
   if (file.exists(dest_path) && file.size(dest_path) > 1000) {
-    if (!quiet) message(sprintf("   ⏭️  Skipping %s (Already exists)", final_filename))
+    if (!quiet) message(sprintf("   [skip] Skipping %s (Already exists)", final_filename))
     return(TRUE)
   }
   
-  if (!quiet) message(sprintf("   🚀 Launching Worker for: %s | %d", station_name, year))
+  if (!quiet) message(sprintf("   Launching Worker for: %s | %d", station_name, year))
   
   # 2) Launch Browser
   if (!container) {
@@ -233,7 +235,7 @@ download_qualar_year <- function(
           file.copy(cand, dest_path)
           unlink(cand)
           
-          if (!quiet) message("      ✅ Downloaded.")
+          if (!quiet) message("      [ok] Downloaded.")
           got_file <- TRUE
           success  <- TRUE
           break
@@ -244,7 +246,7 @@ download_qualar_year <- function(
       al <- try(session$get_alert_text(), silent=TRUE)
       if (!inherits(al, "try-error") && !is.null(al)) {
         if (grepl("Nenhum registro", al) || grepl("Atualizando", al)) {
-          if (!quiet) message("      ⚠️ No data/Maintenance (Alert)")
+          if (!quiet) message("      [warn] No data/Maintenance (Alert)")
           session$accept_alert()
           success <- TRUE # Handled failure
           break
@@ -257,7 +259,7 @@ download_qualar_year <- function(
       # Check page text for "No data" if alert didn't trigger
       src <- try(session$get_page_source(), silent=TRUE)
       if (!inherits(src, "try-error") && grepl("Nenhum registro encontrado", src)) {
-        if (!quiet) message("      ⚠️ No data found (Page Text)")
+        if (!quiet) message("      [warn] No data found (Page Text)")
         success <- TRUE
       } else {
         warning("Timeout waiting for file.")
@@ -265,7 +267,7 @@ download_qualar_year <- function(
     }
     
   }, error = function(e) {
-    message(paste("      ❌ Worker Error:", e$message))
+    message(paste("      [error] Worker Error:", e$message))
     success <- FALSE
   }, finally = {
     if (!is.null(session)) try(session$close(), silent=TRUE)
@@ -373,7 +375,7 @@ map_qualar_metadata <- function(base_url, search_url, login, password, container
     for (chk in checks) {
       p_id <- chk$get_attribute("value")
       # Label is usually in the TD next to it or parent
-      # XPath: ../../td[2] based on your previous valid code
+      # Locate station label cell via relative table path (../../td[2])
       p_name_el <- try(chk$find_element("xpath", "../../td[2]"), silent=TRUE)
       p_name <- if (inherits(p_name_el, "try-error")) {
         "Unknown"} else trimws(p_name_el$get_text())
@@ -431,10 +433,10 @@ sao_paulo_download_geography <- function(level = c("mpio", "setor_censitario"),
   zip_target_path  <- file.path(download_dir, target_file_name)
   
   if (!file.exists(zip_target_path) || isTRUE(overwrite_zip)) {
-    if (!quiet) message("⬇️  Starting Selenium to scrape IBGE Data (Census 2010)...")
+    if (!quiet) message("Starting Selenium to scrape IBGE Data (Census 2010)...")
     
     if (!container) {
-      if (!quiet) message("   🚀 Starting local Selenium on 4445…")
+      if (!quiet) message("   Starting local Selenium on 4445…")
       cid <- system(paste("docker run -d -p 4445:4444 --shm-size=2g", 
                           "selenium/standalone-firefox:4.34.0-20250717"), intern = TRUE)
       on.exit(try(system(sprintf("docker rm -f %s", cid), intern=TRUE), 
@@ -462,12 +464,12 @@ sao_paulo_download_geography <- function(level = c("mpio", "setor_censitario"),
     on.exit(try(session$close(), silent=TRUE), add = TRUE)
     
     # -- Navigation --
-    if (!quiet) message("   🔎 Navigating to IBGE...")
+    if (!quiet) message("   Navigating to IBGE...")
     session$navigate(base_url)
     Sys.sleep(5) 
     
     # -- Cookie Banner Nuke --
-    if (!quiet) message("   🍪 Nuking Cookie Banner...")
+    if (!quiet) message("   Dismissing cookie banner...")
     session$execute_script(
       "var element = document.getElementById('cookie-container');
        if(element) { element.parentNode.removeChild(element); }"
@@ -475,14 +477,16 @@ sao_paulo_download_geography <- function(level = c("mpio", "setor_censitario"),
     Sys.sleep(1)
     
     # -- Drill Down --
-    if (!quiet) message("   🪜 Drilling down the folder tree...")
+    if (!quiet) message("   Drilling down the folder tree...")
     
     for (step in tree_path) {
-      if (!quiet) message(sprintf("      📂 Opening: %s", step))
+      if (!quiet) message(sprintf("      Opening: %s", step))
       
       # Try ID-based click first, then text-based
-      xpath_step <- sprintf("//a[contains(@class, 'jstree-anchor') and contains(@id, '%s')]",
-                            step)
+      xpath_step <- sprintf(
+        "//a[contains(@class, 'jstree-anchor') and contains(@id, '%s')]",
+        step
+      )
       
       step_found <- FALSE
       for(w in 1:5) {
@@ -501,26 +505,26 @@ sao_paulo_download_geography <- function(level = c("mpio", "setor_censitario"),
         if (!inherits(el, "try-error")) {
           session$execute_script("arguments[0].click();", el)
         } else {
-          stop("❌ Failed to find tree node: ", step)
+          stop("Failed to find tree node: ", step)
         }
       }
       Sys.sleep(2)
     }
     
     # -- Click Target File --
-    if (!quiet) message("   🖱️  Clicking file: ", target_file_name)
+    if (!quiet) message("   Clicking file: ", target_file_name)
     
     xpath_file <- sprintf("//a[contains(text(), '%s')]", target_file_name)
     file_link <- try(session$find_element("xpath", xpath_file), silent=TRUE)
     
     if (inherits(file_link, "try-error")) {
-      stop("❌ File link not found after drill-down.")
+      stop("File link not found after drill-down.")
     }
     
     session$execute_script("arguments[0].click();", file_link)
     
     # -- Download Wait & Move --
-    if (!quiet) message("   ⏳ Waiting for download...")
+    if (!quiet) message("   Waiting for download...")
     
     download_success <- FALSE
     for (i in 1:300) { 
@@ -530,13 +534,13 @@ sao_paulo_download_geography <- function(level = c("mpio", "setor_censitario"),
           # Check size > 1KB
           if (file.info(zip_landing_path)$size > 1024) {
             
-            if (!quiet) message("   📦 Moving to: ", zip_target_path)
+            if (!quiet) message("   Moving to: ", zip_target_path)
             if (file.exists(zip_target_path)) unlink(zip_target_path)
             
             copy_ok <- file.copy(zip_landing_path, zip_target_path, overwrite = TRUE)
             if (copy_ok) {
               unlink(zip_landing_path)
-              if (!quiet) message("   ✅ Download Complete.")
+              if (!quiet) message("   [ok] Download Complete.")
               download_success <- TRUE
               break
             } else {
@@ -552,7 +556,7 @@ sao_paulo_download_geography <- function(level = c("mpio", "setor_censitario"),
     
     record_source_acquisition(zip_target_path, base_url, "2010")
   } else {
-    if (!quiet) message("↪︎ ZIP already present: ", basename(zip_target_path))
+    if (!quiet) message("-> ZIP already present: ", basename(zip_target_path))
   }
   
   zip_target_path
@@ -567,7 +571,7 @@ sao_paulo_download_geography <- function(level = c("mpio", "setor_censitario"),
 #' @param quiet Suppress progress messages.
 #' @return An sf object; no acquisition or analytical output writes.
 #' @details Preserves LATIN1 reading, provider CRS, identifiers and selection.
-#' Extraction uses a temporary directory; save separately with write_geopackage().
+#   Extraction uses a temporary directory; save separately with write_geopackage().
 sao_paulo_prepare_metro_area <- function(source_zip,
     level = c("mpio", "setor_censitario"),
     keep_municipality = sao_paulo_cfg$cities_in_metro, quiet = FALSE) {
@@ -576,7 +580,7 @@ sao_paulo_prepare_metro_area <- function(source_zip,
   level <- match.arg(level)
   zip_target_path <- source_zip
   # 3) Extraction --------------------------------------------------------------
-  if (!quiet) message("📦 Extracting Data...")
+  if (!quiet) message("Extracting Data...")
   
   # Create a specific temp dir for this extraction to avoid collisions
   exdir <- tempfile(paste0("sp_carto_2010_", level, "_"))
@@ -592,7 +596,7 @@ sao_paulo_prepare_metro_area <- function(source_zip,
   target_shp <- shp_files[which.max(file.info(shp_files)$size)]
   
   # 4) Processing --------------------------------------------------------------
-  if (!quiet) message("🗺️  Reading and Filtering Spatial Data...")
+  if (!quiet) message("Reading and Filtering Spatial Data...")
   
   # IMPORTANT: Set ENCODING=LATIN1 for IBGE 2010 files to fix character issues
   sf_layer <- sf::st_read(target_shp, quiet = TRUE, options = "ENCODING=LATIN1")
@@ -624,7 +628,7 @@ sao_paulo_prepare_metro_area <- function(source_zip,
   
   if (nrow(sf_out) == 0) stop("No data matched the provided municipality codes.")
   
-  if (!quiet) message("🔎 Matched ", nrow(sf_out), " features (Level: ", level, ")")
+  if (!quiet) message("Matched ", nrow(sf_out), " features (Level: ", level, ")")
   
   invisible(sf_out)
 }
@@ -670,7 +674,7 @@ sao_paulo_prepare_weighting_areas <- function(source_file,
     "geographic acquisition in scripts/download_data/inputs/download_sao_paulo_data.R")
   data_sf <- readRDS(source_file)
   # 4) Process and Filter
-  if (!quiet) message("🗺️  Filtering Spatial Data...")
+  if (!quiet) message("Filtering Spatial Data...")
   
   # Ensure character matching for IBGE codes to prevent silent failures
   keep_municipality <- as.character(keep_municipality)
@@ -686,7 +690,7 @@ sao_paulo_prepare_weighting_areas <- function(source_file,
   }
   
   if (!quiet) {
-    message("🔎 Matched ", nrow(sf_out), " weighting areas.")
+    message("Matched ", nrow(sf_out), " weighting areas.")
   }
   
   sf_out
@@ -733,7 +737,7 @@ sao_paulo_download_pollution <- function(
   if (!dir.exists(target_dir)) dir.create(target_dir, recursive = TRUE)
   
   # 2) Step 1: Map Metadata (One-time short session)
-  if (!quiet) message("🗺️  Step 1: Mapping Stations and Parameters...")
+  if (!quiet) message("Step 1: Mapping Stations and Parameters...")
   
   metadata <- tryCatch({
     map_qualar_metadata(base_url, search_url, login, password, container)
@@ -747,11 +751,11 @@ sao_paulo_download_pollution <- function(
   
   # 3) Step 2: Execute Tasks
   for (stn in station_map) {
-    if (!quiet) message(sprintf("\n📍 Station: %s (ID: %s)", stn$name, stn$id))
+    if (!quiet) message(sprintf("\nStation: %s (ID: %s)", stn$name, stn$id))
     
     # Batching Pollutants (Groups of 3)
     n_p <- length(pollutants)
-    if (n_p == 0) { message("   ⚠️ No pollutants found. Skipping."); next }
+    if (n_p == 0) { message("   [warn] No pollutants found. Skipping."); next }
     
     batches <- split(1:n_p, ceiling(seq_along(1:n_p)/3))
     
@@ -786,7 +790,7 @@ sao_paulo_download_pollution <- function(
           )
           
           if (!done) {
-            message("      ⚠️ Worker failed. Retrying in 10s...")
+            message("      [warn] Worker failed. Retrying in 10s...")
             Sys.sleep(10)
           }
         }
@@ -794,7 +798,7 @@ sao_paulo_download_pollution <- function(
     }
   }
   
-  message("✅ All Downloads Complete.")
+  message("[ok] All Downloads Complete.")
 }
 
 
@@ -842,7 +846,7 @@ sao_paulo_download_metadata <- function(
   }
   
   # 2) Start Selenium
-  if (!quiet) message("🚀 Starting Selenium for Metadata Scraping...")
+  if (!quiet) message("Starting Selenium for Metadata Scraping...")
   
   if (!container) {
     host <- "localhost"; port <- 4445L
@@ -859,7 +863,7 @@ sao_paulo_download_metadata <- function(
   on.exit(try(session$close(), silent = TRUE), add = TRUE)
   
   # 3) Login
-  if (!quiet) message("🔐 Logging in...")
+  if (!quiet) message("Logging in...")
   session$navigate(base_url)
   Sys.sleep(4)
   
@@ -878,7 +882,7 @@ sao_paulo_download_metadata <- function(
   Sys.sleep(4)
   
   # 4) Navigate to Configuration Page
-  if (!quiet) message("🗺️  Navigating to Station Configuration...")
+  if (!quiet) message("Navigating to Station Configuration...")
   session$navigate(search_url)
   Sys.sleep(3)
   
@@ -886,13 +890,13 @@ sao_paulo_download_metadata <- function(
   # Capture window handles before clicking (Snake Case for 'selenium')
   handles_before <- session$window_handles(timeout = 20)
   
-  if (!quiet) message("🖱️  Clicking 'Gerar' to open report...")
+  if (!quiet) message("Clicking 'Gerar' to open report...")
   
   btn_gerar <- session$find_element("xpath", "//input[@name='btnGerar']")
   btn_gerar$click()
   
   # 6) Switch to Pop-up Window
-  if (!quiet) message("⏳ Waiting for pop-up window...")
+  if (!quiet) message("Waiting for pop-up window...")
   
   new_handle <- NULL
   for (i in 1:20) { # Wait up to 20s
@@ -905,14 +909,14 @@ sao_paulo_download_metadata <- function(
     Sys.sleep(1)
   }
   
-  if (is.null(new_handle)) stop("❌ Pop-up window did not appear.")
+  if (is.null(new_handle)) stop("Pop-up window did not appear.")
   
   # Switch focus to the new window
   session$switch_to_window(new_handle)
   Sys.sleep(5) # Wait for table render
   
   # 7) Get HTML & Parse
-  if (!quiet) message("📥 Downloading Page Source...")
+  if (!quiet) message("Downloading Page Source...")
   page_source <- session$get_page_source()
   
   # We can close the session now as we have the HTML
@@ -920,7 +924,7 @@ sao_paulo_download_metadata <- function(
   on.exit() 
   
   # 8) Parsing Logic (Iterate over tables)
-  if (!quiet) message("🏗️  Parsing HTML Tables...")
+  if (!quiet) message("Parsing HTML Tables...")
   
   html <- rvest::read_html(page_source)
   
@@ -1014,10 +1018,10 @@ sao_paulo_download_metadata <- function(
       ~tidyr::replace_na(., FALSE)
     ))
   
-  if (!quiet) message(sprintf("✅ Parsed %d stations.", nrow(final_df)))
+  if (!quiet) message(sprintf("[ok] Parsed %d stations.", nrow(final_df)))
   
   # 9) Save
-  if (!quiet) message("💾 Saving to: ", out_file)
+  if (!quiet) message("Saving to: ", out_file)
   readr::write_csv(final_df, out_file)
   
   invisible(final_df)
@@ -1038,7 +1042,7 @@ sao_paulo_download_metadata <- function(
 #' @param overwrite_gpkg        logical; overwrite if exists
 #' @param dissolve              logical; TRUE unions metro polygons
 #' @return     sf POINT data.frame
-#' @Purpose  : Cleans shifted UTM columns, limits to necessary fields, and spatially filters.
+#' @Purpose  : Clean shifted UTM columns, keep required fields, and spatially filter.
 #' @Written_on: 19/02/2026
 #' @Written_by: Marcos
 # --------------------------------------------------------------------------------------------
@@ -1059,7 +1063,7 @@ sp_filter_stations_in_metro <- function(
   if (!is.null(out_file)) {
     dir.create(dirname(out_file), recursive = TRUE, showWarnings = FALSE)
   }
-  message("🔄 Starting São Paulo Data Cleaning...")
+  message("Starting São Paulo Data Cleaning...")
   
   # PART I: Clean Data & Fix Column Shifts
   # ---------------------------------------------------------------------------
@@ -1104,7 +1108,7 @@ sp_filter_stations_in_metro <- function(
     ) %>% 
     distinct()
   
-  message("  ✅ Cleaned ", nrow(df_clean), " stations. Column shifts resolved.")
+  message("  [ok] Cleaned ", nrow(df_clean), " stations. Column shifts resolved.")
   
   # PART II: Spatial Conversion
   # ---------------------------------------------------------------------------
@@ -1114,7 +1118,7 @@ sp_filter_stations_in_metro <- function(
     crs = stations_esri
   )
   
-  message("🔄 Applying Spatial Filter (Radius: ", radius_km, "km)...")
+  message("Applying Spatial Filter (Radius: ", radius_km, "km)...")
   
   # PART III: Spatial Filter (AEQD Projection for accurate distance)
   # ---------------------------------------------------------------------------
@@ -1143,11 +1147,11 @@ sp_filter_stations_in_metro <- function(
   # PART IV: Save
   # ---------------------------------------------------------------------------
   if (file.exists(out_file) && !overwrite_gpkg) {
-    message("↪︎ Output exists and overwrite=FALSE. Skipping write.")
+    message("-> Output exists and overwrite=FALSE. Skipping write.")
   } else {
     if (file.exists(out_file)) unlink(out_file)
     sf::st_write(stations_final, out_file, quiet = TRUE, append = FALSE)
-    message("💾 Saved GeoPackage: ", out_file)
+    message("Saved GeoPackage: ", out_file)
   }
   
   return(stations_final)
@@ -1553,14 +1557,12 @@ sp_process_stations_data_to_parquet <- function(
 #              own level V6400: the fourth year of medio is medio completo (12), and a
 #              graduacao student who already holds a degree (V0632 = 1) is 17.
 #              Unfinished graduacao, attended or left, is 14: tertiary without a degree,
-#              the band college_incomplete (13-16), as Bogota codes tecnica. Reading the
-#              current students and the never-schooled lowered metro-wide adult
-#              non-response from 15.8% (weighted) to none in November 2026. The two new
-#              branches apply to adults (25+), the population of the education groups;
-#              under-25s in school or never schooled stay missing as before, so infants
-#              do not enter the all-ages schooling descriptives as "no education".
-#              assign_education_levels() derives the six bands and edu_level from
-#              years_schooling after the collect.
+#              the band college_incomplete (13-16), matching Bogotá's tecnica coding.
+#              The current-student and never-schooled branches apply to adults (25+),
+#              the population of the education groups; under-25s in school or never
+#              schooled stay missing so infants do not enter all-ages schooling as
+#              "no education". `assign_education_levels()` derives the six bands and
+#              `edu_level` from `years_schooling` after collect.
 #
 #' @Written_on : 19/02/2026
 #' @Written_by : Marcos Paulo
@@ -1825,7 +1827,7 @@ register_city("sao_paulo", cfg = sao_paulo_cfg,
 
 # --------------------------------------------------------------------------------------------
 # Function: sao_paulo_acquire_census_2010
-#' @param local_source Existing unfiltered population Parquet to preserve without downloading.
+#' @param local_source Existing unfiltered population Parquet to preserve locally.
 #' @param out_file Preserved, unfiltered provider Parquet.
 #' @param overwrite Explicitly replace an existing source snapshot.
 #' @return Preserved source path, invisibly.

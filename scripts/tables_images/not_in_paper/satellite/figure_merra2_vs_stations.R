@@ -93,8 +93,8 @@ metro_specs <- list(
 # ============================================================================================
 dir.create(outdir_series, recursive = TRUE, showWarnings = FALSE)
 
-# Two versions of each series. The rolling mean smooths the optional comparison; the raw series is
-# kept because the correlation annotation differs sharply between them.
+# Two versions of each series: the rolling mean smooths the optional comparison, while
+# the raw series is kept because the correlation annotation differs sharply between them.
 for (s in city_specs) {
   smoothed <- plot_pm25_timeseries_smooth(
     df = s$df, region_name = s$label, apply_rolling = TRUE,

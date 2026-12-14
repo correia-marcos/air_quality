@@ -3,7 +3,8 @@
 # ============================================================================================
 #' @Goal: Functions for legacy/new panel preparation.
 #
-#' @Description: Reshapes both the legacy artefacts and the new pipeline output into one comparable shape,
+#' @Description: Reshapes both the legacy artefacts and the new pipeline output into one
+#   comparable shape, and builds the shared per-city validation configuration.
 #   so a difference in a comparison is a real difference and not a formatting one.
 #   Sourced by config_utils_validation_old_version.R; never sourced directly.
 #
@@ -127,9 +128,20 @@ build_compare_cfg <- function(city_id) {
 }
 
 
-# ---------------------------------------------------------------------------
-# prepare_new_bogota_like_legacy — harmonise new Arrow panel
-# ---------------------------------------------------------------------------
+# ----------------------------------------------------------------------------------------
+# Function: prepare_new_bogota_like_legacy
+#
+#' @param new_df        Arrow dataset or data frame from the new Bogotá hourly pipeline.
+#' @param rename_map    Named character vector mapping new station names to legacy labels.
+#' @param drop_stations Character vector of station names to exclude after renaming.
+#' @param year_keep     Integer vector of years to retain (default `2002:2023`).
+#' @param hour_shift    Integer hour offset applied via `build_time_parts()`.
+#' @param tz            Character timezone for timestamp interpretation.
+#' @return Harmonized tibble ordered by `station` and `datetime` with time-part columns.
+#' @details Collects the Arrow hourly panel, applies station-name harmonization and hour
+#   alignment, and selects the legacy validation schema (`pm10`, `pm25`, `ozone`, `co`,
+#   `no2`).
+# ----------------------------------------------------------------------------------------
 prepare_new_bogota_like_legacy <- function(
     new_df,
     rename_map    = c(),
@@ -164,9 +176,20 @@ prepare_new_bogota_like_legacy <- function(
 }
 
 
-# ---------------------------------------------------------------------------
-# prepare_legacy_bogota — harmonise legacy multi-CSV panel
-# ---------------------------------------------------------------------------
+# ----------------------------------------------------------------------------------------
+# Function: prepare_legacy_bogota
+#
+#' @param legacy_df     Data frame combining the legacy Bogotá period CSVs.
+#' @param rename_map    Named character vector mapping legacy station names.
+#' @param drop_stations Character vector of station names to exclude after renaming.
+#' @param tz            Character timezone for timestamp construction (default `"UTC"`).
+#' @param panelize      Logical; if TRUE, expand onto a complete hourly station grid.
+#' @param panel_years   Integer vector of years spanning the expanded hourly panel.
+#' @param verbose       Logical; print panelization and hour-24 rollover counts.
+#' @return Harmonized numeric tibble matching `prepare_new_bogota_like_legacy()`.
+#' @details Renames `ozono` to `ozone`, rolls hour `24:00` observations to `00:00` of the
+#   next day, deduplicates `(station, datetime)`, and optionally expands a balanced panel.
+# ----------------------------------------------------------------------------------------
 prepare_legacy_bogota <- function(
     legacy_df,
     rename_map    = c(),
@@ -236,7 +259,7 @@ prepare_legacy_bogota <- function(
     if (verbose) {
       message(sprintf(
         paste0(
-          "\u2759 Panelised: %s stations \u00d7",
+          "Panelised: %s stations \u00d7",
           " %s hours \u2192 %s rows."
         ),
         format(length(stations),  big.mark = ","),
@@ -245,7 +268,7 @@ prepare_legacy_bogota <- function(
       ))
       if (n24 > 0)
         message(sprintf(
-          "\u23f1\ufe0f  Rolled %d obs from 24:00 \u2192 00:00.", n24
+          "Rolled %d obs from 24:00 \u2192 00:00.", n24
         ))
     }
   } else {
@@ -270,9 +293,16 @@ prepare_legacy_bogota <- function(
 }
 
 
-# ---------------------------------------------------------------------------
-# read_legacy_period_csvs — read + row-bind period CSVs
-# ---------------------------------------------------------------------------
+# ----------------------------------------------------------------------------------------
+# Function: read_legacy_period_csvs
+#
+#' @param dir     Directory holding the legacy Bogotá multi-year CSV files.
+#' @param pattern Regex matching the legacy period CSV filenames.
+#' @param tz      Timezone argument kept for signature parity with panel helpers.
+#' @return Row-bound tibble combining all matching legacy CSV files.
+#' @details Lists and row-binds matching legacy CSV archives in `dir`, stopping with an
+#   explicit error when no matching files are present.
+# ----------------------------------------------------------------------------------------
 read_legacy_period_csvs <- function(
     dir,
     pattern = "^Air_Pollution_Bogota_\\d{4}_\\d{4}\\.csv$",
@@ -284,9 +314,16 @@ read_legacy_period_csvs <- function(
 }
 
 
-# ---------------------------------------------------------------------------
-# build_time_parts — add year/month/day/hour columns from POSIXct
-# ---------------------------------------------------------------------------
+# ----------------------------------------------------------------------------------------
+# Function: build_time_parts
+#
+#' @param df         Data frame containing a `datetime` column.
+#' @param tz         Character timezone applied with `lubridate::force_tz()`.
+#' @param hour_shift Integer hour shift added after forcing the timezone.
+#' @return Input data frame with integer `year`, `month`, `day`, and `hour` columns.
+#' @details Extracts wall-clock calendar components after an optional fixed hour shift so
+#   new and legacy hourly panels align on identical integer time parts.
+# ----------------------------------------------------------------------------------------
 build_time_parts <- function(df, tz = "America/Bogota",
                              hour_shift = 0L) {
   stopifnot("datetime" %in% names(df))
@@ -592,10 +629,26 @@ prepare_legacy_cdmx <- function(legacy_df, tz = "UTC") {
   if (!all(c("year","month","day","hour") %in% names(df))) {
     df <- df |>
       dplyr::mutate(
-        year  = if (!"year"  %in% names(df))  lubridate::year(.data$datehour)  else .data$year,
-        month = if (!"month" %in% names(df))  lubridate::month(.data$datehour) else .data$month,
-        day   = if (!"day"   %in% names(df))  lubridate::day(.data$datehour)   else .data$day,
-        hour  = if (!"hour"  %in% names(df))  lubridate::hour(.data$datehour)  else .data$hour
+        year  = if (!"year"  %in% names(df)) {
+          lubridate::year(.data$datehour)
+        } else {
+          .data$year
+        },
+        month = if (!"month" %in% names(df)) {
+          lubridate::month(.data$datehour)
+        } else {
+          .data$month
+        },
+        day   = if (!"day"   %in% names(df)) {
+          lubridate::day(.data$datehour)
+        } else {
+          .data$day
+        },
+        hour  = if (!"hour"  %in% names(df)) {
+          lubridate::hour(.data$datehour)
+        } else {
+          .data$hour
+        }
       )
   }
   
@@ -621,7 +674,7 @@ prepare_legacy_cdmx <- function(legacy_df, tz = "UTC") {
 #' @param year_keep          integer vector of UTC years to keep (default 2010:2023)
 #' @param tz                 Olson tz string. Used to RELABEL timestamps after collect
 #                            (no clock shift; like lubridate::force_tz).
-#' @param return             "tibble" (collect to R) or "arrow" (keep lazy). Default "tibble".
+#' @param return             "tibble" (collect to R) or "arrow" (lazy). Default "tibble".
 #
 #' @return  tibble (if return="tibble") or lazy dplyr query (if return="arrow")
 #           with columns:

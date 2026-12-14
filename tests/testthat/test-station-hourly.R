@@ -47,7 +47,7 @@ test_that("episodes include equality and end consistently at gaps and the final 
     "one valid observation")
 })
 
-test_that("manuscript temporal dependencies exclude optional satellite and old panels", {
+test_that("manuscript temporal dependencies exclude optional satellite and legacy panels", {
   graph <- targets::tar_manifest(fields = c("name", "command", "format"),
     script = here::here("_targets.R"), callr_function = NULL,
     envir = new.env(parent = globalenv()))

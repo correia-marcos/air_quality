@@ -3,8 +3,8 @@
 # ============================================================================================
 #' @Goal: Functions for maps.
 #
-#' @Description: Static and interactive maps: national context, metro areas by education quintile, MERRA-2
-#   grids, and the Latin America locator.
+#' @Description: Static and interactive maps: national context, metro areas by education
+#   quintile, MERRA-2 grids, and the Latin America locator.
 #   Sourced directly by figure scripts; plotting starts at the function call.
 #
 #' @Summary:
@@ -24,11 +24,19 @@
 # The theme is NOT set here: figure scripts call set_paper_theme() themselves, so a script
 # that draws nothing does not silently inherit a global font and theme.
 
-# ############################################################################################
+# ########################################################################################
 # Helper - Functions
-# ############################################################################################
+# ########################################################################################
 
-# Pick a Stadia tile (if key present) or use a quiet fallback (CartoDB)
+# ----------------------------------------------------------------------------------------
+# Function: .stadia_tile
+#
+#' @param style  Character tile style name hosted by Stadia Maps.
+#' @param envkey Character environment variable holding the Stadia Maps API key.
+#' @return Named list with `url` and `attribution` (both NULL when no API key is set).
+#' @details Resolves a Stadia Maps basemap URL and attribution from the environment so
+#   interactive maps fall back cleanly to CartoDB tiles when no key is configured.
+# ----------------------------------------------------------------------------------------
 .stadia_tile <- function(style = "stamen_terrain_background",
                          envkey = "STADIA_MAPS_KEY") {
   key <- Sys.getenv(envkey, unset = "")
@@ -63,8 +71,8 @@ suppressPackageStartupMessages({
 # Function: plot_metro_area_national_context
 #' @param national_states_sf  sf MULTIPOLYGON of country states (any CRS)
 #' @param metro_area_sf       sf (MULTI)POLYGON for the metro area (any CRS)
-#' @param which_states        chr vec; state names to highlight (must match `state_name_col`)
-#' @param state_name_col      column in `national_states_sf` with state names (default "name")
+#' @param which_states        chr vec; state names to highlight (matches `state_name_col`)
+#' @param state_name_col      column in `national_states_sf` with state names ("name")
 #' @param map_mode            'ggmap' (tiles) | 'sf' (no tiles). If 'ggmap' but the
 #                            Stadia Maps key is missing, it will fall back to 'sf'.
 #' @param basemap_zoom        numeric zoom for ggmap::get_stadiamap (default 5)
@@ -409,7 +417,11 @@ plot_metro_area_interactive <- function(
     stations_m, sf::st_union(metro_m), sparse = FALSE
   )[, 1]
   outside_m  <- stations_m[!inside_lgl, , drop = FALSE]
-  buffers_m  <- if (nrow(outside_m)) sf::st_buffer(outside_m, buffer_km * 1000) else outside_m
+  buffers_m <- if (nrow(outside_m)) {
+    sf::st_buffer(outside_m, buffer_km * 1000)
+  } else {
+    outside_m
+  }
   buffers_84 <- sf::st_transform(buffers_m, 4326)
   
   # ---- 4) Color scheme + counts to display in the legend ---------------------
@@ -824,7 +836,8 @@ plot_latin_america_map <- function(latin_america, regions, region_names, outline
     region_union <- st_union(region)  # Aggregate into one polygon
     
     # Simplify the geometry to remove internal details
-    region_simplified <- st_simplify(region_union, dTolerance = 0.01, preserveTopology = TRUE)
+    region_simplified <- st_simplify(region_union, dTolerance = 0.01,
+                                     preserveTopology = TRUE)
     
     # Convert to sf object with simplified geometry
     region_sf <- st_sf(region_name = region_names[i], geometry = region_simplified)
@@ -833,7 +846,8 @@ plot_latin_america_map <- function(latin_america, regions, region_names, outline
   })
   
   # Combine all regions into a single sf object
-  combined_regions <- do.call(rbind, regions)  # Preserve attributes, including 'region_name'
+  # Preserve attributes, including 'region_name'
+  combined_regions <- do.call(rbind, regions)
   
   # Determine bounding box for the regions to "zoom" the map
   bbox <- st_bbox(combined_regions)

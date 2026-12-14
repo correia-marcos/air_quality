@@ -3,8 +3,8 @@
 # ============================================================================================
 #' @Goal: Functions for the Step 0-4 progression.
 #
-#' @Description: Builds the additive Step 0-4 specifications and reports how each result moves as one input
-#   layer at a time is updated. See .claude/rules/validation.md.
+#' @Description: Builds the additive Step 0-4 specifications and reports how each result
+#   moves as one input layer at a time is updated. See `doc/ai/rules/validation.md`.
 #   Sourced by config_utils_validation_old_version.R; never sourced directly.
 #
 #' @Summary:
@@ -50,8 +50,10 @@ build_bogota_progression_specs <- function(cfg, buffer_km = 5L) {
   step4_tag     <- paste0(buffer_km, "km")
   step4_parquet <- file.path(idw_root, "bogota_2018",
                              sprintf("bogota_2018_%s_idw_exposure.parquet", step4_tag))
-  step4_indiv   <- file.path(idw_root, "bogota_2018",
-                             sprintf("bogota_2018_%s_individual_quintiles.parquet", step4_tag))
+  step4_indiv   <- file.path(
+    idw_root, "bogota_2018",
+    sprintf("bogota_2018_%s_individual_quintiles.parquet", step4_tag)
+  )
   # For Step 4 day-level metrics we re-query the same inputs
   # aggregate_exposure_all_cities.R used: the cleaned Arrow panel and the
   # new-pipeline 2018 geo-station distance parquet.
@@ -98,8 +100,10 @@ build_bogota_progression_specs <- function(cfg, buffer_km = 5L) {
   
   # Legacy stations × new 2018 manzana (44,979) — produced by
   # generate_distance_matrices.R (see the bogota_2018_legacy_stations block).
-  legacy_sta_2018_dist <- file.path(dist_root,
-                                    "bogota_2018_legacy_stations_geo_station_distances.parquet")
+  legacy_sta_2018_dist <- file.path(
+    dist_root,
+    "bogota_2018_legacy_stations_geo_station_distances.parquet"
+  )
   has_legacy_sta_2018_dist <- file.exists(legacy_sta_2018_dist)
   
   # New 2018 census individual microdata (adult flag + years of schooling).
@@ -160,10 +164,15 @@ build_bogota_progression_specs <- function(cfg, buffer_km = 5L) {
       mode  = "compute",
       enabled = has_legacy_census && !is.null(legacy_geo_dist_pq) &&
         dir.exists(legacy_mock_clean),
-      reason  = if (!has_legacy_census)                    "missing legacy census CSV"
-      else if (is.null(legacy_geo_dist_pq))      "missing legacy geo-station distances"
-      else if (!dir.exists(legacy_mock_clean))   "run compare_outlier_procedure() first (creates legacy mock Arrow)"
-      else NULL,
+      reason  = if (!has_legacy_census) {
+        "missing legacy census CSV"
+      } else if (is.null(legacy_geo_dist_pq)) {
+        "missing legacy geo-station distances"
+      } else if (!dir.exists(legacy_mock_clean)) {
+        "run compare_outlier_procedure() first (creates legacy mock Arrow)"
+      } else {
+        NULL
+      },
       args    = list(
         arrow_dir      = legacy_mock_clean,
         geo_sta_pq     = legacy_geo_dist_pq %||% "",
@@ -399,7 +408,11 @@ compare_results_progression <- function(
         step_id = sp$id, label = sp$label, status = "skipped",
         reason  = sp$reason %||% "disabled"
       )
-      if (!quiet) message(sprintf("[progression] Skip %s — %s", sp$id, sp$reason %||% "disabled"))
+      if (!quiet) {
+        message(sprintf(
+          "[progression] Skip %s — %s", sp$id, sp$reason %||% "disabled"
+        ))
+      }
       next
     }
     
@@ -412,7 +425,9 @@ compare_results_progression <- function(
     if (identical(sp$mode, "precomputed")) {
       exp_dt <- data.table::as.data.table(arrow::read_parquet(sp$parquet_path))
       if (!is.null(sp$individual_parquet_path)) {
-        indiv_dt <- data.table::as.data.table(arrow::read_parquet(sp$individual_parquet_path))
+        indiv_dt <- data.table::as.data.table(
+          arrow::read_parquet(sp$individual_parquet_path)
+        )
         # The manuscript adults carry edu_level only; cut the schooling quintile here.
         assign_socio_group(indiv_dt, "educ_years", "person_weight", 5L, "edu_quintile")
       }
@@ -531,8 +546,10 @@ compare_results_progression <- function(
         one <- merge(one, days_dt, by = "geo_id", all.x = TRUE)
       
       qsum <- one[!is.na(edu_quintile),
-                  .(n_geo              = .N,
-                    weighted_mean_conc = stats::weighted.mean(conc_col, pop_w, na.rm = TRUE),
+                  .(n_geo = .N,
+                    weighted_mean_conc = stats::weighted.mean(
+                      conc_col, pop_w, na.rm = TRUE
+                    ),
                     share_hrs_above_it1 = sum(hrs_it1, na.rm = TRUE) /
                       max(sum(total_hrs, na.rm = TRUE), 1),
                     share_hrs_above_it4 = sum(hrs_it4, na.rm = TRUE) /
@@ -600,9 +617,11 @@ compare_results_progression <- function(
   if (!quiet) {
     message("[", cfg$id, "] Progression comparison saved to: ", out_dir)
     n_ok <- sum(step_status$status == "ok")
+    ok_ids <- paste(
+      step_status$step_id[step_status$status == "ok"], collapse = ", "
+    )
     message(sprintf("  %d of %d steps completed (%s)",
-                    n_ok, nrow(step_status),
-                    paste(step_status$step_id[step_status$status == "ok"], collapse = ", ")))
+                    n_ok, nrow(step_status), ok_ids))
   }
   
   invisible(list(

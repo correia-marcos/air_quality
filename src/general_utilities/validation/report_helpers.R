@@ -1,5 +1,29 @@
-# Attach the existing report dependencies without installing packages.
-#' @return NULL invisibly; changes only the package search path.
+# ========================================================================================
+# IDB: Air monitoring — legacy validation Quarto report helpers
+# ========================================================================================
+#' @Goal: Support rendering and artifact reading for legacy validation Quarto reports.
+#
+#' @Description: Attaches installed report dependencies without installing packages, reads
+#   optional Parquet comparison tables, formats status badges, and invokes the Quarto CLI
+#   with the active R binary to produce self-contained HTML reports.
+#
+#' @Summary:
+#   1. load_validation_report_packages
+#   2. read_validation_parquet
+#   3. validation_status_badge
+#   4. render_validation_report
+#
+#' @Date: December 2026
+#' @Author: Marcos Paulo
+# ========================================================================================
+
+# ----------------------------------------------------------------------------------------
+# Function: load_validation_report_packages
+#
+#' @return NULL invisibly; attaches required installed report packages.
+#' @details Fails cleanly if a dependency is missing rather than installing packages
+#   during report rendering.
+# ----------------------------------------------------------------------------------------
 load_validation_report_packages <- function() {
   packages <- c("here", "arrow", "dplyr", "ggplot2", "knitr", "kableExtra",
                 "scales", "lubridate", "sf", "leaflet")
@@ -12,20 +36,30 @@ load_validation_report_packages <- function() {
   invisible(NULL)
 }
 
-# Read one optional comparison artifact for an interactive report chunk.
-#' @param city_dir Declared directory containing the city's comparison products.
-#' @param subdir Comparison family within city_dir.
-#' @param name Artifact basename without the Parquet extension.
-#' @return A table when present, otherwise NULL (report status remains pending).
+# ----------------------------------------------------------------------------------------
+# Function: read_validation_parquet
+#
+#' @param city_dir character; directory holding the city's validation outputs.
+#' @param subdir   character; comparison family subfolder within `city_dir`.
+#' @param name     character; artifact basename without `.parquet`.
+#' @return Data frame when the file exists, otherwise NULL.
+#' @details Allows interactive Quarto chunks to mark absent comparison artifacts pending
+#   instead of halting report rendering.
+# ----------------------------------------------------------------------------------------
 read_validation_parquet <- function(city_dir, subdir, name) {
   path <- file.path(city_dir, subdir, paste0(name, ".parquet"))
   if (file.exists(path)) arrow::read_parquet(path) else NULL
 }
 
-# Format completion status without changing the comparison data.
-#' @param ok Whether the comparison artifact is present.
-#' @param label_ok,label_pending Labels for the two states.
-#' @return HTML span used by the Quarto status table; writes nothing.
+# ----------------------------------------------------------------------------------------
+# Function: validation_status_badge
+#
+#' @param ok            logical; whether the comparison artifact is present.
+#' @param label_ok      character; badge text when `ok` is TRUE.
+#' @param label_pending character; badge text when `ok` is FALSE.
+#' @return HTML `<span>` string used by the Quarto status table; writes nothing.
+#' @details Formats visual completion indicators without modifying comparison tables.
+# ----------------------------------------------------------------------------------------
 validation_status_badge <- function(ok, label_ok = "Complete",
                                     label_pending = "Pending") {
   color <- if (ok) "#2e7d32" else "#9e9e9e"
@@ -34,12 +68,13 @@ validation_status_badge <- function(ok, label_ok = "Complete",
                  'border-radius:4px;font-size:.85em">%s</span>'), color, label)
 }
 
-# Render a validation report with the Quarto program.
-#' @param qmd_path  The report's .qmd file.
-#' @param html_dest Where the rendered HTML is saved; its folder must exist.
-#' @param params    Named list of report parameters, passed as `-P name:value`.
-#' @return html_dest, invisibly. Moves the self-contained HTML there; the report's
-#   figures folder (`<report>_files/`, ignored by git) remains beside the .qmd.
+# ----------------------------------------------------------------------------------------
+# Function: render_validation_report
+#
+#' @param qmd_path  character; path to the report's `.qmd` source file.
+#' @param html_dest character; destination path for the rendered self-contained HTML.
+#' @param params    named list; report parameters passed via `-P name:value`.
+#' @return `html_dest`, invisibly, after verifying the copied HTML checksum.
 #' @details Calls the Quarto program directly. The quarto R package is not a project
 #   dependency and only wraps the same program. RStudio ships Quarto and puts it on PATH;
 #   a terminal needs Quarto installed. QUARTO_R makes the report's R chunks run with this
@@ -48,6 +83,7 @@ validation_status_badge <- function(ok, label_ok = "Complete",
 #   while the support files stay beside the .qmd, so the resources are not embedded and
 #   the page loses its theme. Rendered beside the .qmd, the HTML embeds them; it is then
 #   copied to html_dest, checked, and removed from beside the .qmd.
+# ----------------------------------------------------------------------------------------
 render_validation_report <- function(qmd_path, html_dest, params) {
   quarto <- Sys.which("quarto")
   if (!nzchar(quarto)) stop("Quarto not found: render from RStudio or install Quarto.")

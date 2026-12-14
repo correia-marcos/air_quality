@@ -29,7 +29,7 @@ source(here::here("src","city_specific", "registry.R"))
 load_city_modules()
 
 # Set the geographic source folder and the files used by the source-region diagnostic.
-dir_geography       <- here::here(bogota_cfg$dl_dir, "metro_area")
+dir_geography      <- here::here(bogota_cfg$dl_dir, "metro_area")
 file_municipalities <- here::here(dir_geography, "SHP_MGN2018_INTGRD_MPIO.zip")
 file_localities     <- here::here(dir_geography, "bogota_loca.gpkg")
 
@@ -128,6 +128,7 @@ census_ampliado_2018 <- bogota_download_census_data(
 # =======================================================================================
 # III: Check acquisition outputs
 # =======================================================================================
+# Collect returned source paths and download logs for quick session inspection
 acquisition_results <- list(
   geography_sources = geography_sources,
   download_logs_station_bogota = download_logs_station_bogota,

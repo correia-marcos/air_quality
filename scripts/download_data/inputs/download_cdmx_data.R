@@ -118,6 +118,7 @@ census_log <- cdmx_download_census_data(
 # ==========================================================================================
 # III: Check acquisition outputs
 # ==========================================================================================
+# Collect returned source paths and download logs for quick session inspection
 acquisition_results <- list(
   geography_source = geography_source,
   all_stations = all_stations,

@@ -102,6 +102,7 @@ census    <- mexico_harmonize_census_data(extract_index = extracted,
 # ========================================================================================
 # III: Save outputs
 # ========================================================================================
+# Save the 2024 metropolitan geography and selected stations as GeoPackages
 municipalities_file <- write_geopackage(
   x    = municipalities,
   path = here::here(out_geography, "cdmx_area_metro_municipalities_2024.gpkg"))

@@ -1,6 +1,6 @@
-# ============================================================================================
+# ========================================================================================
 # IDB: Air monitoring
-# ============================================================================================
+# ========================================================================================
 #' @Goal: Execute or inspect one stage of the manuscript dependency graph.
 #' @Description: Uses an explicit cache and never installs packages or acquires inputs.
 # scripts/run_pipeline.R builds everything; this launcher selects a stage or lists what
@@ -12,23 +12,24 @@
 #   III. Execute and record metadata.
 #' @Date: September 2026
 #' @Author: Project contributors
-# ============================================================================================
+# ========================================================================================
 
-# ============================================================================================
+# ========================================================================================
 # I: Settings and arguments
-# ============================================================================================
+# ========================================================================================
+# Parse the optional target name and --outdated flag, then check targets is installed
 args <- commandArgs(trailingOnly = TRUE)
 inspect <- "--outdated" %in% args
 args <- setdiff(args, "--outdated")
 if (length(args) > 1L) stop("Use run_targets.R [stage] [--outdated]")
 if (!requireNamespace("targets", quietly = TRUE)) {
-  stop("The targets dependency is unavailable. Complete the reviewed renv migration ",
-       "before running this candidate graph; no packages were installed.")
+  stop("The targets dependency is unavailable. Restore the project renv library ",
+       "before running this graph; no packages were installed.")
 }
 
-# ============================================================================================
+# ========================================================================================
 # II: Resolve target selection
-# ============================================================================================
+# ========================================================================================
 # "all" adds the reported robustness checks and the verification records to the export.
 selection <- if (length(args)) args else "paper_export"
 if (identical(selection, "all")) {
@@ -46,9 +47,10 @@ if (!all(selection %in% manifest$name)) {
 if (!all(selection %in% manifest$name)) stop("Unknown stage: ", selection)
 # Embed the selection as a literal: the child R process cannot see this caller's variables.
 
-# ============================================================================================
+# ========================================================================================
 # III: Execute and record metadata
-# ============================================================================================
+# ========================================================================================
+# List outdated targets or build the requested selection, recording run metadata if set
 if (inspect) {
   print(eval(bquote(targets::tar_outdated(names = tidyselect::all_of(.(selection)),
                                          script = .(script), store = .(store)))))

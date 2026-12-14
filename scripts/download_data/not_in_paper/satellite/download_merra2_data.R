@@ -3,8 +3,8 @@
 # ============================================================================================
 #' @Goal: Download MERRA-2 aerosol diagnostics files for a specified date range
 #
-#' @Description: This script uses functions previously created on the config utilities file to
-# generate daily URLs as a vector and then download all .nc4 files the vector defines
+#' @Description: Uses the download utility functions in config_utils_download_data.R to
+# generate daily URLs and download all .nc4 files the vector defines.
 #
 #' @Summary:
 #   I. Import (create) data.

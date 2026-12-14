@@ -1,8 +1,39 @@
-# Offline preparation contracts shared by manual scripts and targets.
+# ========================================================================================
+# IDB: Air monitoring — city processing input/output contracts
+# ========================================================================================
+#' @Goal: Define and validate the offline input/output contracts for city processing.
+#
+#' @Description: Maps each city's preserved source files and canonical interim outputs,
+#   checks required files and census archives before execution, orders stage
+#   prerequisites, and dispatches the four city preparation stages. Shared by manual
+#   recipes in scripts/process_data/inputs/ and target modules in config/targets/inputs/.
+#
+#' @Summary:
+#   1.  processing_file_roles
+#   2.  processing_files
+#   3.  city_processing_inputs
+#   4.  resolve_city_inputs
+#   5.  city_processing_steps
+#   6.  preflight_census_inputs
+#   7.  city_geographic_outputs
+#   8.  city_station_outputs
+#   9.  city_pollution_outputs
+#   10. run_city_processing
+#   11. manuscript_city_config
+#
+#' @Date: December 2026
+#' @Author: Marcos Paulo
+# ========================================================================================
 
-#' @param paths Cached file paths; targets does not preserve their names.
-#' @param contract Named paths declaring each file's role for the consuming stage.
-#' @return Named paths in contract order; rejects a different or incomplete file set.
+# ----------------------------------------------------------------------------------------
+# Function: processing_file_roles
+#
+#' @param paths    character; cached file paths returned by a file target.
+#' @param contract named character; expected paths declaring each file's role.
+#' @return Named character vector of paths in contract order; stops on any mismatch.
+#' @details Targets strips vector names from file targets; this helper restores canonical
+#   names by normalized path while rejecting missing, extra, or unexpected files.
+# ----------------------------------------------------------------------------------------
 processing_file_roles <- function(paths, contract) {
   index <- match(normalizePath(contract, mustWork = TRUE),
                  normalizePath(paths, mustWork = TRUE))
@@ -12,9 +43,15 @@ processing_file_roles <- function(paths, contract) {
   setNames(unname(paths[index]), names(contract))
 }
 
-#' @param paths Named files/directories required by a stage.
-#' @param label Stage or input description for an actionable error.
-#' @return The same paths, after checking existence and nonempty directories.
+# ----------------------------------------------------------------------------------------
+# Function: processing_files
+#
+#' @param paths character; required file or directory paths for a processing stage.
+#' @param label character; stage or input description used in error messages.
+#' @return The same character vector of paths after existence and non-empty checks.
+#' @details Checks both individual files and recursive directory contents so offline
+#   stages fail fast when preserved inputs or expected outputs are missing or empty.
+# ----------------------------------------------------------------------------------------
 processing_files <- function(paths, label = "processing outputs") {
   if (!is.character(paths) || !length(paths) || anyNA(paths)) {
     stop("No files declared for ", label)
@@ -32,9 +69,15 @@ processing_files <- function(paths, label = "processing outputs") {
   paths
 }
 
-#' @param id Stable city slug.
-#' @param cfg City paths and scientific configuration.
-#' @return Named source paths grouped by processing stage; no files are created.
+# ----------------------------------------------------------------------------------------
+# Function: city_processing_inputs
+#
+#' @param id  character; stable city slug ("bogota", "cdmx", "santiago", "sao_paulo").
+#' @param cfg list; city paths and scientific configuration from src/city_specific/.
+#' @return Named list of preserved source paths grouped by stage; creates no files.
+#' @details Declares every preserved file or directory under cfg$dl_dir required by each
+#   city's geography, stations_filter, pollution_parquet, and census stages.
+# ----------------------------------------------------------------------------------------
 city_processing_inputs <- function(id, cfg) {
   root <- cfg$dl_dir
   metro <- here::here(root, "metro_area")
@@ -78,9 +121,16 @@ city_processing_inputs <- function(id, cfg) {
     stop("Unknown city: ", id))
 }
 
-#' @param inputs Explicit named stage paths, or NULL for configured sources.
-#' @param id,cfg City slug and configuration.
-#' @return Complete named input contract with supplied stage overrides.
+# ----------------------------------------------------------------------------------------
+# Function: resolve_city_inputs
+#
+#' @param id     character; city slug.
+#' @param cfg    list; city configuration.
+#' @param inputs optional named list of stage path overrides, or NULL for defaults.
+#' @return Complete named input contract with any supplied stage overrides applied.
+#' @details Validates that every overridden stage exists and supplies the exact named
+#   source keys required by city_processing_inputs(), reordering them to canonical order.
+# ----------------------------------------------------------------------------------------
 resolve_city_inputs <- function(id, cfg, inputs = NULL) {
   defaults <- city_processing_inputs(id, cfg)
   if (is.null(inputs)) return(defaults)
@@ -97,9 +147,15 @@ resolve_city_inputs <- function(id, cfg, inputs = NULL) {
   defaults
 }
 
-#' @param id City slug.
-#' @param steps Common stage names.
-#' @return Ordered prerequisite closure of the selected stages.
+# ----------------------------------------------------------------------------------------
+# Function: city_processing_steps
+#
+#' @param id    character; city slug.
+#' @param steps character; requested stage names.
+#' @return List with element `stages`: ordered prerequisite closure of `steps`.
+#' @details Enforces stage dependencies: pollution_parquet requires stations_filter;
+#   stations_filter (and Santiago/São Paulo census joins) require geography first.
+# ----------------------------------------------------------------------------------------
 city_processing_steps <- function(id, steps) {
   order <- c("geography", "stations_filter", "pollution_parquet", "census")
   if (!is.character(steps) || !length(steps) || anyNA(steps) ||
@@ -112,10 +168,17 @@ city_processing_steps <- function(id, steps) {
   list(stages = order[order %in% steps])
 }
 
-#' @param id City slug.
-#' @param inputs Declared census files/directories for the selected variants.
-#' @return Inputs after source completeness checks; no extraction or writing occurs.
+# ----------------------------------------------------------------------------------------
+# Function: preflight_census_inputs
+#
+#' @param id     character; city slug.
+#' @param inputs named character; declared census files or directories for the city.
+#' @return The validated `inputs` vector; stops on missing or malformed archives.
+#' @details Verifies archive presence and required CSV members inside Bogotá, CDMX, and
+#   Santiago 2024 ZIP archives before any extraction or disk write occurs.
+# ----------------------------------------------------------------------------------------
 preflight_census_inputs <- function(id, inputs) {
+  # Verify declared paths exist before inspecting city-specific census archive members.
   processing_files(inputs, "census sources")
   if (id == "bogota" && "census_2018" %in% names(inputs)) {
     for (department in c("Bogot", "Cundinamarca")) {
@@ -144,8 +207,15 @@ preflight_census_inputs <- function(id, inputs) {
   inputs
 }
 
-#' @param id,cfg City slug and output configuration.
-#' @return Named geographic and station outputs, without creating files.
+# ----------------------------------------------------------------------------------------
+# Function: city_geographic_outputs
+#
+#' @param id  character; city slug.
+#' @param cfg list; city configuration containing `out_dir`.
+#' @return Named character vector of canonical GeoPackage paths; creates no files.
+#' @details Returns the exact manuscript metropolitan-area and census-unit GeoPackage
+#   destinations under data/interim/geospatial_data/<id>/.
+# ----------------------------------------------------------------------------------------
 city_geographic_outputs <- function(id, cfg) {
   names <- switch(id,
     bogota = c(metro_2018 = "bogota_area_metro_2018.gpkg",
@@ -158,8 +228,15 @@ city_geographic_outputs <- function(id, cfg) {
   setNames(here::here(cfg$out_dir, "geospatial_data", id, unname(names)), names(names))
 }
 
-#' @param id,cfg City slug and output configuration.
-#' @return Named filtered-station paths, without creating files.
+# ----------------------------------------------------------------------------------------
+# Function: city_station_outputs
+#
+#' @param id  character; city slug.
+#' @param cfg list; city configuration containing `out_dir`.
+#' @return Named character vector of filtered-station GeoPackage paths; creates no files.
+#' @details Maps each city to its buffered monitoring-station GeoPackage path under
+#   data/interim/geospatial_data/<id>/.
+# ----------------------------------------------------------------------------------------
 city_station_outputs <- function(id, cfg) {
   files <- switch(id,
     bogota = c(stations_2018 = "bogota_2018_stations_buffer_metro.gpkg"),
@@ -169,8 +246,15 @@ city_station_outputs <- function(id, cfg) {
   setNames(here::here(cfg$out_dir, "geospatial_data", id, unname(files)), names(files))
 }
 
-#' @param id,cfg City slug and output configuration.
-#' @return Validated complete partitioned dataset and persistent diagnostic sidecars.
+# ----------------------------------------------------------------------------------------
+# Function: city_pollution_outputs
+#
+#' @param id  character; city slug.
+#' @param cfg list; city configuration containing `out_dir`.
+#' @return Validated named paths to the year-partitioned dataset and diagnostic sidecars.
+#' @details Checks that the interim monitoring dataset contains non-empty `year=YYYY/`
+#   Parquet partitions plus Bogotá/CDMX provenance sidecars before returning paths.
+# ----------------------------------------------------------------------------------------
 city_pollution_outputs <- function(id, cfg) {
   root <- here::here(cfg$out_dir, "monitoring_stations")
   dataset <- here::here(root, paste0(id, "_metro_dataset"))
@@ -189,18 +273,28 @@ city_pollution_outputs <- function(id, cfg) {
   paths
 }
 
-#' @param id,cfg City slug and configuration.
-#' @param steps Selected stages including prerequisites.
-#' @param inputs Explicit source paths or NULL for configured sources.
-#' @param quiet Suppress progress messages.
-#' @return All stage-owned output paths; errors propagate immediately.
+# ----------------------------------------------------------------------------------------
+# Function: run_city_processing
+#
+#' @param id     character; city slug.
+#' @param cfg    list; city configuration.
+#' @param steps  character; selected stage names (prerequisites added automatically).
+#' @param inputs optional named list of explicit source overrides, or NULL for defaults.
+#' @param quiet  logical; suppress progress messages.
+#' @return Named list of stage-owned output path vectors; errors propagate immediately.
+#' @details Preflights every required stage input before dispatching the city's four
+#   preparation adapters in order, passing upstream geography and station paths forward.
+# ----------------------------------------------------------------------------------------
 run_city_processing <- function(id, cfg, steps, inputs = NULL, quiet = FALSE) {
+  # Resolve prerequisite order, input overrides, and preflight checks before running.
   selection <- city_processing_steps(id, steps)
   inputs <- resolve_city_inputs(id, cfg, inputs)
   for (stage in selection$stages) {
     processing_files(inputs[[stage]], paste(id, stage, "inputs"))
     if (stage == "census") preflight_census_inputs(id, inputs$census)
   }
+
+  # Dispatch each selected stage adapter in dependency order.
   functions <- switch(id,
     bogota = list(bogota_prepare_geography, bogota_prepare_stations,
                   bogota_prepare_pollution, bogota_prepare_census),
@@ -225,10 +319,14 @@ run_city_processing <- function(id, cfg, steps, inputs = NULL, quiet = FALSE) {
   outputs
 }
 
-#' @param cfg City configuration used by the manuscript graph.
+# ----------------------------------------------------------------------------------------
+# Function: manuscript_city_config
+#
+#' @param cfg list; city configuration used by the manuscript targets graph.
 #' @return Configuration with the canonical interim root required by downstream readers.
 #' @details Manual city wrappers support separate output roots. The manuscript graph uses
 #   the repository layout, isolated through Compose mounts during verification.
+# ----------------------------------------------------------------------------------------
 manuscript_city_config <- function(cfg) {
   root <- normalizePath(here::here("data", "interim"), mustWork = FALSE)
   if (!identical(normalizePath(cfg$out_dir, mustWork = FALSE), root)) {

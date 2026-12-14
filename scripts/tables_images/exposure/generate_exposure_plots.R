@@ -36,10 +36,11 @@ files_ci_edu      <- here::here(dir_reg,
                                 sprintf("exposure_ci_estimates_education_%dkm_%d.parquet",
                                         exposure_buffers_km,
                                         analysis_year))
-files_summary_edu <- here::here(dir_reg,
-                                sprintf("exposure_group_summaries_education_%dkm_%d.parquet",
-                                        exposure_buffers_km,
-                                        analysis_year))
+files_summary_edu <- here::here(
+  dir_reg,
+  sprintf("exposure_group_summaries_education_%dkm_%d.parquet",
+          exposure_buffers_km,
+          analysis_year))
 files_ci_inc      <- here::here(dir_reg,
                                 sprintf("exposure_ci_estimates_income_%dkm_%d.parquet",
                                         exposure_buffers_km,

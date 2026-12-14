@@ -288,9 +288,8 @@ format_int_latex <- function(x) {
 # tibble
 #              conversion are decided once rather than in each caller.
 #
-#' @details    `dir` is an argument because the four call sites this replaced closed over
-# two
-#              different folder variables (cmp_dir and out_dir).
+#' @details    `dir` is passed explicitly so callers in any module can direct Parquet
+#              outputs to their own destination folder.
 #
 #' @Written_by: Marcos Paulo
 #' @Updated_on: August 2026

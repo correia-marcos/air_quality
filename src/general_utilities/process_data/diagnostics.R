@@ -929,7 +929,7 @@ station_reading_counts <- function(pollution_dir, pollutants, year, mem_gb = 8) 
 #   number of those person records. Units with no reporting station within the buffer
 #   have no share.
 #
-#   "nearest_unit", the earlier table: each station takes the education quintile of its
+#   "nearest_unit" (station-level grouping): each station takes the education quintile of
 #   nearest census unit (station_education_quintile(): units in five equal-count bins by
 #   mean schooling). A quintile's value pools its stations, sum(numerator) /
 #   sum(denominator), and total_obs is sum(denominator). Quintiles with no reporting

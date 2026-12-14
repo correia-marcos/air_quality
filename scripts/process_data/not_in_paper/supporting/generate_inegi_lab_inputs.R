@@ -64,9 +64,9 @@ poll <- arrow::open_dataset(arrow_cdmx_2023) |>
   dplyr::collect() |>
   data.table::as.data.table()
 
-# The negative half is now redundant: the city writers drop values < 0 before the hourly
-# mean. The >= 9999 half is not — CALPULALPAN reaches 79999 and sits 19.58 km from the
-# nearest metro municipality, so it clears the 3/5 km buffers but enters the 20 km one.
+# City writers drop values < 0 before hourly means; keep the >= 9999 sentinel screen
+# because CALPULALPAN reaches 79999 and sits 19.58 km from the nearest metro municipality
+# (outside 3/5 km buffers, inside the 20 km buffer).
 for (pol in c("pm25", "pm10")) {
   bad <- !is.na(poll[[pol]]) & (poll[[pol]] < 0 | poll[[pol]] >= 9999)
   if (any(bad)) {

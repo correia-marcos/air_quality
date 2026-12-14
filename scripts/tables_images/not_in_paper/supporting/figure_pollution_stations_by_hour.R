@@ -4,8 +4,8 @@
 #' @Goal: Inspect Santiago station concentrations by hour in 2013.
 #
 #' @Description: Use current cleaned observed partitions for this optional diagnostic.
-# The 35/25 comparison levels are retained from its historical annual-target diagnostic;
-# they are separate from the manuscript episode thresholds of 75/50.
+# The 35/25 comparison levels reflect WHO annual interim targets and are separate from
+# the manuscript 24-hour episode thresholds of 75/50.
 #
 #' @Summary:
 #   I. Import data.

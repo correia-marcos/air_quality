@@ -3,8 +3,8 @@
 # ============================================================================================
 #' @Goal: Functions for result comparisons.
 #
-#' @Description: Reproduces the legacy IDW and regression estimators, then quantifies how the new pipeline's
-#   results differ from them.
+#' @Description: Reproduces the legacy IDW and regression estimators, then quantifies how
+#   the new pipeline's results differ from them.
 #   Sourced by config_utils_validation_old_version.R; never sourced directly.
 #
 #' @Summary:
@@ -734,7 +734,9 @@ compare_outlier_procedure <- function(
       names(leg_raw_chk) <- tolower(names(leg_raw_chk))
       sta_col_raw <- intersect(c("station_code", "station"), names(leg_raw_chk))[1]
       if (!is.na(sta_col_raw)) leg_raw_chk[, station := .norm(get(sta_col_raw))]
-      if ("year" %in% names(leg_raw_chk)) leg_raw_chk <- leg_raw_chk[year %in% compare_years]
+      if ("year" %in% names(leg_raw_chk)) {
+        leg_raw_chk <- leg_raw_chk[year %in% compare_years]
+      }
     }
     
     comp_list <- list()

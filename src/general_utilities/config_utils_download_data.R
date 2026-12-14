@@ -3,8 +3,9 @@
 # ============================================================================================
 #' @Goal: Configuration file for setup of packages and functions used in the project
 # 
-#' @Description: This script sets up the necessary environment by checking and installing 
-# required packages and defining utility functions for all "download_data" scripts.
+#' @Description: Attaches installed packages and defines browser-automation and MERRA-2
+#   download helpers for `scripts/download_data/` recipes. Sourcing never installs
+#   packages or initiates network requests.
 # 
 #' @Date: Apr 2025
 #' @Author: Marcos Paulo
@@ -63,7 +64,9 @@ wait_ready <- function(session, timeout = 30) {
   t0 <- Sys.time()
   repeat {
     state <- try(session$execute_script("return document.readyState")[[1]], silent = TRUE)
-    if (!inherits(state, "try-error") && identical(state, "complete")) return(invisible(TRUE))
+    if (!inherits(state, "try-error") && identical(state, "complete")) {
+      return(invisible(TRUE))
+    }
     if (as.numeric(difftime(Sys.time(), t0, units = "secs")) > timeout)
       stop("Timed out waiting for page readyState=complete")
     Sys.sleep(0.2)
@@ -75,7 +78,7 @@ wait_ready <- function(session, timeout = 30) {
 #' @param by                     string; locator strategy ("css selector", "xpath", etc.)
 #' @param query                  string; selector/xpath
 #' @param timeout                integer; max seconds to wait (default 30)
-#' @param require_visible        logical; TRUE requires element to be displayed (default TRUE)
+#' @param require_visible        logical; TRUE requires visible element (default TRUE)
 #' @return     selenium element handle (on success); error on timeout
 #' @Purpose   : Explicitly wait for an element to exist (and optionally be visible).
 #' @Written_on: 05/08/2025
@@ -171,7 +174,7 @@ click_time_input <- function(session, input_id, hh, mm, pause = 0.2) {
 #' @param month            integer; default 12
 #' @param pause            numeric; seconds to pause after typing (default 0.2)
 #' @return     invisible(TRUE)
-#' @Purpose  : Convenience wrapper: force-type the end date (e.g., "31-12-year") into #endDate.
+#' @Purpose  : Convenience wrapper: type the end date (e.g., "31-12-year") into #endDate.
 #' @Written_on: 05/08/2025
 #' @Written_by: Marcos Paulo
 # --------------------------------------------------------------------------------------------
@@ -209,8 +212,8 @@ click_set_period <- function(session,
 #' @param session           selenium::SeleniumSession; active browser session
 #' @param timeout_btn       integer; seconds to wait for the Excel control (default 30)
 #' @return     invisible(TRUE); raises if not clickable
-#' @Purpose  : Reliably click the Excel export control. Tries the inner <a> first; falls back
-#              to JS scroll + click on the container. Retries a few times for overlays.
+#' @Purpose  : Click the Excel export control. Tries the inner <a> first, then falls back
+#              to JS scroll + click on the container, retrying across transient overlays.
 #' @Written_on: 05/08/2025
 #' @Written_by: Marcos Paulo
 # --------------------------------------------------------------------------------------------
@@ -248,7 +251,7 @@ robust_click_excel <- function(session, timeout_btn = 30) {
 # Function: wait_for_download
 #' @param dir               string; directory to watch
 #' @param pattern           string; regex for final filename (default "\\.xlsx$")
-#' @param quiet_sec         integer; seconds with no size change to deem "finished" (default 2)
+#' @param quiet_sec         integer; seconds without size change to finish (default 2)
 #' @param timeout           integer; max seconds to wait (default 180)
 #' @return     string; full path of the newest completed file
 #' @Purpose   : Wait until a new download appears in `dir` and finishes (no .part/.tmp).
@@ -256,8 +259,10 @@ robust_click_excel <- function(session, timeout_btn = 30) {
 #' @Written_by: Marcos Paulo
 # --------------------------------------------------------------------------------------------
 wait_for_download <- function(dir, pattern = "\\.xlsx$", quiet_sec = 2, timeout = 180) {
-  .Deprecated("wait_for_new_download",
-              msg = "Use wait_for_new_download(dir, before = list.files(dir, pattern, TRUE)).")
+  .Deprecated(
+    "wait_for_new_download",
+    msg = "Use wait_for_new_download(dir, before = list.files(dir, pattern, TRUE))."
+  )
   before <- list.files(dir, pattern = pattern, full.names = TRUE)
   wait_for_new_download(dir, before = before,
                         pattern = pattern, quiet_sec = quiet_sec, timeout = timeout)
@@ -341,7 +346,7 @@ sanitize_name <- function(x) {
 
 # --------------------------------------------------------------------------------------------
 # Function: generate_merra2_urls
-#' @param        start_date is a Date or character (YYYY-MM-DD) referring to the beginning date
+#' @param        start_date Date or character (YYYY-MM-DD) for the start date.
 #' @param        end_date is a Date or character (YYYY-MM-DD) referring to the end date
 #' @param        dataset_version is a character (e.g. "M2T1NXAER.5.12.4") referring to the
 #                MERRA2 version version and type of archive
@@ -403,8 +408,10 @@ generate_merra2_urls <- function(start_date,
 #                        [optional if using ~/.netrc]
 #' @param      overwrite is a logical term, whether to overwrite existing files
 #' @return     logical vector indicating success (TRUE) or failure (FALSE)
-#' @Purpose  : This function make the download of files using curl::curl_download() + .netrc
-#              (or basic auth) to fetch each URL - this is required for Earthdata - NASA files
+#' @Purpose  : Download files via curl::curl_download() with ~/.netrc or basic auth.
+#' @details  External NASA Earthdata authentication intentionally reads the user's
+#            home-directory `~/.netrc` (outside the repo so credentials are never stored
+#            in the workspace) or falls back to `EARTHDATA_USER`/`EARTHDATA_PASS`.
 #' @Written_on: 05/04/2025
 #' @Written_by: Marcos Paulo
 # --------------------------------------------------------------------------------------------
@@ -416,9 +423,7 @@ download_merra2_files <- function(urls,
   # Prepare directory
   fs::dir_create(dest_dir)
   
-  # Set up a curl handle for authentication
-  #    Preferred: credentials in ~/.netrc
-  #    Fallback: explicit user:pass with basic auth
+  # Authenticate via ~/.netrc (external user credential store) or explicit basic auth.
   h <- curl::new_handle()
   if (file.exists(path.expand("~/.netrc"))) {
     curl::handle_setopt(h, netrc = TRUE)
@@ -427,7 +432,10 @@ download_merra2_files <- function(urls,
                         userpwd   = paste0(user, ":", pass),
                         httpauth  = 1)      # CURLAUTH_BASIC
   } else {
-    stop("No Earthdata credentials found.  Please set EARTHDATA_USER/PASS or create ~/.netrc.")
+    stop(paste(
+      "No Earthdata credentials found.",
+      "Please set EARTHDATA_USER/PASS or create ~/.netrc."
+    ))
   }
   
   # Download loop

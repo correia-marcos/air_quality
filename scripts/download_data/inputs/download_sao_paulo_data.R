@@ -91,6 +91,7 @@ census_source <- sao_paulo_acquire_census_2010()
 # ==========================================================================================
 # III: Check acquisition outputs
 # ==========================================================================================
+# Collect returned source paths and download logs for quick session inspection
 acquisition_results <- list(
   municipality_source = municipality_source,
   tract_source = tract_source,

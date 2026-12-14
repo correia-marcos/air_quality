@@ -24,13 +24,13 @@
 # Function: .who_24h_targets
 #
 #' @param pollutant string; "pm10" or "pm25".
-#'
+#
 #' @return    Named numeric vector c(it1, it2) in µg/m³.
-#'
+#
 #' @details   WHO 2021 24-hour interim targets — the values the paper's Figure 1 draws.
-#'            Same numbers as who_it in process_data/idw_exposure.R; restated here so the
-#'            plot stage does not source a process module.
-#'
+#             Same numbers as who_it in process_data/idw_exposure.R; restated here so the
+#             plot stage does not source a process module.
+#
 #' @Written_on : August 2026
 #' @Written_by : Marcos Paulo
 # --------------------------------------------------------------------------------------------
@@ -47,18 +47,18 @@
 # Function: .read_city_values
 #
 #' @param city_data named list; names become legend labels (list order = legend order),
-#'                 values are either a path to an Arrow dataset directory (string) or a
-#'                 data.frame holding a column named after `pollutant`.
+#                  values are either a path to an Arrow dataset directory (string) or a
+#                  data.frame holding a column named after `pollutant`.
 #' @param pollutant string; the column to pull from each element.
 #' @param year      integer or NULL; row filter, applied only to dataset-path inputs.
-#'
+#
 #' @return    data.frame with columns city (factor, list order) and value (numeric,
-#'            non-missing values only).
-#'
+#             non-missing values only).
+#
 #' @details   One reader for both figure functions, so densities and exceedance shares
-#'            are always computed on exactly the same observations. Outlier-flagged
-#'            hours are already NA in the metro_clean panels and drop out here.
-#'
+#             are always computed on exactly the same observations. Outlier-flagged
+#             hours are already NA in the metro_clean panels and drop out here.
+#
 #' @Written_on : August 2026
 #' @Written_by : Marcos Paulo
 # --------------------------------------------------------------------------------------------
@@ -90,43 +90,43 @@
 #' @param pollutant       string; "pm10" or "pm25" — the column to plot.
 #' @param year            integer or NULL; restrict dataset-path inputs to one year.
 #' @param it1_value       numeric; position of the WHO IT1 line in µg/m³. NULL = the WHO
-#'                        24-hour default for the pollutant (150 pm10 / 75 pm25).
+#                         24-hour default for the pollutant (150 pm10 / 75 pm25).
 #' @param it2_value       numeric; position of the WHO IT2 line in µg/m³. NULL = the WHO
-#'                        24-hour default (100 pm10 / 50 pm25).
+#                         24-hour default (100 pm10 / 50 pm25).
 #' @param x_max           numeric or NULL; right edge of the x axis, and the right edge of
-#'                        the density evaluation grid. The bandwidth still comes from all
-#'                        of a city's values; only the grid is bounded, so the mass beyond
-#'                        x_max is estimated but not drawn. NULL uses the data range.
+#                         the density evaluation grid. The bandwidth still comes from all
+#                         of a city's values; only the grid is bounded, so the mass beyond
+#                         x_max is estimated but not drawn. NULL uses the data range.
 #' @param pollutant_label string; x-axis label. Default "PM10 (µg/m³)" / "PM2.5 (µg/m³)".
 #' @param city_colours    named character vector or NULL; city -> colour. NULL = the Set1
-#'                        brewer palette. Names must match city_data's names exactly
-#'                        (accents included).
+#                         brewer palette. Names must match city_data's names exactly
+#                         (accents included).
 #' @param city_linetypes  named character vector or NULL; city -> linetype ("solid",
-#'                        "dashed", "dotdash", ...). NULL = every curve solid and no
-#'                        linetype scale.
+#                         "dashed", "dotdash", ...). NULL = every curve solid and no
+#                         linetype scale.
 #' @param fill_alpha      numeric in [0, 1]; transparency of the density fill. 0 draws
-#'                        line-only curves and line-only legend keys.
+#                         line-only curves and line-only legend keys.
 #' @param legend_position string; passed to theme(legend.position = ...).
-#'
+#
 #' @return    A ggplot, invisibly; printed when the session is interactive. Nothing is
-#'            written to disk.
-#'
+#             written to disk.
+#
 #' @details   The paper's Figure 1: one density curve per metropolitan area on a shared
-#'            axis with the WHO 24-hour interim targets as dashed lines. The bandwidth
-#'            is ggplot2's default (bw.nrd0, Silverman's rule of thumb), the kernel is
-#'            Gaussian, and each curve is an unweighted station-hour density: stations
-#'            with more valid hours contribute more mass, and every city's curve
-#'            integrates to 1. The curves are evaluated with stats::density() on a grid
-#'            bounded by x_max rather than by geom_density(), which spans the panel-wide
-#'            data range: one 79,999 µg/m³ station-hour makes that range 80,002 wide, and
-#'            at a grid spacing ~150x the bandwidth R's FFT convolution stops
-#'            renormalising and inflates every curve by two orders of magnitude. Bounding
-#'            the grid keeps the spacing near the bandwidth and the y scale correct.
-#'            The published figure's look — Santiago red, the other
-#'            three black and told apart by linetype, no fill — is a caller choice,
-#'            set through city_colours / city_linetypes / fill_alpha in
-#'            figure_kernel_distributions.R, not a default of this function.
-#'
+#             axis with the WHO 24-hour interim targets as dashed lines. The bandwidth
+#             is ggplot2's default (bw.nrd0, Silverman's rule of thumb), the kernel is
+#             Gaussian, and each curve is an unweighted station-hour density: stations
+#             with more valid hours contribute more mass, and every city's curve
+#             integrates to 1. The curves are evaluated with stats::density() on a grid
+#             bounded by x_max rather than by geom_density(), which spans the panel-wide
+#             data range: one 79,999 µg/m³ station-hour makes that range 80,002 wide, and
+#             at a grid spacing ~150x the bandwidth R's FFT convolution stops
+#             renormalising and inflates every curve by two orders of magnitude. Bounding
+#             the grid keeps the spacing near the bandwidth and the y scale correct.
+#             The published figure's look — Santiago red, the other
+#             three black and told apart by linetype, no fill — is a caller choice,
+#             set through city_colours / city_linetypes / fill_alpha in
+#             figure_kernel_distributions.R, not a default of this function.
+#
 #' @Written_on : August 2026
 #' @Written_by : Marcos Paulo
 # --------------------------------------------------------------------------------------------
@@ -236,19 +236,19 @@ plot_kernel_density_by_city <- function(city_data,
 #' @param it2_value       numeric; NULL = the WHO 24-hour default.
 #' @param pollutant_label string; panel title. Default "PM10 (µg/m³)" / "PM2.5 (µg/m³)".
 #' @param legend_position string; passed to theme(legend.position = ...). Mirrors
-#'                        plot_kernel_density_by_city()'s knob so the two figures can
-#'                        move their legends together.
-#'
+#                         plot_kernel_density_by_city()'s knob so the two figures can
+#                         move their legends together.
+#
 #' @return    A ggplot, invisibly; printed when the session is interactive. Nothing is
-#'            written to disk.
-#'
+#             written to disk.
+#
 #' @details   Companion to the density figure: the share of valid station-hours at or
-#'            above each WHO 24-hour target, which the density tails show only
-#'            qualitatively. Bars reuse the density figure's IT line colours so the two
-#'            artefacts read as one family. The shares nest — IT2 is the stricter
-#'            target, so share ≥ IT2 is at least share ≥ IT1 — and percentages are
-#'            printed on the bars because most cities sit near zero.
-#'
+#             above each WHO 24-hour target, which the density tails show only
+#             qualitatively. Bars reuse the density figure's IT line colours so the two
+#             artefacts read as one family. The shares nest — IT2 is the stricter
+#             target, so share ≥ IT2 is at least share ≥ IT1 — and percentages are
+#             printed on the bars because most cities sit near zero.
+#
 #' @Written_on : August 2026
 #' @Written_by : Marcos Paulo
 # --------------------------------------------------------------------------------------------

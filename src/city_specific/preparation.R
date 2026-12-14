@@ -1,9 +1,38 @@
-# Offline stage adapters. Transformations remain in the city modules.
+# ========================================================================================
+# IDB: Air monitoring — offline city preparation stage adapters
+# ========================================================================================
+#' @Goal: Adapt each city's four offline processing stages to the common target contract.
+#
+#' @Description: Provides thin stage adapters for geography, station filtering, hourly
+#   pollution Parquet building, and census harmonization across Bogotá, Mexico City,
+#   Santiago, and São Paulo. Each adapter validates inputs, delegates scientific logic to
+#   src/city_specific/<city>.R, writes canonical interim checkpoints, and returns verified
+#   output paths.
+#
+#' @Summary:
+#   1.  bogota_prepare_geography        9.  bogota_prepare_pollution
+#   2.  cdmx_prepare_geography          10. cdmx_prepare_pollution
+#   3.  santiago_prepare_geography      11. santiago_prepare_pollution
+#   4.  sao_paulo_prepare_geography     12. sao_paulo_prepare_pollution
+#   5.  bogota_prepare_stations         13. bogota_prepare_census
+#   6.  cdmx_prepare_stations           14. cdmx_prepare_census
+#   7.  santiago_prepare_stations       15. santiago_prepare_census
+#   8.  sao_paulo_prepare_stations      16. sao_paulo_prepare_census
+#
+#' @Date: December 2026
+#' @Author: Marcos Paulo
+# ========================================================================================
 
-#' @param cfg City configuration.
-#' @param inputs Named preserved geographic sources.
-#' @param quiet Suppress progress messages.
-#' @return The two named 2018 geographic files: metropolitan area and census tracts.
+# ----------------------------------------------------------------------------------------
+# Function: bogota_prepare_geography
+#
+#' @param cfg    list; Bogotá configuration.
+#' @param inputs named character; preserved 2018 geographic archives and locality layer.
+#' @param quiet  logical; suppress progress messages.
+#' @return Named paths to the 2018 metropolitan area and census-tract GeoPackages.
+#' @details Prepares Bogotá's 2018 metro area and urban/rural tract layers offline via
+#   bogota_prepare_metro_area() and writes them with write_geopackage().
+# ----------------------------------------------------------------------------------------
 bogota_prepare_geography <- function(cfg, inputs, quiet = FALSE) {
   expected <- basename(city_processing_inputs("bogota", cfg)$geography)
   processing_files(inputs, "Bogotá geography sources")
@@ -25,10 +54,16 @@ bogota_prepare_geography <- function(cfg, inputs, quiet = FALSE) {
   processing_files(files)
 }
 
-#' @param cfg City configuration.
-#' @param inputs Named preserved geographic sources.
-#' @param quiet Suppress progress messages.
-#' @return Municipality and AGEB geographic files.
+# ----------------------------------------------------------------------------------------
+# Function: cdmx_prepare_geography
+#
+#' @param cfg    list; Mexico City configuration.
+#' @param inputs named character; preserved INEGI 2024 geographic archive.
+#' @param quiet  logical; suppress progress messages.
+#' @return Named paths to the municipality and AGEB GeoPackages.
+#' @details Extracts Mexico City's metropolitan municipalities and AGEBs offline via
+#   cdmx_prepare_metro_area() and saves both GeoPackages.
+# ----------------------------------------------------------------------------------------
 cdmx_prepare_geography <- function(cfg, inputs, quiet = FALSE) {
   processing_files(inputs, "CDMX geographic sources")
   files <- city_geographic_outputs("cdmx", cfg)
@@ -41,10 +76,16 @@ cdmx_prepare_geography <- function(cfg, inputs, quiet = FALSE) {
   processing_files(files)
 }
 
-#' @param cfg City configuration.
-#' @param inputs Named preserved geographic sources.
-#' @param quiet Suppress progress messages.
-#' @return The 2017 census zones.
+# ----------------------------------------------------------------------------------------
+# Function: santiago_prepare_geography
+#
+#' @param cfg    list; Santiago configuration.
+#' @param inputs named character; preserved 2017 ArcGIS GeoJSON and count files.
+#' @param quiet  logical; suppress progress messages.
+#' @return Named path to the 2017 Gran Santiago census-zone GeoPackage.
+#' @details Builds Gran Santiago's 2017 census zones offline via
+#   santiago_prepare_metro_area_2017() and saves the GeoPackage.
+# ----------------------------------------------------------------------------------------
 santiago_prepare_geography <- function(cfg, inputs, quiet = FALSE) {
   processing_files(inputs, "Santiago geographic sources")
   files <- city_geographic_outputs("santiago", cfg)
@@ -55,10 +96,16 @@ santiago_prepare_geography <- function(cfg, inputs, quiet = FALSE) {
   processing_files(files)
 }
 
-#' @param cfg City configuration.
-#' @param inputs Named preserved geographic sources.
-#' @param quiet Suppress progress messages.
-#' @return Municipalities and weighting areas for 2010.
+# ----------------------------------------------------------------------------------------
+# Function: sao_paulo_prepare_geography
+#
+#' @param cfg    list; São Paulo configuration.
+#' @param inputs named character; preserved 2010 municipality ZIP and weighting-area RDS.
+#' @param quiet  logical; suppress progress messages.
+#' @return Named paths to the 2010 municipality and weighting-area GeoPackages.
+#' @details Prepares São Paulo's 2010 municipalities and weighting areas offline via
+#   sao_paulo_prepare_metro_area() and sao_paulo_prepare_weighting_areas().
+# ----------------------------------------------------------------------------------------
 sao_paulo_prepare_geography <- function(cfg, inputs, quiet = FALSE) {
   processing_files(inputs, "São Paulo geographic sources")
   files <- city_geographic_outputs("sao_paulo", cfg)
@@ -72,11 +119,17 @@ sao_paulo_prepare_geography <- function(cfg, inputs, quiet = FALSE) {
   processing_files(files)
 }
 
-#' @param cfg City configuration.
-#' @param inputs Station locations and metadata sources.
-#' @param geography Upstream geographic files.
-#' @param quiet Suppress progress messages.
-#' @return The 2018 filtered-station product.
+# ----------------------------------------------------------------------------------------
+# Function: bogota_prepare_stations
+#
+#' @param cfg       list; Bogotá configuration.
+#' @param inputs    named character; station locations CSV and metadata folder.
+#' @param geography named character; upstream geographic GeoPackage paths.
+#' @param quiet     logical; suppress progress messages.
+#' @return Named path to the 2018 buffered-station GeoPackage.
+#' @details Filters RMCAB/SISAIRE stations within cfg$station_buffer_km of the 2018 metro
+#   boundary using bogota_filter_stations_in_metro().
+# ----------------------------------------------------------------------------------------
 bogota_prepare_stations <- function(cfg, inputs, geography, quiet = FALSE) {
   processing_files(inputs, "station sources")
   processing_files(geography, "geography")
@@ -90,11 +143,17 @@ bogota_prepare_stations <- function(cfg, inputs, geography, quiet = FALSE) {
   processing_files(files)
 }
 
-#' @param cfg City configuration, including the station-name corrections.
-#' @param inputs Station location source.
-#' @param geography Upstream AGEB and municipality geography.
-#' @param quiet Suppress progress messages.
-#' @return Filtered stations using the original name corrections and 20 km buffer.
+# ----------------------------------------------------------------------------------------
+# Function: cdmx_prepare_stations
+#
+#' @param cfg       list; Mexico City configuration, including station-name corrections.
+#' @param inputs    named character; station location CSV source.
+#' @param geography named character; upstream AGEB and municipality GeoPackage paths.
+#' @param quiet     logical; suppress progress messages.
+#' @return Named path to the filtered-station GeoPackage.
+#' @details Applies cdmx_correct_station_names() and selects stations within
+#   cfg$station_buffer_km of the dissolved metropolitan boundary.
+# ----------------------------------------------------------------------------------------
 cdmx_prepare_stations <- function(cfg, inputs, geography, quiet = FALSE) {
   processing_files(inputs, "station sources")
   processing_files(geography, "geography")
@@ -109,11 +168,17 @@ cdmx_prepare_stations <- function(cfg, inputs, geography, quiet = FALSE) {
   processing_files(files)
 }
 
-#' @param cfg City configuration.
-#' @param inputs Station metadata source.
-#' @param geography Upstream geography; station selection uses 2017 zones.
-#' @param quiet Suppress progress messages.
-#' @return Stations selected using the 2017 geographic definition.
+# ----------------------------------------------------------------------------------------
+# Function: santiago_prepare_stations
+#
+#' @param cfg       list; Santiago configuration.
+#' @param inputs    named character; SINCA station metadata CSV.
+#' @param geography named character; upstream 2017 census-zone GeoPackage.
+#' @param quiet     logical; suppress progress messages.
+#' @return Named path to the filtered 2017 station GeoPackage.
+#' @details Selects SINCA monitoring stations within cfg$station_buffer_km of the 2017
+#   Gran Santiago zones via santiago_filter_stations_in_metro().
+# ----------------------------------------------------------------------------------------
 santiago_prepare_stations <- function(cfg, inputs, geography, quiet = FALSE) {
   processing_files(inputs, "station sources")
   processing_files(geography, "geography")
@@ -126,11 +191,17 @@ santiago_prepare_stations <- function(cfg, inputs, geography, quiet = FALSE) {
   processing_files(files)
 }
 
-#' @param cfg City configuration.
-#' @param inputs Station metadata source.
-#' @param geography Upstream municipality, tract and weighting-area geography.
-#' @param quiet Suppress progress messages.
-#' @return Filtered stations within the municipal metropolitan buffer.
+# ----------------------------------------------------------------------------------------
+# Function: sao_paulo_prepare_stations
+#
+#' @param cfg       list; São Paulo configuration.
+#' @param inputs    named character; CETESB station metadata CSV.
+#' @param geography named character; upstream 2010 municipality GeoPackage.
+#' @param quiet     logical; suppress progress messages.
+#' @return Named path to the filtered 2010 station GeoPackage.
+#' @details Selects CETESB monitoring stations within cfg$station_buffer_km of the 2010
+#   metropolitan municipalities via sp_filter_stations_in_metro().
+# ----------------------------------------------------------------------------------------
 sao_paulo_prepare_stations <- function(cfg, inputs, geography, quiet = FALSE) {
   processing_files(inputs, "station sources")
   processing_files(geography, "geography")
@@ -143,11 +214,17 @@ sao_paulo_prepare_stations <- function(cfg, inputs, geography, quiet = FALSE) {
   processing_files(files)
 }
 
-#' @param cfg City configuration.
-#' @param inputs RMCAB and SISAIRE source directories.
-#' @param stations Upstream filtered stations, with the 2018 selection canonical.
-#' @param quiet Suppress progress messages.
-#' @return Partitioned dataset and the RMCAB/SISAIRE comparison sidecar directory.
+# ----------------------------------------------------------------------------------------
+# Function: bogota_prepare_pollution
+#
+#' @param cfg      list; Bogotá configuration.
+#' @param inputs   named character; RMCAB and SISAIRE source directories.
+#' @param stations named character; upstream filtered-station GeoPackage.
+#' @param quiet    logical; suppress progress messages.
+#' @return Validated paths to the year-partitioned dataset and RMCAB/SISAIRE sidecar.
+#' @details Builds Bogotá's harmonized hourly Parquet dataset via
+#   bogota_process_stations_data_to_parquet() and checks output completeness.
+# ----------------------------------------------------------------------------------------
 bogota_prepare_pollution <- function(cfg, inputs, stations, quiet = FALSE) {
   processing_files(inputs, "pollution sources")
   processing_files(stations, "filtered stations")
@@ -160,11 +237,17 @@ bogota_prepare_pollution <- function(cfg, inputs, stations, quiet = FALSE) {
   city_pollution_outputs("bogota", cfg)
 }
 
-#' @param cfg City configuration, including processing years.
-#' @param inputs Primary and supplementary pollution source directories.
-#' @param stations Upstream filtered stations.
-#' @param quiet Suppress progress messages.
-#' @return Complete year-partitioned dataset path, without serializing an Arrow handle.
+# ----------------------------------------------------------------------------------------
+# Function: cdmx_prepare_pollution
+#
+#' @param cfg      list; Mexico City configuration, including processing years.
+#' @param inputs   named character; primary and supplementary pollution directories.
+#' @param stations named character; upstream filtered-station GeoPackage.
+#' @param quiet    logical; suppress progress messages.
+#' @return Validated paths to the year-partitioned dataset and source-manifest CSVs.
+#' @details Merges primary and supplementary SINAICA sources via
+#   cdmx_merge_pollution_data() with source metadata retained.
+# ----------------------------------------------------------------------------------------
 cdmx_prepare_pollution <- function(cfg, inputs, stations, quiet = FALSE) {
   processing_files(inputs, "pollution sources")
   processing_files(stations, "filtered stations")
@@ -177,11 +260,17 @@ cdmx_prepare_pollution <- function(cfg, inputs, stations, quiet = FALSE) {
   city_pollution_outputs("cdmx", cfg)
 }
 
-#' @param cfg City configuration, including processing years.
-#' @param inputs Pollution source directory.
-#' @param stations Upstream filtered stations.
-#' @param quiet Suppress progress messages.
-#' @return Complete year-partitioned dataset path.
+# ----------------------------------------------------------------------------------------
+# Function: santiago_prepare_pollution
+#
+#' @param cfg      list; Santiago configuration, including processing years.
+#' @param inputs   named character; SINCA pollution source directory.
+#' @param stations named character; upstream filtered-station GeoPackage.
+#' @param quiet    logical; suppress progress messages.
+#' @return Validated path to the year-partitioned hourly Parquet dataset.
+#' @details Builds Santiago's harmonized hourly Parquet dataset via
+#   santiago_process_stations_data_to_parquet() and checks output completeness.
+# ----------------------------------------------------------------------------------------
 santiago_prepare_pollution <- function(cfg, inputs, stations, quiet = FALSE) {
   processing_files(inputs, "pollution sources")
   processing_files(stations, "filtered stations")
@@ -193,11 +282,17 @@ santiago_prepare_pollution <- function(cfg, inputs, stations, quiet = FALSE) {
   city_pollution_outputs("santiago", cfg)
 }
 
-#' @param cfg City configuration, including processing years.
-#' @param inputs Pollution source directory.
-#' @param stations Upstream filtered stations.
-#' @param quiet Suppress progress messages.
-#' @return Complete year-partitioned dataset path.
+# ----------------------------------------------------------------------------------------
+# Function: sao_paulo_prepare_pollution
+#
+#' @param cfg      list; São Paulo configuration, including processing years.
+#' @param inputs   named character; CETESB pollution source directory.
+#' @param stations named character; upstream filtered-station GeoPackage.
+#' @param quiet    logical; suppress progress messages.
+#' @return Validated path to the year-partitioned hourly Parquet dataset.
+#' @details Builds São Paulo's harmonized hourly Parquet dataset via
+#   sp_process_stations_data_to_parquet() and checks output completeness.
+# ----------------------------------------------------------------------------------------
 sao_paulo_prepare_pollution <- function(cfg, inputs, stations, quiet = FALSE) {
   processing_files(inputs, "pollution sources")
   processing_files(stations, "filtered stations")
@@ -209,11 +304,17 @@ sao_paulo_prepare_pollution <- function(cfg, inputs, stations, quiet = FALSE) {
   city_pollution_outputs("sao_paulo", cfg)
 }
 
-#' @param cfg City configuration.
-#' @param inputs Preserved 2018 census directory.
-#' @param geography Unused: Bogota census preparation selects municipality codes.
-#' @param quiet Suppress progress messages.
-#' @return The extracted 2018 checkpoint and the individual and collapsed census files.
+# ----------------------------------------------------------------------------------------
+# Function: bogota_prepare_census
+#
+#' @param cfg       list; Bogotá configuration.
+#' @param inputs    named character; preserved 2018 census directory.
+#' @param geography unused; Bogotá census preparation selects municipality codes directly.
+#' @param quiet     logical; suppress progress messages.
+#' @return Validated paths to extracted 2018 files and individual/collapsed Parquets.
+#' @details Extracts and harmonizes DANE CNPV 2018 microdata via
+#   bogota_filter_census_2018() and bogota_harmonize_census_2018_data().
+# ----------------------------------------------------------------------------------------
 bogota_prepare_census <- function(cfg, inputs, geography = NULL, quiet = FALSE) {
   preflight_census_inputs("bogota", inputs)
   extracted_dir <- here::here(cfg$out_dir, "census_extracted", "bogota", "CNPV_2018")
@@ -228,11 +329,17 @@ bogota_prepare_census <- function(cfg, inputs, geography = NULL, quiet = FALSE) 
     census_2018_collapsed = here::here(out_dir, "census_2018_metro_collapsed.parquet")))
 }
 
-#' @param cfg City configuration.
-#' @param inputs Preserved extended 2020 census directory.
-#' @param geography Unused: census preparation selects municipality codes.
-#' @param quiet Suppress progress messages.
-#' @return Extracted checkpoints and individual/collapsed census files.
+# ----------------------------------------------------------------------------------------
+# Function: cdmx_prepare_census
+#
+#' @param cfg       list; Mexico City configuration.
+#' @param inputs    named character; preserved extended 2020 census directory.
+#' @param geography unused; census preparation selects municipality codes directly.
+#' @param quiet     logical; suppress progress messages.
+#' @return Validated paths to extracted checkpoints and individual/collapsed Parquets.
+#' @details Extracts and harmonizes INEGI 2020 extended census microdata via
+#   mexico_filter_census() and mexico_harmonize_census_data(), verifying archive counts.
+# ----------------------------------------------------------------------------------------
 cdmx_prepare_census <- function(cfg, inputs, geography = NULL, quiet = FALSE) {
   preflight_census_inputs("cdmx", inputs)
   extracted_dir <- here::here(cfg$out_dir, "census_extracted", "cdmx", "CPV2020_EXTENDED")
@@ -252,11 +359,17 @@ cdmx_prepare_census <- function(cfg, inputs, geography = NULL, quiet = FALSE) {
     collapsed = here::here(out_dir, "collapse_metro_area_2020.parquet")))
 }
 
-#' @param cfg City configuration.
-#' @param inputs Preserved 2017 census database.
-#' @param geography Upstream 2017 census zones.
-#' @param quiet Suppress progress messages.
-#' @return The 2017 census products and the reproducible database working copy.
+# ----------------------------------------------------------------------------------------
+# Function: santiago_prepare_census
+#
+#' @param cfg       list; Santiago configuration.
+#' @param inputs    named character; preserved 2017 census DuckDB path.
+#' @param geography named character; upstream 2017 census-zone GeoPackage.
+#' @param quiet     logical; suppress progress messages.
+#' @return Validated paths to the database working copy and individual/collapsed Parquets.
+#' @details Copies the preserved censo2017 database into work_dir and harmonizes 2017
+#   census microdata matched to Gran Santiago zones via santiago_process_census_2017().
+# ----------------------------------------------------------------------------------------
 santiago_prepare_census <- function(cfg, inputs, geography, quiet = FALSE) {
   preflight_census_inputs("santiago", inputs)
   processing_files(geography, "geography")
@@ -272,11 +385,17 @@ santiago_prepare_census <- function(cfg, inputs, geography, quiet = FALSE) {
     collapsed_2017 = here::here(out_2017, "census_collapsed_2017.parquet")))
 }
 
-#' @param cfg City configuration.
-#' @param inputs Preserved population Parquet.
-#' @param geography Upstream 2010 weighting areas.
-#' @param quiet Suppress progress messages.
-#' @return Both individual and collapsed 2010 census products.
+# ----------------------------------------------------------------------------------------
+# Function: sao_paulo_prepare_census
+#
+#' @param cfg       list; São Paulo configuration.
+#' @param inputs    named character; preserved 2010 population Parquet.
+#' @param geography named character; upstream 2010 weighting-area GeoPackage.
+#' @param quiet     logical; suppress progress messages.
+#' @return Validated paths to individual and collapsed 2010 census Parquets.
+#' @details Harmonizes IBGE 2010 population microdata matched to São Paulo weighting areas
+#   via sp_process_census_2010(), returning file paths without holding records in RAM.
+# ----------------------------------------------------------------------------------------
 sao_paulo_prepare_census <- function(cfg, inputs, geography, quiet = FALSE) {
   processing_files(inputs, "census sources")
   processing_files(geography, "geography")

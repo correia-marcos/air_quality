@@ -3,8 +3,9 @@
 # ============================================================================================
 #' @Goal: Configuration file for setup of packages and functions used in the project
 # 
-#' @Description: This script sets up the necessary environment by checking and installing 
-# required packages and defining utility functions for all "process_data" scripts.
+#' @Description: Attaches installed packages, pins the s2 geometry engine, and sources
+#   shared processing modules for all `scripts/process_data/` recipes. Sourcing never
+#   installs packages or runs analysis.
 # 
 #' @Date: Nov 2024
 #' @Author: Marcos Paulo

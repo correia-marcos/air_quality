@@ -25,7 +25,7 @@ source(here::here("src", "general_utilities", "process_data", "geo_ids.R"))
 source(here::here("src", "city_specific", "registry.R"))
 load_city_modules()
 
-# Use the same source and destination as the former download-recipe branch.
+# Read the preserved 2024 cartography archive and write to the interim geospatial folder.
 file_geography <- here::here(santiago_cfg$dl_dir, "metro_area",
                              "Cartografia_censo2024_Pais.zip")
 file_output    <- here::here(santiago_cfg$out_dir, "geospatial_data", "santiago",

@@ -1,16 +1,16 @@
 # ============================================================================================
 # IDB: Air monitoring — Bogotá module
 # ============================================================================================
-#' @Goal  : Bogotá-specific parameters, download/process wrappers, and any site-specific code
+#' @Goal  : Bogotá-specific parameters, download/process wrappers, and site code
 #' @Date   : Aug 2025
 #' @Author : Marcos Paulo
 # Source src/city_specific/registry.R before this module.
 # The calling recipe sources its other helpers; this module loads its dplyr requirement.
-# 
+#
 # Others obs:
 # Definition of the metropolitan area comes from SDP (2022):
-# — Secretaría Distrital de Planeacion (2022). Bogotá región: Un solo territorio. Dirección de 
-# Integración Regional, Nacional e Internacional.
+# — Secretaría Distrital de Planeacion (2022). Bogotá región: Un solo territorio.
+# Dirección de Integración Regional, Nacional e Internacional.
 # ============================================================================================
 
 # Package required by this module's data transformations and %>% calls.
@@ -44,9 +44,10 @@ bogota_cfg <- list(
     "Fusagasugá", "Gachancipá", "La Calera", "Madrid", "Mosquera", "Sibaté", "Soacha",
     "Sopó", "Subachoque", "Tabio", "Tenjo", "Tocancipá", "Zipaquirá"),
   city_code_metro = c(
-    "25099", "25126", "25214", "25269", "25286", "25295", "25377", "25430", "25758", "25769",
-    "25785", "25799", "25817", "25899", "11001", "25754", "25175", "25260", "25473", "25740",
-    "25290"),
+    "25099", "25126", "25214", "25269", "25286", "25295", "25377", "25430",
+    "25758", "25769", "25785", "25799", "25817", "25899", "11001", "25754",
+    "25175", "25260", "25473", "25740", "25290"
+  ),
   station_nme_map = c("Centro de alto rendimiento" = "Centro de Alto Rendimiento",
                       "Las Ferias"                 = "Las Ferias",
                       "Carvajal-Sevillana"         = "Carvajal-Sevillana"),
@@ -82,7 +83,7 @@ bogota_cfg <- list(
 #' @param quiet Suppress progress messages.
 #' @return Named paths to preserved files; no geographic preparation or derived output.
 #' @details Acquisition only. Existing files are left unchanged unless overwrite is TRUE.
-#' Download explicitly before running processing; processing never calls this function.
+#   Download explicitly before running processing; processing never calls this function.
 bogota_download_geography <- function(
     zip_names = c("SHP_MGN2005_COLOMBIA.zip", "SHP_MGN2018_INTGRD_MPIO.zip",
                   "SHP_MGN2018_INTGRD_MANZ.zip", "SHP_MGN2018_INTGRD_SECCR.zip"),
@@ -122,7 +123,7 @@ bogota_download_geography <- function(
 # ----------------------------------------------------------------------------------------
 # Function: bogota_prepare_metro_area
 #' @param source_zips Local DANE archives: one for 2005 or 2018 municipalities;
-#' two (MANZ and SECCR) for 2018 tracts. Paths are consumed exactly as supplied.
+#   two (MANZ and SECCR) for 2018 tracts. Paths are consumed exactly as supplied.
 #' @param level Geographic level: mpio, depto, manzana, or mpio_localidad.
 #' @param mgn_year Geographic vintage: 2005 or 2018.
 #' @param municipality_codes Metropolitan municipality codes to retain.
@@ -130,9 +131,9 @@ bogota_download_geography <- function(
 #' @param quiet Suppress progress messages.
 #' @return An sf object. No downloads or saved analytical outputs.
 #' @details Reads preserved archives into temporary extraction folders. Municipality and
-#' locality preparation retains GEO_ID; tracts combine the original urban/rural classes.
-#' Provider CRS, identifiers, membership and clipping rules are preserved. Use
-#' write_geopackage() separately to save the result. Missing sources are an error.
+#   locality preparation retains GEO_ID; tracts combine the original urban/rural classes.
+#   Provider CRS, identifiers, membership and clipping rules are preserved. Use
+#   write_geopackage() separately to save the result. Missing sources are an error.
 bogota_prepare_metro_area <- function(source_zips,
     level = c("mpio", "depto", "manzana", "mpio_localidad"),
     mgn_year = c(2018, 2005), municipality_codes = bogota_cfg$city_code_metro,
@@ -162,7 +163,7 @@ bogota_prepare_metro_area <- function(source_zips,
   # Prepare the requested geographic level.
   # ---------------------------------------------------------------------------
   if (level == "mpio_localidad") {
-    if (!quiet) message("🧩 Merging Mpios with Clipped GPKG Localities...")
+    if (!quiet) message("Merging Mpios with Clipped GPKG Localities...")
     
     pat_mp <- if(mgn_year == 2005) "MGN_Municipio\\.shp$" else "(?i)MPIO.*\\.shp$"
     path_mpio <- list.files(
@@ -221,7 +222,7 @@ bogota_prepare_metro_area <- function(source_zips,
     
   } else if (mgn_year == 2005) {
     if (level == "manzana") {
-      if (!quiet) message("🧩 [2005] Merging Urban, Rural, and C. Poblado...")
+      if (!quiet) message("[2005] Merging Urban, Rural, and C. Poblado...")
       
       path_mza <- list.files(
         exdir, pattern = "MGN_Manzana\\.shp$", 
@@ -289,7 +290,7 @@ bogota_prepare_metro_area <- function(source_zips,
     
   } else {
     if (level == "manzana") {
-      if (!quiet) message("🧩 [2018] Merging Urban and Rural Sections...")
+      if (!quiet) message("[2018] Merging Urban and Rural Sections...")
       
       path_mza <- list.files(
         exdir, pattern = "(?i)MANZ.*\\.shp$", 
@@ -449,7 +450,9 @@ bogota_scrape_rmcab_station_table <- function(
   candidates <- tbls[has_title]
   if (!length(candidates)) stop("No matching table found on the page.")
   
-  if (isTRUE(verbose)) message("Found ", length(candidates), " candidate table(s). Parsing…")
+  if (isTRUE(verbose)) {
+    message("Found ", length(candidates), " candidate table(s). Parsing…")
+  }
   
   # 3) Map candidates of the information we want in the url
   rows_all <- purrr::map(candidates, function(tbl) {
@@ -503,7 +506,7 @@ bogota_scrape_rmcab_station_table <- function(
                                lon = .parse_dms_vec(longitude_dms))
     bad <- which(is.na(df$lat) | is.na(df$lon))
     if (length(bad) && isTRUE(verbose)) {
-      message("⚠️  Could not parse coords for rows: ",
+      message("[warn] Could not parse coords for rows: ",
               paste(bad, collapse = ", "),
               " (station(s): ", paste(df$station[bad], collapse = "; "), ")")
     }
@@ -534,7 +537,7 @@ bogota_scrape_rmcab_station_table <- function(
     rds_path <- file.path(out_dir, paste0(out_name, ".rds"))
     saveRDS(df, rds_path, compress = "xz")
     paths$rds <- normalizePath(rds_path, winslash = "/", mustWork = FALSE)
-    if (verbose) message("💾 Wrote RDS → ", paths$rds)
+    if (verbose) message("Wrote RDS -> ", paths$rds)
   }
   
   if (isTRUE(write_parquet)) {
@@ -545,14 +548,14 @@ bogota_scrape_rmcab_station_table <- function(
     pq_path <- file.path(out_dir, paste0(out_name, ".parquet"))
     arrow::write_parquet(df, pq_path, compression = "zstd")
     paths$parquet <- normalizePath(pq_path, winslash = "/", mustWork = FALSE)
-    if (verbose) message("🧱 Wrote Parquet → ", paths$parquet)
+    if (verbose) message("Wrote Parquet -> ", paths$parquet)
   }
   
   if (isTRUE(write_csv)) {
     csv_path <- file.path(out_dir, paste0(out_name, ".csv"))
     write.csv(df, file = csv_path, row.names = FALSE)
     paths$csv <- normalizePath(csv_path, winslash = "/", mustWork = FALSE)
-    if (verbose) message("📝 Wrote CSV.GZ → ", paths$csv)
+    if (verbose) message("Wrote CSV.GZ -> ", paths$csv)
   }
   
   return(df)
@@ -640,16 +643,16 @@ sisaire_download_department_metadata <- function(
   
   final_dir <- file.path(downloads_folder, subdir)
   dir.create(final_dir, recursive = TRUE, showWarnings = FALSE)
-  message("✔️  Downloads dir: ", downloads_folder)
-  message("📂 Target subdir : ", final_dir)
+  message("Downloads dir: ", downloads_folder)
+  message("Target subdir : ", final_dir)
   
   # 1) Docker / Selenium Setup
   if (!container) {
-    message("🚀 Starting local Selenium on 4445…")
-    cid <- system(
-      "docker run -d -p 4445:4444 --shm-size=2g selenium/standalone-firefox:4.34.0-20250717",
-      intern = TRUE
-    )
+    message("Starting local Selenium on 4445…")
+    cid <- system(paste(
+      "docker run -d -p 4445:4444 --shm-size=2g",
+      "selenium/standalone-firefox:4.34.0-20250717"
+    ), intern = TRUE)
     on.exit(try(system(sprintf("docker rm -f %s", cid), intern = TRUE), silent = TRUE),
             add = TRUE)
     selenium_host <- "localhost"; selenium_port <- 4445L
@@ -707,7 +710,7 @@ sisaire_download_department_metadata <- function(
   
   # 3) Main Loop over Departments
   for (dept in target_depts) {
-    message(sprintf("\n📍 Processing: %s", dept))
+    message(sprintf("\nProcessing: %s", dept))
     
     status   <- "failed"
     file_res <- NA_character_
@@ -782,20 +785,22 @@ sisaire_download_department_metadata <- function(
         file.copy(src, dest_path)
         unlink(src)
         
-        message("   ✅ Downloaded: ", dest_name)
+        message("   [ok] Downloaded: ", dest_name)
         status   <- "ok"
         file_res <- dest_path
         
         TRUE # Break loop
         
       }, error = function(e) {
-        message(sprintf("   ⚠️ Attempt %d/%d failed: %s", attempt, max_retries, e$message))
+        message(sprintf(
+          "   [warn] Attempt %d/%d failed: %s", attempt, max_retries, e$message
+        ))
         return(FALSE)
       })
       
       if (try_result) break 
       if (attempt >= max_retries) {
-        message("   ❌ Gave up on: ", dept)
+        message("   [error] Gave up on: ", dept)
         break
       }
       Sys.sleep(10)
@@ -851,8 +856,8 @@ sisaire_download_hourly_data <- function(
   final_dir <- file.path(downloads_folder, subdir)
   dir.create(final_dir, recursive = TRUE, showWarnings = FALSE)
   
-  message("✔️  Downloads dir: ", downloads_folder)
-  message("📂 Target subdir : ", final_dir)
+  message("Downloads dir: ", downloads_folder)
+  message("Target subdir : ", final_dir)
   
   if (is.null(target_params)) {
     target_params <- c("PM10", "PM2.5", "O3", "NO2", "SO2", "CO", 
@@ -861,7 +866,7 @@ sisaire_download_hourly_data <- function(
   
   # 1) Docker / Selenium Connection
   if (!container) {
-    message("🚀 Starting local Selenium on 4445...")
+    message("Starting local Selenium on 4445...")
     img <- "selenium/standalone-firefox:4.34.0-20250717"
     cmd <- paste("docker run -d -p 4445:4444 --shm-size=2g", img)
     cid <- system(cmd, intern = TRUE)
@@ -1016,7 +1021,7 @@ sisaire_download_hourly_data <- function(
           return(TRUE)
         }
       }, error = function(e) { 
-        message("   ⚠️ Setup attempt ", attempt, " failed: ", e$message)
+        message("   [warn] Setup attempt ", attempt, " failed: ", e$message)
       })
       
       close_overlays()
@@ -1036,17 +1041,17 @@ sisaire_download_hourly_data <- function(
   
   # --- MAIN LOOP -------------------------------------------------------------
   for (dept in target_depts) {
-    message(sprintf("\n📍 DEPT: %s", dept))
+    message(sprintf("\nDEPT: %s", dept))
     safe_navigate(base_url)
     
     for (param in target_params) {
-      message(sprintf("   🔹 Param: %s", param))
+      message(sprintf("   Param: %s", param))
       
       if (!setup_form(dept, param)) {
-        message("      ❌ Setup failed. Refreshing...")
+        message("      [error] Setup failed. Refreshing...")
         safe_navigate(base_url)
         if (!setup_form(dept, param)) { 
-          message("      ❌ Skipping."); next 
+          message("      [error] Skipping."); next
         }
       }
       
@@ -1062,14 +1067,18 @@ sisaire_download_hourly_data <- function(
       input_start <- try(session$find_element("css selector", inp_sel), 
                          silent = TRUE)
       
-      if (inherits(input_start, "try-error")) { message("      ⚠️ Broken."); next }
+      if (inherits(input_start, "try-error")) {
+        message("      [warn] Broken."); next
+      }
       
       start_val <- input_start$get_attribute("value")
-      if (is.null(start_val) || start_val == "") { message("      ⚠️ No data."); next }
+      if (is.null(start_val) || start_val == "") {
+        message("      [warn] No data."); next
+      }
       
       d_start_avail <- as.Date(start_val)
       d_end_limit   <- as.Date(paste0(max(years_range), "-12-31"))
-      message(sprintf("      📅 Avail: %s", d_start_avail))
+      message(sprintf("      Avail: %s", d_start_avail))
       
       curr_start <- d_start_avail
       step_unit  <- "1 year" 
@@ -1091,7 +1100,7 @@ sisaire_download_hourly_data <- function(
           if (chunk_attempt > 3) { status <- "failed"; break }
           
           if (chunk_attempt > 1) {
-            message("      ⚠️ Retry #", chunk_attempt, ". Refreshing...")
+            message("      [warn] Retry #", chunk_attempt, ". Refreshing...")
             session$navigate(base_url)
             if (!setup_form(dept, param)) { status <- "failed"; break }
             close_overlays()
@@ -1121,7 +1130,7 @@ sisaire_download_hourly_data <- function(
             close_overlays()
             
             session$execute_script("$('.ui-growl-item-container').remove();")
-            message(sprintf("      🔎 Query: %s to %s", s_start, s_end))
+            message(sprintf("      Query: %s to %s", s_start, s_end))
             
             # Click Consultar Initial
             btn_js <-
@@ -1130,12 +1139,12 @@ sisaire_download_hourly_data <- function(
             
             result_found <- FALSE
             
-            # --- POLLING LOOP (Replaces simple wait) ---
+            # --- POLLING LOOP ---
             for(p_wait in 1:300) {
               
               # Sleepy Server Logic: Re-click if taking too long
               if (p_wait %in% c(60, 120, 200)) {
-                message("       💤 Server sleepy. Clicking Consultar again...")
+                message("       Server sleepy. Clicking Consultar again...")
                 session$execute_script(btn_js)
               }
               
@@ -1147,14 +1156,14 @@ sisaire_download_hourly_data <- function(
               
               if (!is.null(growl_txt)) {
                 if (grepl("65526|mayor a|excede", growl_txt, ignore.case=T)) {
-                  message("       📉 Chunk too big. Resizing...")
+                  message("       Chunk too big. Resizing...")
                   resize_triggered <- TRUE
                   result_found <- TRUE
                   Sys.sleep(20)
                   break
                 }
                 if (grepl("No se encontraron", growl_txt, ignore.case=T)) {
-                  message("       ⚠️ No data."); status <- "no_data"
+                  message("       [warn] No data."); status <- "no_data"
                   result_found <- TRUE; break
                 }
                 if (grepl("error|servidor|fallo", growl_txt, ignore.case=T)) {
@@ -1203,7 +1212,7 @@ sisaire_download_hourly_data <- function(
                 if (file.exists(dest)) unlink(dest)
                 file.copy(dl_file, dest); unlink(dl_file)
                 f_path <- dest
-                message("       ⬇️  Saved: ", out_name)
+                message("       Saved: ", out_name)
               } else {
                 status <- "timeout_dl"
               }
@@ -1217,14 +1226,14 @@ sisaire_download_hourly_data <- function(
           if (status %in% c("downloading", "no_data")) break
           if (status == "failed") break
           
-          message("      ⚠️ Retry logic engaged (Status: ", status, ")")
+          message("      [warn] Retry logic engaged (Status: ", status, ")")
           close_overlays()
           Sys.sleep(5)
         }
         
         if (resize_triggered) {
           step_unit <- "3 months"
-          message("      🔄 Restarting with 3-month chunks...")
+          message("      Restarting with 3-month chunks...")
           next
         }
         
@@ -1234,7 +1243,7 @@ sisaire_download_hourly_data <- function(
         )
         
         if (status == "downloading") {
-          message("      ♻️  Resetting session...")
+          message("      Resetting session...")
           session$navigate("about:blank"); Sys.sleep(0.5)
           safe_navigate(base_url)
           if (!setup_form(dept, param)) break
@@ -1243,7 +1252,7 @@ sisaire_download_hourly_data <- function(
         curr_start <- curr_end + 1
       }
     }
-    message("   🧊 Dept finished. Cooling down...")
+    message("   Dept finished. Cooling down...")
     Sys.sleep(5)
   }
   
@@ -1257,7 +1266,7 @@ sisaire_download_hourly_data <- function(
 #' @param start_year            integer; first year to download (e.g. 2000)
 #' @param end_year              integer; last year to download (e.g. 2023)
 #' @param container             logical; TRUE if running inside Docker/Selenium compose
-#' @param stations_idx          integer vector|NULL; which <li> indices to download (NULL=all)
+#' @param stations_idx          integer vector|NULL; <li> indices to download (NULL=all)
 #' @param max_attempts          integer; retries per (station, year) (default 3)
 #' @param timeout_page          integer; seconds to wait page ready (default 30)
 #' @param timeout_btn           integer; seconds to wait buttons visible (default 30)
@@ -1267,7 +1276,7 @@ sisaire_download_hourly_data <- function(
 # 
 #' @return     writes XLSX files using the site’s random filenames; returns (invisibly)
 #              a log tibble with columns: station, year, part, status, file
-#' @Purpose  : Same as before; also optionally moves finished files into a city-specific folder.
+#' @Purpose  : Download station reports and optionally move them into a city subfolder.
 #              For each year it also downloads the missing last day:
 #              31-12-yr 00:00 → 01-01-(yr+1) 00:00.
 #' @Written_on: 05/08/2025
@@ -1287,13 +1296,13 @@ bogota_download_station_data <- function(base_url,
   # 0) target folder (host-mapped root where Selenium drops files)
   downloads_folder <- Sys.getenv("DOWNLOADS_DIR", here::here("data","downloads"))
   dir.create(downloads_folder, recursive = TRUE, showWarnings = FALSE)
-  message("✔️ Downloads dir: ", downloads_folder)
+  message("Downloads dir: ", downloads_folder)
   
   # NEW: optional target subfolder for organization
   target_dir <- if (!is.null(subdir)) {
     td <- file.path(downloads_folder, subdir)
     dir.create(td, recursive = TRUE, showWarnings = FALSE)
-    message("📂 Target subdir : ", td)
+    message("Target subdir : ", td)
     td
   } else {
     NULL
@@ -1301,11 +1310,11 @@ bogota_download_station_data <- function(base_url,
   
   # 1) Define selenium endpoint
   if (!container) {
-    message("🚀 Starting local Selenium on 4445…")
-    cid <- system(
-      "docker run -d -p 4445:4444 --shm-size=2g selenium/standalone-firefox:4.34.0-20250717",
-      intern = TRUE
-    )
+    message("Starting local Selenium on 4445…")
+    cid <- system(paste(
+      "docker run -d -p 4445:4444 --shm-size=2g",
+      "selenium/standalone-firefox:4.34.0-20250717"
+    ), intern = TRUE)
     on.exit(try(system(sprintf("docker rm -f %s", cid), intern = TRUE),
                 silent = TRUE),
             add = TRUE)
@@ -1366,7 +1375,7 @@ bogota_download_station_data <- function(base_url,
     session$navigate(base_url)
     wait_ready(session, timeout_page)
     station_name <- read_station_name(i)
-    message(sprintf("\n📍 Station [%d/%d]: %s", i, count, station_name))
+    message(sprintf("\nStation [%d/%d]: %s", i, count, station_name))
     
     # Iterate through years
     for (yr in seq(as.integer(start_year), as.integer(end_year))) {
@@ -1374,7 +1383,7 @@ bogota_download_station_data <- function(base_url,
       attempt <- 0L
       repeat {
         attempt <- attempt + 1L
-        message(sprintf("   📥 Jan 01 %d (attempt %d/%d)…",
+        message(sprintf("   Jan 01 %d (attempt %d/%d)…",
                         yr, attempt, max_attempts))
         newest_path2 <- NA_character_
         try({
@@ -1395,8 +1404,9 @@ bogota_download_station_data <- function(base_url,
           click_time_input(session, "endTime",   23, 0)
           
           # Find station id
-          lis  <- wait_for(session, "css selector", "#StationsMonitorsList > ul", timeout_btn)$
-            find_elements("css selector", "li.k-item")
+          lis <- wait_for(
+            session, "css selector", "#StationsMonitorsList > ul", timeout_btn
+          )$find_elements("css selector", "li.k-item")
           item <- lis[[i]]
           chk  <- item$find_element("xpath", ".//input[contains(@class,'k-checkbox')]")
           cb_id <- chk$get_attribute("id")[[1]]
@@ -1421,7 +1431,9 @@ bogota_download_station_data <- function(base_url,
           )
           
           # Mostrar → Excel
-          wait_for(session, "xpath", '//*[@id="buttonsWrapper"]/input[2]', timeout_btn)$click()
+          wait_for(
+            session, "xpath", '//*[@id="buttonsWrapper"]/input[2]', timeout_btn
+          )$click()
           robust_click_excel(session, timeout_btn)
           
           # Wait for a NEW file, then (optionally) move it into subdir
@@ -1442,7 +1454,7 @@ bogota_download_station_data <- function(base_url,
           } else {
             newest_path2 <- src
           }
-          message("      ✅ ", basename(newest_path2))
+          message("      [ok] ", basename(newest_path2))
         }, silent = TRUE) -> res2
         
         if (!inherits(res2, "try-error")) {
@@ -1453,10 +1465,10 @@ bogota_download_station_data <- function(base_url,
           break
         } else if (attempt < max_attempts) {
           back <- min(30, 2 ^ attempt)
-          message(sprintf("      ⚠️  Failed; backoff %ds, retrying…", back))
+          message(sprintf("      [warn] Failed; backoff %ds, retrying…", back))
           Sys.sleep(back)
         } else {
-          message("      ❌ Failed after max attempts (year).")
+          message("      [error] Failed after max attempts (year).")
           log[[length(log) + 1L]] <- tibble::tibble(
             station = station_name, year = yr, part = "year",
             status  = "failed",     file = NA_character_
@@ -1469,7 +1481,7 @@ bogota_download_station_data <- function(base_url,
       attempt <- 0L
       repeat {
         attempt <- attempt + 1L
-        message(sprintf("   📥 Dec 31 %d (attempt %d/%d)…",
+        message(sprintf("   Dec 31 %d (attempt %d/%d)…",
                         yr, attempt, max_attempts))
         newest_path2 <- NA_character_
         try({
@@ -1480,8 +1492,9 @@ bogota_download_station_data <- function(base_url,
                    "#select-reportperiod > li:nth-child(6)", timeout_btn)$click()
           
           # Find station id again
-          lis  <- wait_for(session, "css selector", "#StationsMonitorsList > ul", timeout_btn)$
-            find_elements("css selector", "li.k-item")
+          lis <- wait_for(
+            session, "css selector", "#StationsMonitorsList > ul", timeout_btn
+          )$find_elements("css selector", "li.k-item")
           item <- lis[[i]]
           chk  <- item$find_element("xpath", ".//input[contains(@class,'k-checkbox')]")
           cb_id <- chk$get_attribute("id")[[1]]
@@ -1513,7 +1526,9 @@ bogota_download_station_data <- function(base_url,
           )
           
           # Mostrar → Excel
-          wait_for(session, "xpath", '//*[@id="buttonsWrapper"]/input[2]', timeout_btn)$click()
+          wait_for(
+            session, "xpath", '//*[@id="buttonsWrapper"]/input[2]', timeout_btn
+          )$click()
           robust_click_excel(session, timeout_btn)
           
           src <- wait_for_new_download(
@@ -1533,7 +1548,7 @@ bogota_download_station_data <- function(base_url,
           } else {
             newest_path2 <- src
           }
-          message("      ✅ ", basename(newest_path2))
+          message("      [ok] ", basename(newest_path2))
         }, silent = TRUE) -> res2
         
         if (!inherits(res2, "try-error")) {
@@ -1544,10 +1559,10 @@ bogota_download_station_data <- function(base_url,
           break
         } else if (attempt < max_attempts) {
           back <- min(30, 2 ^ attempt)
-          message(sprintf("      ⚠️  Failed; backoff %ds, retrying…", back))
+          message(sprintf("      [warn] Failed; backoff %ds, retrying…", back))
           Sys.sleep(back)
         } else {
-          message("      ❌ Failed after max attempts (dec31).")
+          message("      [error] Failed after max attempts (dec31).")
           log[[length(log)+1]] <- tibble::tibble(
             station = station_name, year = yr, part = "dec31",
             status  = "failed", file = NA_character_
@@ -1567,7 +1582,7 @@ bogota_download_station_data <- function(base_url,
 # --------------------------------------------------------------------------------------------
 # Function: bogota_find_resource_census
 #' @param url           string; DANE catalog page. Works with either:
-#                        "https://microdatos.dane.gov.co/index.php/catalog/421/get-microdata"
+#   "https://microdatos.dane.gov.co/index.php/catalog/421/get-microdata"
 #                        or "https://microdatos.dane.gov.co/index.php/catalog/421"
 #' @param type          "BASICO" or "AMPLIADO"
 # 
@@ -1595,7 +1610,7 @@ bogota_find_resource_census <- function(url, type = c("BASICO","AMPLIADO")) {
     
     if (!length(onclicks)) return(NULL)
     
-    # Regex: group 1 = filename.zip, group 2 = /index.php/catalog/421/download/ID (or absolute)
+    # Regex: group 1 = filename.zip, group 2 = /index.php/catalog/421/download/ID
     m <- stringr::str_match(
       onclicks,
       "mostrarModal\\('\\s*([^']+?\\.zip)\\s*'\\s*,\\s*'\\s*([^']+?/download/\\d+)\\s*'"
@@ -1624,7 +1639,10 @@ bogota_find_resource_census <- function(url, type = c("BASICO","AMPLIADO")) {
     if (!is.null(all_df) && nrow(all_df)) break
   }
   if (is.null(all_df) || !nrow(all_df)) {
-    stop("No download inputs found; page markup may have changed or requires login/captcha.")
+    stop(paste(
+      "No download inputs found; page markup may have changed",
+      "or requires login/captcha."
+    ))
   }
   
   wanted <- paste0("CG2005_", type)
@@ -1701,7 +1719,7 @@ bogota_download_census_data <- function(
   } else if (year == 2018) {
     # LOGIC FOR 2018 (Scrape Regional Links)
     # -------------------------------------------------------------------------
-    if (!quiet) message("🔎 Scraping 2018 Catalog for download links...")
+    if (!quiet) message("Scraping 2018 Catalog for download links...")
     
     ua <- httr::user_agent(
       sprintf("R (%s) / IDB-AirMonitoring", 
@@ -1731,7 +1749,7 @@ bogota_download_census_data <- function(
       extracted  <- regmatches(page_content, match_info)[[1]]
       
       if (length(extracted) < 2) {
-        warning("⚠️ Could not find download link for region: ", reg)
+        warning("Could not find download link for region: ", reg)
         next
       }
       
@@ -1758,7 +1776,7 @@ bogota_download_census_data <- function(
     
     # A) Check Cache
     if (file.exists(dest) && !isTRUE(overwrite)) {
-      if (!quiet) message("↪︎ [", t$name, "] Already present (skip).")
+      if (!quiet) message("-> [", t$name, "] Already present (skip).")
       sz <- suppressWarnings(file.size(dest))
       
       results_list[[length(results_list) + 1]] <- tibble::tibble(
@@ -1772,7 +1790,7 @@ bogota_download_census_data <- function(
     }
     
     # B) Download
-    if (!quiet) message("⬇️  [", t$name, "] Downloading...")
+    if (!quiet) message("[", t$name, "] Downloading...")
     
     ua_str <- sprintf("R (%s) / IDB-Air", R.version$version.string)
     
@@ -1811,7 +1829,7 @@ bogota_download_census_data <- function(
         warning("File too small: ", dest)
         st_msg <- "size_warning"
       } else {
-        if (!quiet) message("✅ Complete: ", basename(dest))
+        if (!quiet) message("[ok] Complete: ", basename(dest))
       }
     }
     
@@ -1931,7 +1949,9 @@ bogota_download_census_data <- function(
   raw <- suppressMessages(readxl::read_excel(path, col_names = TRUE,
                                              na = c("----", "", "NA")))
   if (nrow(raw) < 5L) {
-    if (verbose) message("⚠️  Too few rows in ", basename(path), " — returning empty tibble.")
+    if (verbose) {
+      message("[warn] Too few rows in ", basename(path), " — returning empty tibble.")
+    }
     return(tibble::tibble(datetime = as.POSIXct(character()),
                           station = character(), 
                           year = integer()))
@@ -1943,7 +1963,11 @@ bogota_download_census_data <- function(
   fname   <- basename(path)
   st_cell <- as.character(raw[[2, 2]])
   st_file <- stringr::str_match(fname, "^(.*?)_(\\d{4})\\.xlsx$")[, 2]
-  station <- if (!is.na(st_cell) && nzchar(st_cell)) stringr::str_squish(st_cell) else st_file
+  station <- if (!is.na(st_cell) && nzchar(st_cell)) {
+    stringr::str_squish(st_cell)
+  } else {
+    st_file
+  }
   
   # 3) build raw column names before normalization
   col1 <- as.character(raw[[2, 1]]); if (is.na(col1) || !nzchar(col1)) col1 <- "DateTime"
@@ -2001,7 +2025,9 @@ bogota_download_census_data <- function(
   # 8) provenance + optional message
   attr(dat, "source_file") <- fname
   if (isTRUE(verbose)) {
-    msg <- sprintf("📄 %s → rows: %d (dropped %d non-datetime)", fname, nrow(dat), dropped)
+    msg <- sprintf(
+      "%s -> rows: %d (dropped %d non-datetime)", fname, nrow(dat), dropped
+    )
     message(msg)
   }
   dat
@@ -2697,12 +2723,12 @@ bogota_process_stations_data_to_parquet <- function(
 # --------------------------------------------------------------------------------------------
 # Function: bogota_merge_downloads
 #' @param downloads_folder        string; directory containing *.xlsx exports
-#' @param cleanup                 logical; TRUE deletes the .xlsx after merging (default TRUE)
+#' @param cleanup                 logical; TRUE deletes .xlsx after merging (default TRUE)
 #' @param tz                      string; Olson timezone for datetime parsing
 #                                 (default: "America/Bogota")
 # 
 #' @return     tibble; all files row-bound, sorted and de-duplicated by (station, datetime).
-#' @Purpose  : Read every XLSX via bogota_read_one_xlsx(), stack, sort, de-dup, and return the
+#' @Purpose  : Read each XLSX via bogota_read_one_xlsx(), stack, sort, deduplicate, and
 #              combined table. Side-effect (optional): deletes the source .xlsx files.
 #' @Written_on: 27/08/2025
 #' @Written_by: Marcos Paulo
@@ -2728,7 +2754,7 @@ bogota_merge_stations_downloads <- function(downloads_folder,
     if (inherits(ok, "try-error")) {
       warning("Failed to remove some .xlsx files in ", downloads_folder)
     } else {
-      message("🗑️  Removed original .xlsx files (",
+      message("Removed original .xlsx files (",
               sum(ok, na.rm = TRUE), "/", length(files), ").")
     }
   }
@@ -2790,8 +2816,7 @@ bogota_missing_matrix <- function(merged_tbl,
 #              - dir_extracted (folder containing only CSV files)
 #              - files_index   (tibble with file, size, type)
 #' @Purpose   : Fast extract master ZIP, fix mojibake, unpack dept 11 & 25,
-#              unpack *CSV.zip* inside, and FLATTEN structure (CSVs to root).
-#              Fixed to handle re-runs gracefully without "copy to self" errors.
+#              unpack *CSV.zip* inside, and flatten CSVs to root safely on re-runs.
 #' @Written_on: 22/10/2025
 #' @Written_by: Marcos Paulo
 # --------------------------------------------------------------------------------------------
@@ -2868,11 +2893,11 @@ bogota_filter_census_2005 <- function(
   # ---- 1) Extract the WHOLE master ZIP (once) ---------------------------------
   master_dir <- file.path(tempdir(), "cg2005_master")
   if (!dir.exists(master_dir) || isTRUE(overwrite)) {
-    if (!quiet) message("📦 Extracting master ZIP → ", master_dir)
+    if (!quiet) message("Extracting master ZIP -> ", master_dir)
     sys_extract_all(census_zip, master_dir, overwrite = TRUE, quiet = quiet)
     rename_tree_utf8(master_dir) 
   } else if (!quiet) {
-    message("↪︎ Master already extracted: ", master_dir)
+    message("-> Master already extracted: ", master_dir)
   }
   
   # ---- 2) Locate department ZIPs by numeric prefix (11 & 25) ------------------
@@ -2908,11 +2933,11 @@ bogota_filter_census_2005 <- function(
     # 3a) Extract department package
     if (!dir.exists(tgt_dir) || isTRUE(overwrite)) {
       if (dir.exists(tgt_dir)) unlink(tgt_dir, recursive = TRUE, force = TRUE)
-      if (!quiet) message("📤 Extracting ", label, " → ", tgt_dir)
+      if (!quiet) message("Extracting ", label, " -> ", tgt_dir)
       sys_extract_all(zip_src, tgt_dir, overwrite = TRUE, quiet = quiet)
       rename_tree_utf8(tgt_dir)
     } else if (!quiet) {
-      message("↪︎ Using existing folder: ", tgt_dir)
+      message("-> Using existing folder: ", tgt_dir)
     }
     
     # 3b) Look for *CSV.zip* inside
@@ -2952,7 +2977,7 @@ bogota_filter_census_2005 <- function(
         dest <- file.path(tgt_dir, fix_visible_glyphs(basename(f)))
         
         # --- FIX IS HERE: Check if source != destination ---
-        # If the file is already at the root with the correct name, skip copy to avoid error.
+        # Skip copy if the file is already at the root with the correct name.
         if (normalizePath(f, mustWork = FALSE) != normalizePath(dest, mustWork = FALSE)) {
           file.copy(f, dest, overwrite = TRUE)
         }
@@ -2984,7 +3009,7 @@ bogota_filter_census_2005 <- function(
   cundinamarca_files <- make_index_tbl(cun_dir)
   
   if (!quiet) {
-    message("🧾 Bogotá CSVs: ", sum(tolower(bogota_files$type) == "csv"),
+    message("Bogotá CSVs: ", sum(tolower(bogota_files$type) == "csv"),
             " | Cundinamarca CSVs: ", sum(tolower(cundinamarca_files$type) == "csv"))
   }
   
@@ -2999,7 +3024,7 @@ bogota_filter_census_2005 <- function(
 # --------------------------------------------------------------------------------------------
 # Function: bogota_harmonize_census_2005_data
 #' @param extract_list        List output from bogota_filter_harmonize_census
-#' @param is_extended        Logical; True (Default) if the census data is the extended version
+#' @param is_extended        Logical; TRUE (default) for the extended census microdata.
 #' @param metro_codes         Vector of municipality codes for Cundinamarca filtering
 #' @param out_dir        Where to save the processed individual and collapsed data
 #' @param quiet        Suppress progress messages
@@ -3117,7 +3142,7 @@ bogota_harmonize_census_2005_data <- function(
   # ===========================================================================
   
   process_file <- function(path, type, extended) {
-    if (!quiet) message("📖 Processing ", type, " | File: ", basename(path))
+    if (!quiet) message("Processing ", type, " | File: ", basename(path))
     
     # 1. Read Data
     raw <- vroom::vroom(
@@ -3177,7 +3202,8 @@ bogota_harmonize_census_2005_data <- function(
         raw_age = if ("PC09B_EDAD" %in% names(.)) {as.numeric(PC09B_EDAD)
           } else {as.numeric(PC09B_EDADQ)},
         edad    = if (extended) {raw_age} else {(raw_age - 1) * 5 + 2.5},
-        fe      = if ("FACT_EXP_CAL_P_N" %in% names(.)) {round(as.numeric(FACT_EXP_CAL_P_N)) 
+        fe      = if ("FACT_EXP_CAL_P_N" %in% names(.)) {
+          round(as.numeric(FACT_EXP_CAL_P_N))
         } else {1},
         women   = as.numeric(P25B_SEXO == 2),
         adult   = if (extended) {as.numeric(raw_age >= 25)
@@ -3191,8 +3217,9 @@ bogota_harmonize_census_2005_data <- function(
         } else {as.numeric(escolaridad %in% c(5, 9))},
         high_school_complete   = if (extended) {as.numeric(escolaridad == 12)
           } else {as.numeric(escolaridad == 11)},
-        college_incomplete = if (extended) {as.numeric(escolaridad >= 13 & escolaridad <= 16)
-          } else {NA_real_},
+        college_incomplete = if (extended) {
+          as.numeric(escolaridad >= 13 & escolaridad <= 16)
+        } else {NA_real_},
         college_complete = as.numeric(escolaridad == 17),
         graduate_educ    = as.numeric(escolaridad >= 18),
         employed         = if ("P47B_OCUPACION" %in% names(.)) {
@@ -3327,12 +3354,12 @@ bogota_filter_census_2018 <- function(
     
     full_zip_path <- file.path(census_folder, zip_name)
     if (!file.exists(full_zip_path)) {
-      if (!quiet) message("⚠️ ZIP not found: ", zip_name, " (Skipping)")
+      if (!quiet) message("[warn] ZIP not found: ", zip_name, " (Skipping)")
       return(NULL)
     }
     
     if (dir.exists(target_dir) && !overwrite) {
-      if (!quiet) message("↪︎ Using existing folder: ", target_dir)
+      if (!quiet) message("-> Using existing folder: ", target_dir)
       return(target_dir)
     }
     
@@ -3341,7 +3368,7 @@ bogota_filter_census_2018 <- function(
     if (dir.exists(temp_outer)) unlink(temp_outer, recursive = TRUE)
     dir.create(temp_outer, showWarnings = FALSE)
     
-    if (!quiet) message("📦 Extracting Outer ZIP: ", zip_name)
+    if (!quiet) message("Extracting Outer ZIP: ", zip_name)
     sys_extract(full_zip_path, temp_outer)
     
     # 2. Find Inner CSV ZIP
@@ -3356,7 +3383,7 @@ bogota_filter_census_2018 <- function(
     if (dir.exists(temp_inner)) unlink(temp_inner, recursive = TRUE)
     dir.create(temp_inner, showWarnings = FALSE)
     
-    if (!quiet) message("   ↳ Extracting Inner ZIP: ", basename(inner_zips[1]))
+    if (!quiet) message("   -> Extracting Inner ZIP: ", basename(inner_zips[1]))
     sys_extract(inner_zips[1], temp_inner)
     
     # 4. Locate Target CSVs (PER = Persons, MGN = Manzanas/Geo)

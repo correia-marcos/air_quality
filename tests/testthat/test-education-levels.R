@@ -89,7 +89,7 @@ test_that("education tables label the groups, print their shares and test bachel
                         tex, fixed = TRUE)))
   expect_true(any(grepl("Share of adults, $PM_{2.5}$ (\\%) & 20.0 & 20.0", tex,
                         fixed = TRUE)))
-  # Without share_rows the table keeps its earlier rows.
+  # Without share_rows the table keeps only its base rows.
   plain <- e$latex_exposure_means_by_group(summary_dt, test_dt, panel_cities = "Toy",
     group_labels = labels, test_label = "x")
   expect_false(any(grepl("Share of adults", plain, fixed = TRUE)))
