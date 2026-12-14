@@ -1,6 +1,6 @@
-# ============================================================================================
+# ======================================================================================
 # IDB: Air monitoring — input comparisons
-# ============================================================================================
+# ======================================================================================
 #' @Goal: Functions for input comparisons.
 #
 #' @Description: Compares inputs of record between the legacy and new pipelines: hourly
@@ -15,9 +15,9 @@
 #
 #' @Date: August 2026
 #' @Author: Marcos Paulo
-# ============================================================================================
+# ======================================================================================
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: compare_panels
 #' @param old_df             legacy-prepared tibble
 #' @param new_df             new-prepared tibble
@@ -38,7 +38,10 @@
 #               Works if new_df has 'datetime' OR y/m/d/h columns.
 #' @return     list(only_old, only_new, diffs_long, diff_summary)
 #' @Purpose   : Pinpoint row- and cell-level differences with tolerances.
-# --------------------------------------------------------------------------------------------
+#' @details   Optionally restricts `new_df` to legacy station codes, applies preferred
+#             station names or exclusions, shifts timestamps, full-joins on `keys`, and
+#             summarizes discrepancies beyond per-pollutant `tol`.
+# --------------------------------------------------------------------------------------
 compare_panels <- function(
     old_df,
     new_df,
@@ -232,8 +235,8 @@ compare_panels <- function(
 }
 
 
-# --------------------------------------------------------------------------------------------
-# compare_ground_stations
+# --------------------------------------------------------------------------------------
+# Function: compare_ground_stations
 #' @param cfg                    city cfg list. Must contain a $compare sublist with:
 #                                legacy_single_csv, legacy_dir, legacy_pattern,
 #                                compare_years, value_cols, residual_map,
@@ -301,7 +304,7 @@ compare_panels <- function(
 #
 #' @Written_on: 20/03/2026
 #' @Written_by: Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 compare_ground_stations <- function(
     cfg,
     out_root,
@@ -327,9 +330,7 @@ compare_ground_stations <- function(
       paste(missing_f, collapse = ", ")
     )
   
-  # 2) Resolve which pollutants to compare.
-  #    Priority: function arg > cfg$compare$focus_pollutants > all value_cols.
-  #    This lets the caller narrow the comparison without editing the cfg.
+  # 2) Resolve comparison pollutants (arg > cfg$compare$focus_pollutants > all cols).
   active_pols <- focus_pollutants %||%
     cmp$focus_pollutants %||%
     cmp$value_cols
@@ -425,10 +426,7 @@ compare_ground_stations <- function(
       )
   }
 
-  # 6) Load and prepare the new Arrow dataset.
-  # We intentionally pass rename_map = c() and drop_stations = character(0) here — name 
-  # standardization and exclusion are applied manually below so both datasets go through the
-  # same normalisation path regardless of which legacy branch was taken above.
+  # 6) Load new Arrow panel without renaming; standardize below alongside legacy.
   # -----------------------------------------------------------------------
   new_ds   <- arrow::open_dataset(new_arrow_dir)
   new_prep <- prepare_new_bogota_like_legacy(
@@ -452,9 +450,7 @@ compare_ground_stations <- function(
   if (length(drop_std) > 0L)
     new_prep <- new_prep[!new_prep$station %in% drop_std, , drop = FALSE]
   
-  # 7) CRITICAL: restrict new_prep to the legacy station universe.
-  # Build a station_audit table first so removed stations are documented in the output
-  # (shown in the Quarto report).
+  # 7) Restrict new_prep to legacy station universe after auditing removed stations.
   # -----------------------------------------------------------------------
   legacy_stations <- unique(legacy_prep$station)
   new_stations    <- unique(new_prep$station)
@@ -500,9 +496,7 @@ compare_ground_stations <- function(
   for (v in names(tol))
     if (v %in% active_pols) base_tol[v] <- tol[v]
   
-  # 9) Run the comparison.
-  #    compare_panels() does a full_join on keys, then computes cell-level
-  #    differences for each value column. Tolerance is applied per pollutant.
+  # 9) Full-join on keys and compute cell-level differences against per-pollutant tol.
   # -----------------------------------------------------------------------
   res <- compare_panels(
     old_df = legacy_prep,
@@ -517,9 +511,7 @@ compare_ground_stations <- function(
     dplyr::distinct(station, year, month, day, hour) |>
     dplyr::arrange(station, year, month, day, hour)
   
-  # 10) Persist results as Parquet.
-  #     All artefacts go into one subfolder so they are easy to find and
-  #     read together in the Quarto report. No CSV or RDS files are written.
+  # 10) Save all comparison tables as Parquet in one subfolder for the Quarto report.
   # -----------------------------------------------------------------------
   # out_dir already ends in ground_station_comparison/ (see section above).
   cmp_dir <- out_dir
@@ -547,8 +539,8 @@ compare_ground_stations <- function(
 }
 
 
-# --------------------------------------------------------------------------------------------
-# compare_metro_area
+# --------------------------------------------------------------------------------------
+# Function: compare_metro_area
 #' @param cfg                    city cfg list (must contain $id, $tz).
 #' @param out_root               the city's comparison folder (cfg$compare$city_dir).
 #' @param new_metro_gpkg         character; path to the new pipeline metro area GeoPackage.
@@ -594,7 +586,7 @@ compare_ground_stations <- function(
 #
 #' @Written_on: 10/04/2026
 #' @Written_by: Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 compare_metro_area <- function(
     cfg,
     out_root,
@@ -630,9 +622,7 @@ compare_metro_area <- function(
   
   if (!quiet) message("[", cfg$id, "] Comparing metro area definitions ...")
   
-  # 2) Load the new pipeline metro area and stations
-  # sf::st_read loads spatial files. The |> pipe passes the data to st_transform
-  # to standardise the map coordinates to EPSG 4326 (standard GPS Lat/Lon).
+  # 2) Load new metro area and stations and transform to WGS84 (EPSG:4326).
   new_metro_sf <- sf::st_read(cmp$new_metro_gpkg, quiet = TRUE) |>
     sf::st_transform(4326)
   
@@ -695,9 +685,7 @@ compare_metro_area <- function(
             " | legacy universe: ", nrow(legacy_stations_sf))
   }
   
-  # 5) Compute area statistics in metric CRS
-  # To calculate area accurately, we must project coordinates from degrees to meters.
-  # utm_epsg() picks the local UTM zone from the map's center.
+  # 5) Project to local UTM via utm_epsg() to compute metric area statistics.
   epsg_utm <- utm_epsg(new_metro_sf)
   
   # Apply the metric projection to polygons
@@ -782,8 +770,8 @@ compare_metro_area <- function(
 }
 
 
-# --------------------------------------------------------------------------------------------
-# compare_census
+# --------------------------------------------------------------------------------------
+# Function: compare_census
 #' @param cfg         city cfg list. Must contain a $compare sublist with:
 #                     new_census_collapsed, legacy_census_collapsed, 
 #                     census_join_key, and optionally census_tol and individual paths.
@@ -833,7 +821,7 @@ compare_metro_area <- function(
 #
 #' @Written_on: 10/04/2026
 #' @Written_by: Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 compare_census <- function(
     cfg,
     out_root,

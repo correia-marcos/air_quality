@@ -1,6 +1,6 @@
-# ============================================================================================
+# ======================================================================================
 # IDB: Air monitoring — legacy/new panel preparation
-# ============================================================================================
+# ======================================================================================
 #' @Goal: Functions for legacy/new panel preparation.
 #
 #' @Description: Reshapes both the legacy artefacts and the new pipeline output into one
@@ -24,14 +24,15 @@
 #
 #' @Date: August 2026
 #' @Author: Marcos Paulo
-# ============================================================================================
+# ======================================================================================
 
-# ============================================================================================
+# ======================================================================================
 # Validation helpers and functions
-# ============================================================================================
+# ======================================================================================
 # -----------------------------------------------------------------------------------
 # Function: build_compare_cfg
-#' @Goal   : Generate the validation config sublist dynamically based on city_id.
+#' @param city_id Character city slug (e.g., `"bogota"`).
+#' @return Named list of legacy-validation paths, tolerances, and comparison parameters.
 #' @details Keeps production configs (bogota.R) clean by isolating test parameters.
 #
 #          The two distance tolerances differ because the two matrices differ for
@@ -337,16 +338,18 @@ build_time_parts <- function(df, tz = "America/Bogota",
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: harmonize_station_names
 #' @param df                   tibble/data.frame with a 'station' column (chr)
 #' @param rename_map           named chr vector c("Old Name"="NewName", ...)
 #' @param drop_stations        chr vector of stations to drop after renaming
 #' @return     tibble with station names harmonized and dropped as requested.
 #' @Purpose   : Standardize station labels so legacy vs new data align.
+#' @details   Applies optional `rename_map` substitutions on `df$station` and drops any
+#             stations listed in `drop_stations`.
 #' @Written_on: 27/08/2025
 #' @Written_by: Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 harmonize_station_names <- function(df, rename_map = c(), drop_stations = character()) {
   stopifnot("station" %in% names(df))
   if (length(rename_map)) {
@@ -360,13 +363,12 @@ harmonize_station_names <- function(df, rename_map = c(), drop_stations = charac
 
 
 # ---------------------------------------------------------------------------
-# .std_name
+# Function: .std_name
 #' @param x character vector of station names (any case/encoding)
-#' @Out    : character; uppercase, accents stripped, non-alphanumeric removed.
+#' @return  character; uppercase, accents stripped, non-alphanumeric removed.
 #           "LasFerias" and "LAS FERIAS" both → "LASFERIAS".
-#' @Purpose: Normalise station names so that differences in casing, spaces,
-#           hyphens and accents do not produce spurious mismatches.
-#           Apply BEFORE any residual_map lookup.
+#' @details Normalizes station names so casing, spaces, hyphens, and accents do not
+#           produce spurious mismatches; apply before any `residual_map` lookup.
 #' @Written_on: 20/03/2026
 #' @Written_by: Marcos Paulo
 # ---------------------------------------------------------------------------
@@ -380,7 +382,7 @@ harmonize_station_names <- function(df, rename_map = c(), drop_stations = charac
 
 
 # ---------------------------------------------------------------------------
-# legacy_station_key
+# Function: legacy_station_key
 #' @param x            character vector of station names, legacy or new spelling.
 #' @param residual_map named character vector; standardized name -> legacy name
 #                      (cfg$compare$residual_map). Default: no renaming.
@@ -401,7 +403,7 @@ legacy_station_key <- function(x, residual_map = character(0)) {
 
 
 # ---------------------------------------------------------------------------
-# bogota_legacy_geo_id
+# Function: bogota_legacy_geo_id
 #' @param x character or integer vector of legacy Bogotá unit codes: localities as
 #          LocCodigo (1-20 or "01"-"20"), municipalities as 5-digit DANE codes.
 #' @return character; the 2005 metro GEO_ID: "11001" plus the two-digit locality for
@@ -421,7 +423,7 @@ bogota_legacy_geo_id <- function(x) {
 
 
 # ---------------------------------------------------------------------------
-# prepare_legacy_single_csv
+# Function: prepare_legacy_single_csv
 #
 #' @param legacy_csv   string; path to the single merged CSV from the
 #                      old Stata pipeline.
@@ -442,6 +444,9 @@ bogota_legacy_geo_id <- function(x) {
 #' @return tibble with columns:
 #            station, datetime, pm10, pm25, ozone, co, no2,
 #            year, month, day, hour
+#' @details Parses Stata timestamps from the combined legacy CSV, rolls hour 24 to the
+#           next day's hour 0, applies `.std_name()` and `residual_map`, and optionally
+#           expands onto a balanced station-hour grid.
 #' @Written_on: 20/03/2026
 #' @Written_by: Marcos Paulo
 # ---------------------------------------------------------------------------
@@ -583,18 +588,16 @@ prepare_legacy_single_csv <- function(
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: prepare_legacy_cdmx
 #' @param legacy_df         tibble read from legacy Stata/CSV for Mexico City
 #' @param tz                Olson timezone for datetime parsing (default "UTC")
 #' @return     tibble with columns (order fixed):
 #              datehour, year, month, day, hour, station_code, pm25, pm10, no2, o3, co
-#' @Purpose   : Normalize the *legacy* panel to the comparison schema:
-#              - keep a single datetime (datehour), drop datehour2/day_week
-#              - rename station → station_code
-#              - enforce types and column order
-#' @Notes     : Assumes legacy_df already has datehour (POSIXct), year/month/day/hour.
-# --------------------------------------------------------------------------------------------
+#' @details Normalizes the legacy Mexico City panel to the shared comparison schema:
+#           keeps `datehour`, renames `station` to `station_code`, enforces numeric types
+#           and column order, and assumes `datehour` and calendar parts already exist.
+# --------------------------------------------------------------------------------------
 prepare_legacy_cdmx <- function(legacy_df, tz = "UTC") {
   df <- legacy_df
   
@@ -663,8 +666,8 @@ prepare_legacy_cdmx <- function(legacy_df, tz = "UTC") {
 }
 
 
-# --------------------------------------------------------------------------------------------
-# Function : prepare_new_panel_like_legacy
+# --------------------------------------------------------------------------------------
+# Function: prepare_new_panel_like_legacy
 #' @param new_data           tibble/data.frame OR Arrow Dataset/dplyr tbl with columns:
 #                            datetime, station_code (or station), pm10, `pm2.5`,
 #                            no2, co, and ozone (or o3/ozono).
@@ -680,13 +683,10 @@ prepare_legacy_cdmx <- function(legacy_df, tz = "UTC") {
 #           with columns:
 #           datehour, year, month, day, hour, station_code, pm25, pm10, no2, o3, co
 #
-#' @Purpose : Make a new panel comparable to the legacy schema in an Arrow-friendly way:
-#            • no base R string ops inside the lazy pipeline,
-#            • Arrow-translatable datetime filters,
-#            • robust ozone column detection,
-#            • optional station allow-list,
-#            • stable column order and numeric types.
-# --------------------------------------------------------------------------------------------
+#' @details Harmonizes a new-pipeline panel to the legacy comparison schema using
+#           Arrow-translatable datetime filters, robust ozone column detection, optional
+#           station allow-listing, and stable numeric column order.
+# --------------------------------------------------------------------------------------
 prepare_new_panel_like_legacy <- function(
     new_data,
     stations_keep_df = NULL,

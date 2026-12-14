@@ -30,6 +30,9 @@ design_a_colours <- c("#2a78d6", "#eb6834", "#1baf7a",
 #
 #' @return  x with panel ("<City>: annual mean | hours >= IT1 | hours >= IT2") ordered by
 #   city, then outcome. Labelling only; values are unchanged.
+#
+#' @details Builds an ordered factor `panel` combining city display labels with outcome
+#   titles so faceted Design A plots align in consistent city-by-outcome order.
 # ------------------------------------------------------------------------------------------
 design_a_panel_labels <- function(x, city_labels) {
   x <- data.table::copy(x)
@@ -54,6 +57,9 @@ design_a_panel_labels <- function(x, city_labels) {
 #
 #' @return  ggplot: Design A gap against the IDW buffer, one line per series, one panel
 #   per city and outcome.
+#
+#' @details Facets by city-outcome `panel` with free y-scales and draws one curve per
+#   value of `series` across the Design A IDW buffer distances (1–20 km).
 # ------------------------------------------------------------------------------------------
 plot_design_a_gap_by_buffer <- function(x, series, title, gap_label = "Q1 - Q5",
                                         legend = NULL, caption = NULL) {
@@ -83,6 +89,9 @@ plot_design_a_gap_by_buffer <- function(x, series, title, gap_label = "Q1 - Q5",
 #
 #' @return  ggplot: sample and station-weight descriptors against the buffer, one row of
 #   panels per measure and one column per city; colour and line type give the pollutant.
+#
+#' @details Draws a `measure ~ city` facet grid showing how covered sample share and
+#   effective station count vary with buffer radius across PM10 and PM2.5.
 # ------------------------------------------------------------------------------------------
 plot_design_a_samples <- function(x, title) {
   ggplot2::ggplot(x, ggplot2::aes(buffer_km, value, colour = pollutant,
@@ -222,6 +231,9 @@ plot_design_a_decomposition_levels <- function(x, title,
 #
 #' @return  ggplot: share of the variance of the gap attributable to each choice, by
 #   outcome; first-order shares filled, total shares (with interactions) as outlines.
+#
+#' @details Plots Sobol-style first-order (filled bars) and total-effect (outlined bars)
+#   variance shares from the complete Design A specification grid, faceted by city.
 # ------------------------------------------------------------------------------------------
 plot_variance_shares <- function(x, title) {
   ggplot2::ggplot(x, ggplot2::aes(outcome_label, share, fill = choice)) +

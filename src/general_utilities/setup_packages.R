@@ -1,6 +1,6 @@
-# ============================================================================================
+# ======================================================================================
 # IDB: Air monitoring — package setup mechanism
-# ============================================================================================
+# ======================================================================================
 #' @Goal: One implementation of "check the project library, then attach".
 #
 #' @Description: Sourced by each `config_utils_<stage>.R`, which calls `attach_packages()`
@@ -13,9 +13,9 @@
 #
 #' @Date: August 2026
 #' @Author: Marcos Paulo
-# ============================================================================================
+# ======================================================================================
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: ensure_installed
 #
 #' @param pkgs        character vector of package names the stage needs.
@@ -29,7 +29,7 @@
 #
 #' @Written_by: Marcos Paulo
 #' @Updated_on: August 2026
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 ensure_installed <- function(pkgs) {
   miss <- pkgs[!vapply(pkgs, requireNamespace, logical(1), quietly = TRUE)]
 
@@ -64,7 +64,7 @@ ensure_installed <- function(pkgs) {
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: attach_packages
 #
 #' @param pkgs        character vector of package names to attach.
@@ -77,7 +77,7 @@ ensure_installed <- function(pkgs) {
 #
 #' @Written_by: Marcos Paulo
 #' @Updated_on: August 2026
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 attach_packages <- function(pkgs) {
   invisible(lapply(pkgs, function(p) {
     suppressPackageStartupMessages(library(p, character.only = TRUE))

@@ -1,6 +1,6 @@
-# ============================================================================================
+# ======================================================================================
 # IDB: Air monitoring — exposure summaries, regressions and coverage
-# ============================================================================================
+# ======================================================================================
 #' @Goal: Functions for exposure summaries, regressions and coverage.
 #
 #' @Description: Weighted exposure summaries by socioeconomic group, the regression gaps
@@ -29,9 +29,9 @@
 #
 #' @Date: August 2026
 #' @Author: Marcos Paulo
-# ============================================================================================
+# ======================================================================================
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: compute_exposure_summaries
 #
 #' @param exposure_dt  data.table; geo-level IDW exposure (one row per geo unit-year).
@@ -55,7 +55,7 @@
 #
 #' @Written_by : Marcos Paulo
 #' @Updated_on : June 2026
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 compute_exposure_summaries <- function(exposure_dt,
                                        individual_dt,
                                        group_col,
@@ -133,7 +133,7 @@ compute_exposure_summaries <- function(exposure_dt,
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: compute_exposure_coverage
 #
 #' @param exposure_dt   data.table; geo-level IDW exposure (one row per geo unit-year).
@@ -162,7 +162,7 @@ compute_exposure_summaries <- function(exposure_dt,
 #
 #' @Written_by : Marcos Paulo
 #' @Updated_on : August 2026
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 compute_exposure_coverage <- function(exposure_dt,
                                       individual_dt,
                                       geo_station_pq,
@@ -237,7 +237,7 @@ compute_exposure_coverage <- function(exposure_dt,
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: compute_exposure_regressions
 #
 #' @param exposure_dt  data.table; geo-level IDW exposure (one row per geo unit-year).
@@ -272,7 +272,7 @@ compute_exposure_coverage <- function(exposure_dt,
 #
 #' @Written_by : Marcos Paulo
 #' @Updated_on : July 2026
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 compute_exposure_regressions <- function(exposure_dt,
                                          individual_dt   = NULL,
                                          group_col,
@@ -340,10 +340,7 @@ compute_exposure_regressions <- function(exposure_dt,
   
   data.table::setorder(res, outcome, pollutant, group)
 
-  # Report G unconditionally rather than against a threshold. There is no defensible
-  # cutoff for "too few clusters" -- it depends on cluster-size heterogeneity and the
-  # design, not on G alone -- so the function states the count, the coefficients it
-  # supports and the t degrees of freedom, and leaves the judgement to the reader.
+  # Report cluster count, coefficients, and t df unconditionally (see @details).
   g_by_poll <- res[, .(g = max(n_clusters), k = max(n_coef)), by = pollutant]
 
   if (!quiet) {
@@ -358,7 +355,7 @@ compute_exposure_regressions <- function(exposure_dt,
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: compute_exposure_regressions_individual
 #
 #' @param ...  every argument of compute_exposure_regressions(), with the same meaning.
@@ -381,7 +378,7 @@ compute_exposure_regressions <- function(exposure_dt,
 #
 #' @Written_on : August 2026
 #' @Written_by : Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 compute_exposure_regressions_individual <- function(exposure_dt,
                                                     individual_dt   = NULL,
                                                     group_col,
@@ -445,10 +442,10 @@ compute_exposure_regressions_individual <- function(exposure_dt,
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Internal helpers for the exposure functions above.
 # Kept small and shared so all of them read the data the same way.
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 
 # ----------------------------------------------------------------------------------------
 # Function: .exposure_merge_geo_group
@@ -497,9 +494,7 @@ compute_exposure_regressions_individual <- function(exposure_dt,
   dt[, geo_id := reconcile_geo_ids(geo_id, ind$geo_id, label = "exposure merge",
                                    quiet = quiet)]
 
-  # This is an inner join: an exposure unit with no census row leaves the
-  # sample here. Report the match rate so a silent ID mismatch (zero padding,
-  # width) shows up as a number rather than as quietly smaller regressions.
+  # Inner join drops exposure units absent from census; log the match rate.
   exp_ids   <- unique(dt$geo_id)
   n_matched <- length(intersect(exp_ids, unique(ind$geo_id)))
 
@@ -712,9 +707,7 @@ compute_exposure_regressions_individual <- function(exposure_dt,
 
     data.table::setnames(model_dt, c("person_weight", "y_model"), c("w", "y"))
   } else {
-    # Collapse to geo-by-group cells, then weight by population share in group.
-    # The share denominator is taken over the cells that actually enter this
-    # outcome's regression, so the weights sum to one within each group.
+    # Collapse to geo-by-group cells weighted by each cell's group population share.
     model_dt <- d0[
       ,
       .(geo_population = sum(person_weight, na.rm = TRUE),
@@ -743,16 +736,11 @@ compute_exposure_regressions_individual <- function(exposure_dt,
   coef_dt <- .exposure_coef_table(fit, model_dt, se_type, conf_level)
   meta    <- .exposure_parse_outcome(outcome_col, pollutants)
   
-  # Cluster count travels with every row: it is what makes a degenerate
-  # clustered fit visible in the output. n_coef travels with it because the
-  # sandwich has rank at most G - 1, so the two numbers only mean something
-  # side by side -- G = 6 is comfortable for 2 coefficients and hopeless for 5.
+  # Attach cluster count and coefficient count so degenerate fits stay visible.
   n_clusters <- data.table::uniqueN(model_dt$.cluster_geo)
   n_coef     <- length(stats::coef(fit))
 
-  # One assembled row builder reused for the base and comparison groups. The
-  # regression_unit column keeps the schema of the legacy estimates and says
-  # which of the two estimating units produced the row.
+  # Shared row builder for base and comparison groups, preserving regression_unit.
   make_row <- function(grp, est, se, lo, hi) {
     data.table::data.table(
       outcome = meta$outcome, pollutant = meta$pollutant, group = grp,
@@ -786,7 +774,7 @@ compute_exposure_regressions_individual <- function(exposure_dt,
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: idw_artifact_path
 #
 #' @param dir_idw  string; root folder of the IDW estimates.
@@ -809,7 +797,7 @@ compute_exposure_regressions_individual <- function(exposure_dt,
 #
 #' @Written_by : Marcos Paulo
 #' @Updated_on : August 2026
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 idw_artifact_path <- function(dir_idw, city_id, what, buffer_km = NULL) {
   buffer_tag <- if (is.null(buffer_km)) "" else sprintf("_%dkm", buffer_km)
 
@@ -817,7 +805,7 @@ idw_artifact_path <- function(dir_idw, city_id, what, buffer_km = NULL) {
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: read_idw_artifact
 #
 #' @param dir_idw  string; root folder of the IDW estimates.
@@ -828,9 +816,12 @@ idw_artifact_path <- function(dir_idw, city_id, what, buffer_km = NULL) {
 #
 #' @return  data.table with the artifact's contents.
 #
+#' @details Resolves the canonical Parquet path via `idw_artifact_path()`, fails loudly if
+#   absent, and reads the artifact as a `data.table`.
+#
 #' @Written_by : Marcos Paulo
 #' @Updated_on : August 2026
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 read_idw_artifact <- function(dir_idw, city_id, what, buffer_km = NULL) {
   path <- idw_artifact_path(dir_idw, city_id, what, buffer_km)
 
@@ -842,7 +833,7 @@ read_idw_artifact <- function(dir_idw, city_id, what, buffer_km = NULL) {
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: run_city_exposure
 #
 #' @param city          string; display label stamped on every output row.
@@ -897,7 +888,7 @@ read_idw_artifact <- function(dir_idw, city_id, what, buffer_km = NULL) {
 #
 #' @Written_by : Marcos Paulo
 #' @Updated_on : November 2026
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 run_city_exposure <- function(city, city_id, exposure_dt, individual_dt, geo_station_pq,
                               socio_var, group_col, group_values, group_type,
                               year, buffer_km,
@@ -939,7 +930,7 @@ run_city_exposure <- function(city, city_id, exposure_dt, individual_dt, geo_sta
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: stack_city_tables
 #
 #' @param runs list; each element a list returned by run_city_exposure().
@@ -947,15 +938,18 @@ run_city_exposure <- function(city, city_id, exposure_dt, individual_dt, geo_sta
 #
 #' @return  data.table stacking that table across all runs.
 #
+#' @details Pulls element `what` from every city run list and row-binds with `fill = TRUE`
+#   so optional diagnostic columns remain aligned across cities.
+#
 #' @Written_by : Marcos Paulo
 #' @Updated_on : August 2026
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 stack_city_tables <- function(runs, what) {
   data.table::rbindlist(lapply(runs, `[[`, what), fill = TRUE)
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: stack_exposure_runs
 #
 #' @param edu_runs list; run_city_exposure() results for the education-level runs.
@@ -978,7 +972,7 @@ stack_city_tables <- function(runs, what) {
 #
 #' @Written_by : Marcos Paulo
 #' @Updated_on : August 2026
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 stack_exposure_runs <- function(edu_runs, inc_runs) {
   ci_all             <- stack_city_tables(edu_runs, "ci")
   summary_all        <- stack_city_tables(edu_runs, "summary")
@@ -1006,7 +1000,7 @@ stack_exposure_runs <- function(edu_runs, inc_runs) {
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: set_meta_cols_first
 #
 #' @param dt       data.table; modified in place.
@@ -1020,13 +1014,13 @@ stack_exposure_runs <- function(edu_runs, inc_runs) {
 #
 #' @Written_by : Marcos Paulo
 #' @Updated_on : August 2026
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 set_meta_cols_first <- function(dt, meta_cols) {
   data.table::setcolorder(dt, c(meta_cols, setdiff(names(dt), meta_cols)))
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: save_table_parquet_csv
 #
 #' @param dt     data.table to write.
@@ -1043,7 +1037,7 @@ set_meta_cols_first <- function(dt, meta_cols) {
 #
 #' @Written_by : Marcos Paulo
 #' @Updated_on : August 2026
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 save_table_parquet_csv <- function(dt, out_dir, name, quiet = FALSE) {
   dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
   arrow::write_parquet(dt, file.path(out_dir, paste0(name, ".parquet")))
@@ -1057,7 +1051,7 @@ save_table_parquet_csv <- function(dt, out_dir, name, quiet = FALSE) {
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: save_exposure_tables
 #
 #' @param tables    named list of data.tables; the name becomes the file stem's middle
@@ -1079,7 +1073,7 @@ save_table_parquet_csv <- function(dt, out_dir, name, quiet = FALSE) {
 #' @Written_on : August 2026
 #' @Written_by : Marcos Paulo
 #' @Updated_on : August 2026
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 save_exposure_tables <- function(tables, out_dir, buffer_km, year) {
   meta_cols <- c("city", "city_id", "year", "buffer_km",
                  "socioeconomic_var", "group_type")
@@ -1098,7 +1092,7 @@ save_exposure_tables <- function(tables, out_dir, buffer_km, year) {
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: split_socio_group_cells
 #
 #' @param dt      data.table of individuals with geo_id, var and wcol; not modified.
@@ -1120,7 +1114,7 @@ save_exposure_tables <- function(tables, out_dir, buffer_km, year) {
 #
 #' @Written_on : October 2026
 #' @Written_by : Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 split_socio_group_cells <- function(dt, var, wcol, n, out_col) {
 
   # Collapse to geo_id x value cells; every adult with one value shares one split.

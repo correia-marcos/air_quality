@@ -1,6 +1,6 @@
-# ============================================================================================
+# ======================================================================================
 # IDB: Air monitoring — shared leaf helpers
-# ============================================================================================
+# ======================================================================================
 #' @Goal: One definition of every helper more than one stage needs.
 #
 #' @Description: Shared projection, identifier and formatting helpers. Scripts source
@@ -15,9 +15,9 @@
 #
 #' @Date: August 2026
 #' @Author: Marcos Paulo
-# ============================================================================================
+# ======================================================================================
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: aeqd_crs
 #
 #' @param lon0        numeric; WGS84 longitude of the projection origin.
@@ -38,13 +38,13 @@
 #
 #' @Written_on: July 2026
 #' @Written_by: Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 aeqd_crs <- function(lon0, lat0) {
   sprintf("+proj=aeqd +lat_0=%f +lon_0=%f +units=m +datum=WGS84 +no_defs", lat0, lon0)
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: utm_epsg
 #
 #' @param x        sf or sfc object, in any CRS.
@@ -61,7 +61,7 @@ aeqd_crs <- function(lon0, lat0) {
 #
 #' @Written_on: July 2026
 #' @Written_by: Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 utm_epsg <- function(x) {
   bb   <- sf::st_bbox(sf::st_transform(x, 4326))
   lon  <- as.numeric((bb[["xmin"]] + bb[["xmax"]]) / 2)
@@ -72,24 +72,21 @@ utm_epsg <- function(x) {
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: aeqd_for
 #
 #' @param x        sf or sfc object, in any CRS.
 #
 #' @return     character; proj4 string of an AEQD grid centred on the layer.
 #
-#' @Purpose   : Picks the AEQD origin from the bounding-box midpoint instead of the
-# centroid.
-#              A centroid needs st_union() first, and on a lon/lat layer that runs through
-#              s2, whose rebuild snaps vertices to a ~1.1 cm grid — enough to collapse the
-#              sub-centimetre edges some providers ship into degenerate (duplicate)
-#              vertices.
-#              A bounding box touches no vertices, so the layer never reaches s2.
+#' @Purpose   : Pick an AEQD CRS centered on the layer's bounding-box midpoint.
+#' @details   Uses the WGS84 bounding-box midpoint rather than `st_centroid(st_union(x))`
+#             because lon/lat unions route through s2, whose ~1.1 cm vertex snap can
+#             collapse sub-centimetre provider edges into duplicate vertices.
 #
 #' @Written_on: July 2026
 #' @Written_by: Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 aeqd_for <- function(x) {
   bb <- sf::st_bbox(sf::st_transform(x, 4326))
 
@@ -98,7 +95,7 @@ aeqd_for <- function(x) {
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: normalize_station
 #
 #' @param x        character; station names as a provider shipped them.
@@ -119,7 +116,7 @@ aeqd_for <- function(x) {
 #
 #' @Written_by: Marcos Paulo
 #' @Updated_on: August 2026
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 normalize_station <- function(x) {
   x <- toupper(trimws(as.character(x)))
   x <- stringi::stri_trans_general(x, id = "Latin-ASCII")
@@ -127,7 +124,7 @@ normalize_station <- function(x) {
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: normalize_key
 #
 #' @param x        character; station names or filenames to match on.
@@ -150,7 +147,7 @@ normalize_station <- function(x) {
 #
 #' @Written_by: Marcos Paulo
 #' @Updated_on: August 2026
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 normalize_key <- function(x) {
   x <- toupper(x)
   x <- stringi::stri_trans_general(x, id = "Latin-ASCII")
@@ -158,7 +155,7 @@ normalize_key <- function(x) {
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: safe_chr
 #
 #' @param x        geographic identifiers, of any type.
@@ -177,7 +174,7 @@ normalize_key <- function(x) {
 #
 #' @Written_by: Marcos Paulo
 #' @Updated_on: August 2026
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 safe_chr <- function(x) {
   if (inherits(x, "integer64")) {
     return(as.character(x))
@@ -208,7 +205,7 @@ safe_chr <- function(x) {
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: to_iso
 #
 #' @param x        POSIXct/POSIXlt timestamps.
@@ -217,16 +214,18 @@ safe_chr <- function(x) {
 #
 #' @Purpose   : One timestamp spelling across the four cities' hourly panels, so a merged
 #              panel does not carry three formats and three implicit time zones.
+#' @details   Formats timestamps explicitly in UTC (`"%Y-%m-%d %H:%M:%S"`) to match the
+#             project's naive-UTC wall-clock convention without local-session shifts.
 #
 #' @Written_by: Marcos Paulo
 #' @Updated_on: August 2026
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 to_iso <- function(x) {
   format(x, "%Y-%m-%d %H:%M:%S", tz = "UTC")
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: latex_escape
 #
 #' @param x        character; text destined for a LaTeX table cell.
@@ -242,7 +241,7 @@ to_iso <- function(x) {
 #
 #' @Written_by: Marcos Paulo
 #' @Updated_on: August 2026
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 latex_escape <- function(x) {
   x <- gsub("\\\\", "\\\\textbackslash{}", x)
   x <- gsub("&",  "\\\\&",  x, fixed = TRUE)
@@ -257,7 +256,7 @@ latex_escape <- function(x) {
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: format_int_latex
 #
 #' @param x numeric; values to render as whole numbers in a LaTeX cell.
@@ -270,12 +269,12 @@ latex_escape <- function(x) {
 #
 #' @Written_by : Marcos Paulo
 #' @Updated_on : August 2026
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 format_int_latex <- function(x) {
   format(round(x), big.mark = ",", scientific = FALSE, trim = TRUE)
 }
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: write_pq
 #
 #' @param df          data frame to write.
@@ -293,7 +292,7 @@ format_int_latex <- function(x) {
 #
 #' @Written_by: Marcos Paulo
 #' @Updated_on: August 2026
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 write_pq <- function(df, dir, name) {
   arrow::write_parquet(
     dplyr::as_tibble(df),
@@ -305,7 +304,7 @@ write_pq <- function(df, dir, name) {
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: save_raw_data_tidy_formatted
 #
 #' @param data                 data.frame or tibble to write.
@@ -321,9 +320,12 @@ write_pq <- function(df, dir, name) {
 #
 #' @return     (invisible) Named list containing the written file paths.
 #' @Purpose   : Materializes a dataframe to standard formats with consistent naming.
+#' @details   Creates `out_dir` if absent, infers a filename stem from `city` and `year`
+#             when `out_name` is NULL, and writes any enabled subset of RDS, Parquet,
+#             and gzipped CSV outputs.
 #' @Written_on: 27/08/2025
 #' @Written_by: Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 save_raw_data_tidy_formatted <- function(
     data,
     out_dir,
@@ -425,7 +427,7 @@ save_raw_data_tidy_formatted <- function(
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: find_col
 #
 #' @param dt        data.table to search.
@@ -442,7 +444,7 @@ save_raw_data_tidy_formatted <- function(
 #
 #' @Written_by : Marcos Paulo
 #' @Updated_on : August 2026
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 find_col <- function(dt, candidates, file_label) {
   hit <- candidates[candidates %in% names(dt)]
   

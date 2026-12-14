@@ -1,18 +1,22 @@
-# ============================================================================================
+# ======================================================================================
 # IDB: Air monitoring — reusable geographic-resolution diagnostics
-# ============================================================================================
+# ======================================================================================
 #' @Goal: Compare exposure aggregation, exposure reconstruction, and SES classification.
 #' @Description: Pure transformations except the explicit artifact writer. Individual
 #   education groups, adult aggregation weights, and estimation weights remain distinct.
 #' @Summary: Crosswalks; assignments; profiles; paired inference; monitoring diagnostics.
 #' @Date: September 2026
 #' @Author: Marcos Paulo
-# ============================================================================================
+# ======================================================================================
 
+# --------------------------------------------------------------------------------------
+# Function: resolution_write
+#
 #' @param x Data table to persist.
 #' @param path File stem without an extension.
 #' @return Invisible path.
 #' @details Writes reviewable CSV alongside compact Parquet.
+# --------------------------------------------------------------------------------------
 resolution_write <- function(x, path) {
   dir.create(dirname(path), recursive = TRUE, showWarnings = FALSE)
   arrow::write_parquet(x, paste0(path, ".parquet"))
@@ -20,10 +24,14 @@ resolution_write <- function(x, path) {
   invisible(path)
 }
 
+# --------------------------------------------------------------------------------------
+# Function: resolution_validate_keys
+#
 #' @param keys Long crosswalk with geo_id, level, parent_id.
 #' @param nesting Optional list of directed child/parent level pairs.
 #' @return Audit by directed pair.
 #' @details Missing parents are retained and reported.
+# --------------------------------------------------------------------------------------
 resolution_validate_keys <- function(keys, nesting = list()) {
   if (anyNA(keys$geo_id) || anyDuplicated(keys[, .(geo_id, level)])) {
     stop("Crosswalk must contain one nonmissing fine ID per level.")
@@ -43,10 +51,14 @@ resolution_validate_keys <- function(keys, nesting = list()) {
   }), fill = TRUE)
 }
 
+# --------------------------------------------------------------------------------------
+# Function: resolution_variance
+#
 #' @param x Values.
 #' @param w Population weights; only finite positive weights contribute.
 #' @return Population variance, or NA for empty support.
 #' @details Uses population, not sample, normalization.
+# --------------------------------------------------------------------------------------
 resolution_variance <- function(x, w) {
   keep <- is.finite(x) & is.finite(w) & w > 0
   if (!any(keep)) return(NA_real_)
@@ -54,10 +66,14 @@ resolution_variance <- function(x, w) {
   sum(w * (x - stats::weighted.mean(x, w))^2) / sum(w)
 }
 
+# --------------------------------------------------------------------------------------
+# Function: resolution_aggregate
+#
 #' @param fine Fine units with geo_id, y, pop.
 #' @param keys Single-level crosswalk with geo_id,parent_id.
 #' @return Assignment retaining fine IDs and weights, with original y0 and assigned y.
 #' @details Aggregate annual outcomes over covered all-adult population, not SES cells.
+# --------------------------------------------------------------------------------------
 resolution_aggregate <- function(fine, keys) {
   if (anyDuplicated(fine$geo_id) || anyDuplicated(keys$geo_id)) {
     stop("Aggregation requires unique fine units and crosswalks.")
@@ -69,6 +85,9 @@ resolution_aggregate <- function(fine, keys) {
   x[]
 }
 
+# --------------------------------------------------------------------------------------
+# Function: resolution_estimate
+#
 #' @param cells Fine geo_id, the group column and person_weight.
 #' @param assignment Fine geo_id,y,parent_id.
 #' @param inference Whether sufficiently supported geographic-cluster CIs are requested.
@@ -79,6 +98,7 @@ resolution_aggregate <- function(fine, keys) {
 #   group populated. Missing endpoint groups or a zero top-group mean produce NA, never
 #   an arbitrary denominator. Endpoint means are q1/q5 for quintiles, which saved
 #   products and the review workflow read, and low_mean/high_mean otherwise.
+# --------------------------------------------------------------------------------------
 resolution_estimate <- function(cells, assignment, inference = FALSE,
                                 group_col = "edu_quintile", groups = 1:5) {
   if (anyDuplicated(assignment$geo_id)) stop("Duplicate exposure assignment.")
@@ -132,6 +152,9 @@ resolution_estimate <- function(cells, assignment, inference = FALSE,
   list(profile = p, contrast = contrast)
 }
 
+# --------------------------------------------------------------------------------------
+# Function: resolution_bootstrap
+#
 #' @param cells Fine-unit group population cells.
 #' @param pair Fine geo_id,parent_id,y0,y1 assignments.
 #' @param draws Optional parent-index matrix, one column per replication.
@@ -143,6 +166,7 @@ resolution_estimate <- function(cells, assignment, inference = FALSE,
 #' @details Whole-parent resampling leaves each parent's population-weighted A mean
 #   unchanged. Precollapsing numerators is algebraically identical to recomputing it
 #   separately for each drawn parent, with unique draw identifiers (no cross-products).
+# --------------------------------------------------------------------------------------
 resolution_bootstrap <- function(cells, pair, n_boot = 999L, seed = 20260910L,
                                  draws = NULL, group_col = "edu_quintile",
                                  groups = 1:5) {
@@ -187,10 +211,14 @@ resolution_bootstrap <- function(cells, pair, n_boot = 999L, seed = 20260910L,
       "unavailable_empty_bootstrap_group"))
 }
 
+# --------------------------------------------------------------------------------------
+# Function: resolution_classify
+#
 #' @param census geo_id,pop_total,pop_educ_known,education_mean.
 #' @param keys Long crosswalk.
 #' @return Long fine-ID to area-quintile mapping, including unclassified units.
 #' @details Schooling means use reporting adults; area group cuts use total adults.
+# --------------------------------------------------------------------------------------
 resolution_classify <- function(census, keys) {
   data.table::rbindlist(lapply(unique(keys$level), function(lv) {
     x <- merge(census, keys[level == lv], by = "geo_id")
@@ -205,6 +233,9 @@ resolution_classify <- function(census, keys) {
   }))
 }
 
+# --------------------------------------------------------------------------------------
+# Function: resolution_classify_median
+#
 #' @param cells Fine geo_id, the level column and person_weight (education-reporting).
 #' @param keys Long crosswalk.
 #' @param group_col Individual level column. Default "edu_level".
@@ -212,6 +243,7 @@ resolution_classify <- function(census, keys) {
 #' @details Each parent takes the weighted median level of its education-reporting
 #   adults (resolution_weighted_quantile(): lower median on ties). Levels are ordinal,
 #   so no categories are averaged and no group is forced to exist.
+# --------------------------------------------------------------------------------------
 resolution_classify_median <- function(cells, keys, group_col = "edu_level") {
   area_col <- sub("^edu_", "area_", group_col)
   data.table::rbindlist(lapply(unique(keys$level), function(lv) {
@@ -224,6 +256,9 @@ resolution_classify_median <- function(cells, keys, group_col = "edu_level") {
   }))
 }
 
+# --------------------------------------------------------------------------------------
+# Function: resolution_matrix_diagnostics
+#
 #' @param distances Long full geography-station matrix.
 #' @param panel Normalized station,datetime,pm10,pm25.
 #' @param pollutant Outcome column.
@@ -233,6 +268,7 @@ resolution_classify_median <- function(cells, keys, group_col = "edu_level") {
 #   tensor. Dynamic weights use only observed stations at each hour, as in core IDW.
 #   Boundary envelopes diagnose floating-point threshold comparisons only; they never
 #   replace or round the core estimator's annual outcomes.
+# --------------------------------------------------------------------------------------
 resolution_matrix_diagnostics <- function(distances, panel, pollutant,
                                           buffer_km = 3) {
   if (anyDuplicated(distances[, .(geo_id, station_id)])) {
@@ -316,10 +352,14 @@ resolution_matrix_diagnostics <- function(distances, panel, pollutant,
   list(units = metrics, edges = eligible, stations = manifest)
 }
 
+# --------------------------------------------------------------------------------------
+# Function: resolution_dissolve
+#
 #' @param geo Fine sf polygons with geo_id.
 #' @param keys Unique geo_id,parent_id crosswalk.
 #' @return Dissolved sf polygons with geo_id equal to parent_id.
 #' @details Validates and unions in the existing local UTM grid before WGS84 points.
+# --------------------------------------------------------------------------------------
 resolution_dissolve <- function(geo, keys) {
   if (anyDuplicated(geo$geo_id) || anyDuplicated(keys$geo_id)) {
     stop("Dissolve requires unique fine identifiers.")

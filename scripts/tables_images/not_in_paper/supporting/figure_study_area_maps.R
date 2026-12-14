@@ -1,6 +1,6 @@
-# ============================================================================================
+# ======================================================================================
 # IDB: Air monitoring
-# ============================================================================================
+# ======================================================================================
 #' @Goal: Static context maps showing where the four metropolitan areas sit.
 #
 #' @Description: Two scales of the same orienting question. The continental map places
@@ -17,12 +17,12 @@
 #
 #' @Date: August 2026
 #' @Author: Marcos Paulo
-# ============================================================================================
+# ======================================================================================
 
 # Get all libraries and functions
-# ============================================================================================
+# ======================================================================================
 # I: Import data
-# ============================================================================================
+# ======================================================================================
 source(here::here("src", "general_utilities", "config_utils_plot_tables.R"))
 
 # Register Tex Gyre Pagella and set the paper ggplot theme for this script.
@@ -61,9 +61,9 @@ states_downloaded_mexico <- c("Guerrero", "Hidalgo", "México", "Michoacán", "M
 
 dir.create(outdir_maps, recursive = TRUE, showWarnings = FALSE)
 
-# ============================================================================================
+# ======================================================================================
 # II: Continental map — the four cities within Latin America
-# ============================================================================================
+# ======================================================================================
 # Drop the three northern countries so the map frames Latin America, not the Americas.
 countries_to_remove    <- c("Canada", "United States of America", "Greenland")
 north_america_filtered <- north_america[!(north_america$admin %in% countries_to_remove), ]
@@ -80,9 +80,9 @@ ggplot2::ggsave(file.path(outdir_maps, "latin_america_cities.pdf"),
                 latin_america_map, device = cairo_pdf,
                 width = fig_width, height = fig_height, dpi = fig_dpi)
 
-# ============================================================================================
+# ======================================================================================
 # III: National map — the CDMX metro area within Mexico
-# ============================================================================================
+# ======================================================================================
 # Two renderings of the same map: plain vector, and the same geometry over a terrain
 # basemap for presentations. plot_metro_area_national_context() falls back to "sf" when
 # ggmap is unavailable, so the second call degrades to the first rather than failing.

@@ -1,6 +1,6 @@
-# ============================================================================================
+# ======================================================================================
 # IDB: Air monitoring
-# ============================================================================================
+# ======================================================================================
 #' @Goal: Configuration file for setup of packages and functions used in the project
 # 
 #' @Description: Attaches installed packages, pins the s2 geometry engine, and sources
@@ -9,7 +9,7 @@
 # 
 #' @Date: Nov 2024
 #' @Author: Marcos Paulo
-# ============================================================================================
+# ======================================================================================
 # List of required packages
 pkgs <- c("archive", "arrow", "censobr", "data.table", "DBI", "doParallel",
     "dplyr", "duckdb", "exactextractr", "foreach", "geosphere", "here", "janitor",

@@ -1,6 +1,6 @@
-# ============================================================================================
+# ======================================================================================
 # IDB: Air monitoring — maps
-# ============================================================================================
+# ======================================================================================
 #' @Goal: Functions for maps.
 #
 #' @Description: Static and interactive maps: national context, metro areas by education
@@ -19,7 +19,7 @@
 #
 #' @Date: August 2026
 #' @Author: Marcos Paulo
-# ============================================================================================
+# ======================================================================================
 
 # The theme is NOT set here: figure scripts call set_paper_theme() themselves, so a script
 # that draws nothing does not silently inherit a global font and theme.
@@ -67,7 +67,7 @@ suppressPackageStartupMessages({
   library(ggplot2)
 })
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: plot_metro_area_national_context
 #' @param national_states_sf  sf MULTIPOLYGON of country states (any CRS)
 #' @param metro_area_sf       sf (MULTI)POLYGON for the metro area (any CRS)
@@ -92,10 +92,11 @@ suppressPackageStartupMessages({
 #' @return  ggplot object
 #' @Purpose: Country map with optional raster tiles, borders, highlighted states,
 #           and metro overlay. Legend shows what colors mean and metro area (km²).
-#' @Notes  : Requires packages: sf, ggplot2. For 'ggmap' mode: ggmap + stadiamaps key.
+#' @details Uses `ggmap` Stadia tiles when `map_mode = "ggmap"` and an API key is set,
+#           otherwise falls back cleanly to plain `sf` vector rendering.
 #' @Written_on: 28/09/2025
 #' @Written_by: Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 plot_metro_area_national_context <- function(
     national_states_sf,
     metro_area_sf,
@@ -287,7 +288,7 @@ plot_metro_area_national_context <- function(
 }
 
 
-# ============================================================================================
+# --------------------------------------------------------------------------------------
 # Function: plot_metro_area_interactive
 #' @param metro_area_sf    sf (MULTI)POLYGON of the metro area (any CRS)
 #' @param stations_sf      sf POINTS of stations; must include columns:
@@ -311,20 +312,14 @@ plot_metro_area_national_context <- function(
 #' @param buffer_km        numeric; radius for outside-station buffers (default 20)
 #' @param city_name        character; used in the map title/control
 #' @return  leaflet htmlwidget (interactive map)
-#' @Purpose : Interactive metro map with basemaps, metro polygon, station points,
-#            optional 20-km buffers for stations outside the metro polygon,
-#            optional filters from a parquet/Arrow dataset, and info-rich tooltips.
-#            The corner box shows the city + number of stations; legend labels
-#            include per-category counts. Filters match stations to the panel by
-#            name (normalize_station()), because one code can belong to two
-#            stations: CDMX's ATI is Atizapán and Centro de Salud (Atitalaquia).
-#            Three keyless basemaps can be switched: terrain (OpenTopoMap, drawn at 75%
-#            opacity so the metro area stands out), satellite (Esri World Imagery) and
-#            light gray (Esri). A saved widget stores the tile addresses, so a basemap
-#            that needs an API key (Stadia; CARTO since 2025) would publish the key.
+#' @details  Interactive metro map with keyless switchable basemaps (OpenTopoMap, Esri
+#            World Imagery, Esri Light Gray — avoiding API-key basemaps that embed keys
+#            into saved widgets), optional 20 km buffers for outside stations, and
+#            station-panel filters matched by normalized station name rather than code
+#            (because codes can collide across networks, e.g. CDMX ATI).
 #' @Written_on: 30/09/2025
 #' @Written_by: Marcos Paulo
-# ============================================================================================
+# --------------------------------------------------------------------------------------
 plot_metro_area_interactive <- function(
     metro_area_sf,
     stations_sf,
@@ -352,9 +347,7 @@ plot_metro_area_interactive <- function(
   stations_84 <- sf::st_transform(stations_sf, 4326)
   
   # ---- 2) (Optional) build a station-name filter from the Arrow dataset ------
-  # This block only runs if a filter was requested. It returns character vector
-  # 'stations_keep' with the names of stations that pass the filter; stations
-  # outside this set are dropped from the plot (see @Purpose: names, not codes).
+  # Build normalized station allow-list when a panel filter is requested (see @details).
   stations_keep <- NULL
   if (filter_type != "none") {
     if (is.null(pollution_ds))
@@ -619,7 +612,7 @@ plot_metro_area_interactive <- function(
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: plot_merra2_grid_city
 #' @param      shapefile is an 'sf' object representing the city boundary
 #' @param      nc_file is a string containing the path to a single .nc4 file
@@ -627,21 +620,17 @@ plot_metro_area_interactive <- function(
 #' @param      city_name is a string with the name of the city
 #' @return     A ggplot object representing the map of the city boundary and
 #              MERRA-2 grid cells
-#' @Purpose   : Creates a spatial plot showing the city's boundary and the overlayed
-#              MERRA-2 grid cells from the specified nc_file. This visualization helps 
-#              in understanding the spatial extent of the MERRA-2 data relative to 
-#              the city's area.
+#' @details    Creates a spatial plot showing the city's boundary overlaid on the MERRA-2
+#              raster grid cells from `nc_file` to inspect satellite spatial coverage.
 #' @Written_on: 10/12/2024
 #' @Written_by: Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 plot_merra2_grid_city <- function(shapefile, nc_file, city_name) {
   
   # Load the MERRA-2 data
   nc_data <- rast(nc_file)
   
-  # Crop the raster to the extent of the shapefile plus a buffer (optional)
-  # buffer_distance <- 0.0001  # Degrees, adjust as needed
-  # shapefile_buffered <- st_buffer(shapefile, dist = buffer_distance)
+  # Crop the raster to the shapefile extent before polygon conversion.
   
   # Transform shapefile to match MERRA-2 CRS if necessary
   # crs(nc_data) <- "EPSG:4326"
@@ -693,7 +682,7 @@ plot_merra2_grid_city <- function(shapefile, nc_file, city_name) {
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: plot_variable_across_cities
 #' @param      df_list is a named list of dataframes, where each dataframe contains
 #              aerosol concentration and PM 2.5 data.
@@ -703,11 +692,11 @@ plot_merra2_grid_city <- function(shapefile, nc_file, city_name) {
 #              Defaults to the variable name if not provided.
 #' @param      max_x_limit is a number representing the right limit for the x axis
 #' @return     A single density plot comparing the variable across cities.
-#' @Purpose   : Generate a density plot for a specific aerosol or PM 2.5 concentration
-#              across multiple cities, including WHO PM 2.5 guidelines if applicable.
+#' @details    Combines the per-city data frames and draws overlapping density curves for
+#              `variable`, adding WHO PM2.5 interim target markers when plotting PM2.5.
 #' @Written_on: 13/12/2024
 #' @Written_by: Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 plot_variable_across_cities <- function(df_list,
                                         variable,
                                         var_label = NULL,
@@ -804,7 +793,7 @@ plot_variable_across_cities <- function(df_list,
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: plot_latin_america_map
 #' @param latin_america        An 'sf' object representing Latin America map.
 #' @param regions              A list of 'sf' objects for metropolitan areas
@@ -812,11 +801,11 @@ plot_variable_across_cities <- function(df_list,
 #' @param region_names         A vector of city names corresponding to 'regions'.
 #' @param outline              Logical; if TRUE, regions will be outlined.
 #' @return     A high-quality map with scale bar, compass, and customized aesthetics.
-#' @Purpose   : Produce a publication-ready map highlighting metropolitan regions 
-#              over Latin America with optional outlines.
+#' @details    Simplifies and combines each metropolitan polygon onto the Latin America
+#              context layer with scale bar, north arrow, and optional region outlines.
 #' @Written_on: 15/12/2024
 #' @Written_by: Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 plot_latin_america_map <- function(latin_america, regions, region_names, outline = TRUE) {
   # Check input validity
   if (length(regions) != length(region_names)) {
@@ -900,7 +889,7 @@ plot_latin_america_map <- function(latin_america, regions, region_names, outline
 }
 
 
-# ---------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: plot_inequality_pollution
 #
 #' @param metro_sf   sf object; The metropolitan area boundaries (e.g. tracts).
@@ -921,13 +910,12 @@ plot_latin_america_map <- function(latin_america, regions, region_names, outline
 #' @param legend_pos vector; Relative X/Y pos of legend (default top-right).
 #
 #' @return           A ggplot object.
-#' @Purpose         : Visualize inequality based on education levels and active 
-#                    air monitoring station buffers. Uses a Sequential Cascading
-#                    Join to seamlessly fill un-surveyed blocks with the median 
-#                    data of their geographic parent sections.
+#' @details          Visualizes education quintiles and active station buffers using a
+#                    sequential cascading join so un-surveyed blocks inherit the median
+#                    value of their geographic parent section.
 #' @Written_on      : 10/01/2026 (Updated 04/03/2026)
 #' @Written_by      : Marcos Paulo
-# ---------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 plot_inequality_pollution <- function(
     metro_sf,
     stations_sf,
@@ -1134,7 +1122,7 @@ plot_inequality_pollution <- function(
 }
 
 
-# ---------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: plot_population_density_map
 #
 #' @param metro_sf     sf object; the metropolitan area's geographic units.
@@ -1162,7 +1150,7 @@ plot_inequality_pollution <- function(
 #
 #' @Written_on : August 2026
 #' @Written_by : Marcos Paulo
-# ---------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 plot_population_density_map <- function(
     metro_sf,
     stations_sf,

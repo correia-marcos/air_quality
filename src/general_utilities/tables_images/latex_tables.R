@@ -1,6 +1,6 @@
-# ============================================================================================
+# ======================================================================================
 # IDB: Air monitoring — LaTeX tables
-# ============================================================================================
+# ======================================================================================
 #' @Goal: Functions for LaTeX tables.
 #
 #' @Description: Renders the paper's tables to .tex. These read tables the process stage
@@ -29,13 +29,13 @@
 #
 #' @Date: September 2026
 #' @Author: Marcos Paulo
-# ============================================================================================
+# ======================================================================================
 
 # ########################################################################################
 # Main Functions
 # ########################################################################################
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: table_state_metro_distances
 #' @param national_states_sf  sf MULTIPOLYGON of country states (any CRS)
 #' @param metro_area_sf       sf (MULTI)POLYGON for the metro area (any CRS)
@@ -50,11 +50,11 @@
 #           (If save_latex_table = TRUE, also writes a .tex file.)
 #' @Purpose: Min distance (km) from each state to the metro area (0 for overlaps).
 #           Adds an indicator (≤ 20 km) as Potential_source (1/0).
-#' @Notes  : Distances computed in a local UTM for accuracy; then converted to km.
-#           Uses st_make_valid() as a guard for tricky polygons.
+#' @details Distances are computed in a local UTM CRS after `st_make_valid()` repair,
+#           converted to kilometres, and optionally exported as a booktabs `.tex` table.
 #' @Written_on: 28/09/2025
 #' @Written_by: Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 table_state_metro_distances <- function(
     national_states_sf,
     metro_area_sf,
@@ -191,7 +191,7 @@ table_state_metro_distances <- function(
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: table_who_exceedances
 #
 #' @param exceedances_dt data.table from compute_who_exceedances() (possibly row-bound
@@ -209,10 +209,12 @@ table_state_metro_distances <- function(
 #           table.
 #
 #' @Purpose: LaTeX table of the WHO-exceedance results (city × year × pollutant).
+#' @details Reshapes `exceedances_dt` wide by pollutant, sorts by city and year, and
+#           optionally writes `latex_who_exceedances()` to `out_file`.
 #
 #' @Written_on : 17/04/2026
 #' @Written_by : Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 table_who_exceedances <- function(
     exceedances_dt,
     save_latex_table = FALSE,
@@ -250,7 +252,7 @@ table_who_exceedances <- function(
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: table_stations_by_pollutant
 #
 #' @param stations_long data.table, the $long element from
@@ -267,10 +269,12 @@ table_who_exceedances <- function(
 #           booktabs-style LaTeX table when requested.
 #
 #' @Purpose: LaTeX-ready rebuild of inputs/1_number_stations_pollutant.R.
+#' @details Pivots `stations_long` wide by pollutant with zero fill, sorts by city and
+#           year, and optionally writes a booktabs LaTeX table to `out_file`.
 #
 #' @Written_on : 17/04/2026
 #' @Written_by : Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 table_stations_by_pollutant <- function(
     stations_long,
     save_latex_table = FALSE,
@@ -320,7 +324,7 @@ table_stations_by_pollutant <- function(
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: table_missing_by_dimension
 #
 #' @param missing_list   list; output of compute_missing_proportions() (names are dims).
@@ -339,10 +343,12 @@ table_stations_by_pollutant <- function(
 #           Side effect: a booktabs LaTeX table when requested.
 #
 #' @Purpose: LaTeX rebuild of the missing-proportion tables.
+#' @details Copies `missing_list[[dim]]`, prepends `city_label`, verifies `*_missing_pct`
+#           columns exist, and optionally writes `latex_missing_dimension()` to `out_file`.
 #
 #' @Written_on : 17/04/2026
 #' @Written_by : Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 table_missing_by_dimension <- function(
     missing_list,
     dim,
@@ -378,7 +384,7 @@ table_missing_by_dimension <- function(
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: latex_exposure_means_by_group
 #
 #' @param summary_dt data.table; exposure_group_summaries_* from estimate_exposure.R.
@@ -421,7 +427,7 @@ table_missing_by_dimension <- function(
 #
 #' @Written_on : September 2026
 #' @Written_by : Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 latex_exposure_means_by_group <- function(summary_dt, test_dt, panel_cities,
                                           panel_labels = NULL, group_labels,
                                           test_label, share_rows = FALSE,
@@ -514,7 +520,7 @@ latex_exposure_means_by_group <- function(summary_dt, test_dt, panel_cities,
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: latex_exposure_hours_by_group
 #
 #' @param summary_dt data.table; exposure_group_summaries_* from estimate_exposure.R.
@@ -535,7 +541,7 @@ latex_exposure_means_by_group <- function(summary_dt, test_dt, panel_cities,
 #
 #' @Written_on : September 2026
 #' @Written_by : Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 latex_exposure_hours_by_group <- function(summary_dt, panel_cities,
                                           panel_labels = NULL, group_labels = NULL) {
   dt <- data.table::as.data.table(summary_dt)[outcome %in% c("hrs_d_it1", "hrs_d_it2")]
@@ -587,7 +593,7 @@ latex_exposure_hours_by_group <- function(summary_dt, panel_cities,
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: plot_missing_heatmap
 #
 #' @param missing_list list; output of compute_missing_proportions() with at least two
@@ -613,10 +619,13 @@ latex_exposure_hours_by_group <- function(summary_dt, panel_cities,
 #
 #' @Purpose: Quick visual rebuild of the "missing by month × hour" diagnostic.
 #           Prefer passing `arrow_dir` so the two-way shares are computed exactly.
+#' @details Computes exact two-way missing shares via DuckDB when `arrow_dir` is given;
+#           otherwise approximates the grid via an outer product of one-way tables (under
+#           an independence assumption) and emits a warning.
 #
 #' @Written_on : 17/04/2026
 #' @Written_by : Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 plot_missing_heatmap <- function(
     missing_list,
     row_dim    = "month",
@@ -659,9 +668,7 @@ plot_missing_heatmap <- function(
     )
     d <- data.table::as.data.table(DBI::dbGetQuery(con, q))
   } else {
-    # Reconstruct a 2-way view by "outer product" of the 1-way tables. This
-    # assumes independence between row_dim and col_dim and is only an
-    # approximation — hence the warning.
+    # Approximate 2-way grid from 1-way tables under independence (see @details).
     warning("arrow_dir not provided; the heatmap assumes independence between ",
             row_dim, " and ", col_dim, ".")
     r <- data.table::as.data.table(missing_list[[row_dim]])
@@ -699,7 +706,7 @@ plot_missing_heatmap <- function(
 
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: write_station_count_latex
 #
 #' @param station_counts data.table with columns city, pm10, pm25.
@@ -717,13 +724,13 @@ plot_missing_heatmap <- function(
 #
 #' @Written_by : Marcos Paulo
 #' @Updated_on : September 2026
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 write_station_count_latex <- function(station_counts, out_file) {
   write_latex_table(latex_station_counts(station_counts), out_file, use_bytes = TRUE)
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: latex_missing_by_group
 #
 #' @param dt     data.table from compute_missing_by_group(), stacked across cities.
@@ -734,6 +741,9 @@ write_station_count_latex <- function(station_counts, out_file) {
 #
 #' @return  character scalar; the LaTeX tabular, ready for writeLines(). A group with no
 #           value prints "--".
+#
+#' @details Formats data-availability shares across education groups and cities into a
+#           booktabs tabular using standardized UTF-8 city display labels.
 #
 #' @Written_by : Marcos Paulo
 #' @Updated_on : December 2026
@@ -798,7 +808,7 @@ latex_missing_by_group <- function(dt, group_labels, digits = 3L, city_labels = 
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: latex_census_summary
 #
 #' @param dt data.table from compute_city_census_summary(), stacked across cities. Needs
@@ -815,7 +825,7 @@ latex_missing_by_group <- function(dt, group_labels, digits = 3L, city_labels = 
 #
 #' @Written_by : Marcos Paulo
 #' @Updated_on : August 2026
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 latex_census_summary <- function(dt) {
   tbl <- data.table::copy(data.table::as.data.table(dt))
 
@@ -860,7 +870,7 @@ latex_census_summary <- function(dt) {
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: render_missing_dimension_table
 #
 #' @param dir_missing string; folder holding the missing-proportion Parquet files.
@@ -879,7 +889,7 @@ latex_census_summary <- function(dt) {
 #
 #' @Written_on : August 2026
 #' @Written_by : Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 render_missing_dimension_table <- function(dir_missing, city_id, panel, dim, out_dir) {
   stem <- sprintf("%s_%s_missing_by_%s", city_id, panel, dim)
 
@@ -901,7 +911,7 @@ render_missing_dimension_table <- function(dir_missing, city_id, panel, dim, out
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: latex_distance_band_table
 #
 #' @param bands_dt   data.table from compute_distance_band_summary(), stacked across
@@ -986,7 +996,7 @@ latex_distance_band_table <- function(bands_dt, panel_cities,
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: latex_threshold_exceedance_table
 #
 #' @param exceed_dt data.table; compute_threshold_exceedance_days() stacked across cities.

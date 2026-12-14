@@ -1,6 +1,6 @@
-# ============================================================================================
+# ======================================================================================
 # IDB: Air monitoring — coverage and exceedance diagnostics
-# ============================================================================================
+# ======================================================================================
 #' @Goal: Functions for coverage and exceedance diagnostics.
 #
 #' @Description: Counts reporting stations, WHO exceedances, missingness and who lives
@@ -20,9 +20,9 @@
 #
 #' @Date: August 2026
 #' @Author: Marcos Paulo
-# ============================================================================================
+# ======================================================================================
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: panel_parquet_files
 #
 #' @param dir string; root folder of a station-hour panel.
@@ -38,7 +38,7 @@
 #
 #' @Written_by : Marcos Paulo
 #' @Updated_on : November 2026
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 panel_parquet_files <- function(dir) {
   files <- list.files(dir, pattern = "\\.parquet$", recursive = TRUE)
   files <- files[!grepl("(^|/)[._]", files)]
@@ -48,7 +48,7 @@ panel_parquet_files <- function(dir) {
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: summarize_stations_by_pollutant
 #
 #' @param arrow_dir    string; path to the Arrow pollution dataset.
@@ -70,7 +70,7 @@ panel_parquet_files <- function(dir) {
 #
 #' @Written_on : 17/04/2026
 #' @Written_by : Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 summarize_stations_by_pollutant <- function(
     arrow_dir,
     city_label,
@@ -129,9 +129,7 @@ summarize_stations_by_pollutant <- function(
   for (i in seq_along(pollutants)) {
     poll <- pollutants[[i]]
     
-    # ALGEBRAIC BALANCING LOGIC:
-    # date_diff() calculates exact expected hours for that specific year.
-    # This prevents implicit missingness from inflating valid_pct.
+    # Algebraic balancing: exact expected hours per year avoid inflating valid_pct.
     q <- sprintf(
       "WITH per_sy AS (
          SELECT station,
@@ -195,7 +193,7 @@ summarize_stations_by_pollutant <- function(
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: compute_who_exceedances
 #
 #' @param arrow_dir   string; path to the cleaned Arrow pollution dataset.
@@ -212,9 +210,14 @@ summarize_stations_by_pollutant <- function(
 #' @return  data.table with city, year, pollutant, city_avg, who_aqg,
 #           exceedance_factor, n_stations, n_valid_hrs.
 #
+#' @details Computes annual WHO AQG exceedance ratios via DuckDB. When `legacy_mode = FALSE`
+#           (default), averages first within each station and then across stations so
+#           longer-uptime stations do not dominate the city mean; `legacy_mode = TRUE`
+#           pools all hourly observations into a duration-weighted grand mean.
+#
 #' @Written_on : 17/04/2026
 #' @Written_by : Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 compute_who_exceedances <- function(
     arrow_dir,
     city_label,
@@ -280,9 +283,7 @@ compute_who_exceedances <- function(
     
     if (legacy_mode) {
       # -----------------------------------------------------------------------
-      # LEGACY MODE (Pooled Grand Mean):
-      # Pools all hourly observations together. Heavily biased towards stations 
-      # with longer sensor uptimes. Replicates the older methodology exactly.
+      # Legacy mode: pool all hourly readings (duration-weighted; see @details).
       # -----------------------------------------------------------------------
       q <- sprintf(
         "SELECT EXTRACT(year FROM datetime) AS year,
@@ -297,9 +298,7 @@ compute_who_exceedances <- function(
       )
     } else {
       # -----------------------------------------------------------------------
-      # UNBIASED MODE (Spatial Mean-of-Means):
-      # CTE (station_year) calculates the standardized mean per physical station.
-      # Main SELECT collapses these spatial means to prevent uptime bias.
+      # Unbiased mode: average per station first, then across stations (see @details).
       # -----------------------------------------------------------------------
       q <- sprintf(
         "WITH station_year AS (
@@ -360,7 +359,7 @@ compute_who_exceedances <- function(
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: compute_missing_proportions
 #
 #' @param arrow_dir  string; path to partitioned Arrow/Parquet pollution dataset.
@@ -381,7 +380,7 @@ compute_who_exceedances <- function(
 #
 #' @Written_on : 17/04/2026
 #' @Written_by : Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 compute_missing_proportions <- function(
     arrow_dir,
     pollutants  = c("pm10", "pm25", "o3", "no2", "co"),
@@ -538,7 +537,7 @@ write_missing_proportions <- function(tables, out_dir, out_name, quiet = FALSE) 
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: compute_city_census_summary
 #
 #' @param census_path string; path to a city's individual census Parquet file.
@@ -564,7 +563,7 @@ write_missing_proportions <- function(tables, out_dir, out_name, quiet = FALSE) 
 #
 #' @Written_by : Marcos Paulo
 #' @Updated_on : August 2026
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 compute_city_census_summary <- function(census_path, city, city_latex, census_year,
                                         census_level, geo_id_col, pop_col) {
   if (!file.exists(census_path)) {
@@ -597,7 +596,7 @@ compute_city_census_summary <- function(census_path, city, city_latex, census_ye
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: count_stations_reporting
 #
 #' @param arrow_dir  string; path to the city's hive-partitioned Arrow pollution dataset.
@@ -615,7 +614,7 @@ compute_city_census_summary <- function(census_path, city, city_latex, census_ye
 #
 #' @Written_by : Marcos Paulo
 #' @Updated_on : August 2026
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 count_stations_reporting <- function(arrow_dir,
                                          pollutants = c("pm10", "pm25"),
                                          year_filter = 2023L,
@@ -678,7 +677,7 @@ count_stations_reporting <- function(arrow_dir,
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: station_education_quintile
 #
 #' @param dist_pq    string; path to the geo-to-station distance matrix.
@@ -699,7 +698,7 @@ count_stations_reporting <- function(arrow_dir,
 #
 #' @Written_by : Marcos Paulo
 #' @Updated_on : August 2026
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 station_education_quintile <- function(dist_pq, census_file, geo_id_col) {
   dist <- data.table::as.data.table(arrow::read_parquet(dist_pq))
   census <- data.table::as.data.table(arrow::read_parquet(census_file))
@@ -820,7 +819,7 @@ station_education_quintile <- function(dist_pq, census_file, geo_id_col) {
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: station_reading_counts
 #
 #' @param pollution_dir string; hive-partitioned Arrow dataset of cleaned hourly readings.
@@ -842,7 +841,7 @@ station_education_quintile <- function(dist_pq, census_file, geo_id_col) {
 #
 #' @Written_by : Marcos Paulo
 #' @Updated_on : November 2026
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 station_reading_counts <- function(pollution_dir, pollutants, year, mem_gb = 8) {
   if (!dir.exists(pollution_dir)) stop("Pollution directory not found: ", pollution_dir)
 
@@ -895,7 +894,7 @@ station_reading_counts <- function(pollution_dir, pollutants, year, mem_gb = 8) 
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: education_group_shares
 #
 #' @param station_shares data.table; one row per station and pollutant with numerator,
@@ -937,7 +936,7 @@ station_reading_counts <- function(pollution_dir, pollutants, year, mem_gb = 8) 
 #
 #' @Written_by : Marcos Paulo
 #' @Updated_on : November 2026
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 education_group_shares <- function(station_shares, method = c("idw", "nearest_unit"),
                                    dist_pq, census_file, geo_id_col,
                                    group_of_level = NULL,
@@ -1001,7 +1000,7 @@ education_group_shares <- function(station_shares, method = c("idw", "nearest_un
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: compute_missing_by_group
 #
 #' @param city           string; display name for the output row.
@@ -1030,7 +1029,7 @@ education_group_shares <- function(station_shares, method = c("idw", "nearest_un
 #
 #' @Written_by : Marcos Paulo
 #' @Updated_on : November 2026
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 compute_missing_by_group <- function(city, city_order, pollution_dir, dist_pq,
                                      census_file, geo_id_col, pollutants, year,
                                      report, method = "idw", group_of_level = NULL,
@@ -1054,7 +1053,7 @@ compute_missing_by_group <- function(city, city_order, pollution_dir, dist_pq,
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: compute_cleaning_removals_by_group
 #
 #' @param city,city_order,pollution_dir,dist_pq,census_file,geo_id_col,pollutants,year
@@ -1077,7 +1076,7 @@ compute_missing_by_group <- function(city, city_order, pollution_dir, dist_pq,
 #
 #' @Written_by : Marcos Paulo
 #' @Updated_on : November 2026
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 compute_cleaning_removals_by_group <- function(city, city_order, pollution_dir, dist_pq,
                                                census_file, geo_id_col, pollutants,
                                                year, method = "idw",
@@ -1105,7 +1104,7 @@ compute_cleaning_removals_by_group <- function(city, city_order, pollution_dir, 
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: compute_distance_band_summary
 #
 #' @param dist_pq     string; path to the geo-to-station distance matrix.
@@ -1149,7 +1148,7 @@ compute_cleaning_removals_by_group <- function(city, city_order, pollution_dir, 
 #' @Written_on : August 2026
 #' @Written_by : Marcos Paulo
 #' @Updated_on : November 2026
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 compute_distance_band_summary <- function(dist_pq, census_path, area_dt, city,
                                           unit_label, share_vars, mean_vars,
                                           adult_share_vars = character(),

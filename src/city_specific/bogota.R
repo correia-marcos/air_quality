@@ -1,6 +1,6 @@
-# ============================================================================================
+# ======================================================================================
 # IDB: Air monitoring — Bogotá module
-# ============================================================================================
+# ======================================================================================
 #' @Goal  : Bogotá-specific parameters, download/process wrappers, and site code
 #' @Date   : Aug 2025
 #' @Author : Marcos Paulo
@@ -11,7 +11,7 @@
 # Definition of the metropolitan area comes from SDP (2022):
 # — Secretaría Distrital de Planeacion (2022). Bogotá región: Un solo territorio.
 # Dirección de Integración Regional, Nacional e Internacional.
-# ============================================================================================
+# ======================================================================================
 
 # Package required by this module's data transformations and %>% calls.
 library(dplyr)
@@ -70,10 +70,10 @@ bogota_cfg <- list(
     stations     = c(station = "station_id"))
   )
 
-# ============================================================================================
+# ======================================================================================
 #  Bogotá-specific functions - downloading and its helpers
-# ============================================================================================
-# --------------------------------------------------------------------------------------------
+# ======================================================================================
+# --------------------------------------------------------------------------------------
 # Function: bogota_download_geography
 #' @param zip_names DANE archives to acquire; defaults cover the five metro layers.
 #' @param base_url DANE archive URL prefix.
@@ -377,12 +377,12 @@ bogota_prepare_metro_area <- function(source_zips,
 #' @return     tibble with columns:
 #                station, code, latitude_dms, longitude_dms, lat, lon,
 #                altitude_m, height_m, locality, zone_type, station_type, address
-#' @Purpose   : Scrape RMCAB station directory robustly (nested tables, repeated headers),
-#              and return clean metadata with decimal coords. Also save the table in the
-#              required formats and location.
+#' @details   Scrapes the RMCAB station directory (handling nested tables and repeated
+#              headers), optionally parses DMS coordinates to decimal degrees, applies
+#              harmonization/deduplication, and saves requested output formats.
 #' @Written_on: 29/08/2025
 #' @Written_by: Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 bogota_scrape_rmcab_station_table <- function(
     page_url,
     parse_coords  = TRUE,
@@ -562,7 +562,7 @@ bogota_scrape_rmcab_station_table <- function(
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: bogota_get_station_info
 #' @param base_url             string; URL of the station‐report form page
 # 
@@ -570,12 +570,12 @@ bogota_scrape_rmcab_station_table <- function(
 #                 • stationId   (chr)
 #                 • DisplayName (chr)
 #                 • monitors    (list‐col; each entry a list of monitor‐objects)
-#' @Purpose   : scrape the page’s <script> blocks, extract *every*
-#              `all_stations = […]` assignment, take the *last* (full) JSON,
-#              parse it, and return station metadata.
+#' @details   Scrapes `<script>` blocks from the RMCAB station-report page, extracts
+#              every `all_stations = [...]` JSON assignment, and parses the final full
+#              metadata payload into a tibble.
 #' @Written_on: 20/05/2025
 #' @Written_by: Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 bogota_get_station_info <- function(base_url) {
   # 1) grab all the embedded script text
   all_js <- read_html(base_url) %>%
@@ -622,9 +622,9 @@ bogota_get_station_info <- function(base_url) {
 #' @param timeout_dl          integer; max wait for download (default 120)
 # 
 #' @return    tibble; log of actions (department, status, file_path)
-#' @Purpose  : Navigates SISAIRE -> Calidad del aire -> Por Departamento.
-#             Features robust "Google bounce" navigation to prevent cold-start errors,
-#             case-insensitive matching for "BOGOTÁ", and per-department retries.
+#' @details  Navigates SISAIRE -> Calidad del aire -> Por Departamento using a Google
+#             warm-up bounce, case-insensitive "BOGOTÁ" matching, and per-department
+#             retries; clears stray `.xlsx` files first so new downloads are detected.
 #' @Written_on: 09/12/2025
 #' @Written_by: Marcos Paulo
 # ----------------------------------------------------------------------------------------
@@ -752,9 +752,7 @@ sisaire_download_department_metadata <- function(
         wait_ready(session, timeout_page)
         
         # --- CRITICAL FIX: CLEAN SLATE ---
-        # Before we start downloading, ensure the download folder is empty of .xlsx files.
-        # This guarantees that 'wait_for_new_download' will see the new file,
-        # even if it has the same name as a previous failed attempt.
+        # Clear prior .xlsx files so wait_for_new_download detects the new export.
         trash_files <- list.files(downloads_folder, pattern = "\\.xlsx$", full.names = TRUE)
         if (length(trash_files) > 0) {
           unlink(trash_files)
@@ -829,12 +827,9 @@ sisaire_download_department_metadata <- function(
 #' @param timeout             integer; Timeout in seconds for page loads (default 180).
 #
 #' @return    tibble; A log containing: dept, param, start, end, status, file.
-#' @Purpose  : Robustly scrape hourly air quality data from the SISAIRE/IDEAM legacy app.
-#             Uses advanced Selenium strategies to bypass PrimeFaces/JSF limitations:
-#             1. "Direct Injection": Manipulates hidden <select> via JS.
-#             2. "Adaptive Retry": Increases wait times dynamically if the server lags.
-#             3. "Session Recovery": Forces a browser refresh if a specific date chunk
-#                fails, preventing "zombie" sessions.
+#' @details  Scrapes hourly air quality data from the SISAIRE/IDEAM PrimeFaces/JSF app
+#             using direct JS `<select>` updates, adaptive wait retries, and browser
+#             session recovery across failed date chunks.
 #' @Written_on: 09/10/2025
 #' @Written_by: Marcos Paulo
 # ----------------------------------------------------------------------------------------
@@ -1260,7 +1255,7 @@ sisaire_download_hourly_data <- function(
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: bogota_download_station_data
 #' @param base_url              string; URL of the station‐report form page
 #' @param start_year            integer; first year to download (e.g. 2000)
@@ -1276,12 +1271,12 @@ sisaire_download_hourly_data <- function(
 # 
 #' @return     writes XLSX files using the site’s random filenames; returns (invisibly)
 #              a log tibble with columns: station, year, part, status, file
-#' @Purpose  : Download station reports and optionally move them into a city subfolder.
-#              For each year it also downloads the missing last day:
-#              31-12-yr 00:00 → 01-01-(yr+1) 00:00.
+#' @details  Downloads annual RMCAB station reports via Selenium and performs an extra
+#             31 Dec 00:00 -> 01 Jan 00:00 query per year to capture the missing final
+#             day, optionally moving completed files into `subdir`.
 #' @Written_on: 05/08/2025
 #' @Written_by: Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 bogota_download_station_data <- function(base_url,
                                          start_year,
                                          end_year,
@@ -1579,7 +1574,7 @@ bogota_download_station_data <- function(base_url,
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: bogota_find_resource_census
 #' @param url           string; DANE catalog page. Works with either:
 #   "https://microdatos.dane.gov.co/index.php/catalog/421/get-microdata"
@@ -1587,11 +1582,11 @@ bogota_download_station_data <- function(base_url,
 #' @param type          "BASICO" or "AMPLIADO"
 # 
 #' @return     list(label, filename, href) for the requested resource
-#' @Purpose   : Extract the 'mostrarModal("FILE.zip","https://.../download/ID")' link.
-#              We resolve relative → absolute URLs and trim whitespace.
+#' @details   Extracts the `mostrarModal("FILE.zip", "https://.../download/ID")` link
+#              from the DANE catalog page, resolving relative URLs to absolute paths.
 #' @Written_on: 21/08/2025
 #' @Written_by: Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 bogota_find_resource_census <- function(url, type = c("BASICO","AMPLIADO")) {
   type <- match.arg(toupper(type), c("BASICO","AMPLIADO"))
   
@@ -1658,7 +1653,7 @@ bogota_find_resource_census <- function(url, type = c("BASICO","AMPLIADO")) {
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: bogota_download_census_data
 #' @param year                    numeric; 2005 or 2018.
 #' @param type                    character; [2005 Only] "BASICO" or "AMPLIADO".
@@ -1671,12 +1666,11 @@ bogota_find_resource_census <- function(url, type = c("BASICO","AMPLIADO")) {
 #' @param quiet                   logical; suppress progress.
 #
 #' @return      Tibble with cols: year, target, file_path, bytes.
-#' @Purpose    : Download Census microdata.
-#               - 2005: Single national ZIP via helper.
-#               - 2018: Scrapes download links for specific regions.
+#' @details    Downloads DANE census microdata: fetches the single national ZIP for 2005
+#               or scrapes region-specific `mostrarModal()` links for 2018 with retries.
 #' @Written_on: 21/08/2025 (Updated 08/02/2026)
 #' @Written_by: Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 bogota_download_census_data <- function(
     year            = 2018,
     type            = "BASICO",
@@ -1736,10 +1730,7 @@ bogota_download_census_data <- function(
     
     # Find links for each requested region
     for (reg in regions) {
-      # Regex explanation:
-      # 1. Look for title="..." containing the Region name
-      # 2. Look ahead for onclick="..."
-      # 3. Capture the 2nd argument of mostrarModal('file', 'URL')
+      # Match region title, look ahead to onclick, and capture the 2nd mostrarModal arg.
       pat <- paste0(
         "title=\"[^\"]*", reg, "[^\"]*\".*?",
         "onclick=\"mostrarModal\\('[^']+'\\s*,\\s*'([^']+)"
@@ -1847,20 +1838,20 @@ bogota_download_census_data <- function(
 }
 
 
-# ============================================================================================
+# ======================================================================================
 #  Bogotá-specific functions - processing data ans its helpers
-# ============================================================================================
+# ======================================================================================
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: .bogota_normalize_varname
 #' @param x                  character; original column name
 # 
 #' @return     character; normalized (ASCII, snake_case) variable name
-#' @Purpose   : Standardize column names from Bogotá XLSX exports; handles accents,
-#              spaces/punct, and common Spanish labels (PM2.5/PM10, Ozono, etc.).
+#' @details   Standardizes Bogotá XLSX column headers to ASCII snake_case, normalizing
+#              accents, punctuation, and Spanish pollutant labels (PM2.5, PM10, Ozono).
 #' @Written_on: 05/08/2025
 #' @Written_by: Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 .bogota_normalize_varname <- function(x) {
   x <- iconv(x, to = "ASCII//TRANSLIT")
   x <- tolower(x)
@@ -1878,34 +1869,33 @@ bogota_download_census_data <- function(
   x
 }
 
-# --------------------------------------------------------------------------------------------
-# .bogota_standardize_name
+# --------------------------------------------------------------------------------------
+# Function: .bogota_standardize_name
 #' @param x               list; contains names of stations to be changed
-# 
+#
 #' @return     list with standardized values/names
-#' @Purpose   : make names in Uppercase, strip accents, remove stray quotes.
-#              Mirrors the same helper in compute_distance_matrices().
+#' @details   Uppercases station names, strips Latin accents, and removes stray quotes,
+#              mirroring `normalize_station()` in `compute_distance_matrices()`.
 #' @Written_on: 05/08/2025
 #' @Written_by: Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 .bogota_standardize_name <- function(x) {
   x <- toupper(trimws(x))
   x <- stringi::stri_trans_general(x, id = "Latin-ASCII")
   gsub('"', "", x)
 }
 
-# --------------------------------------------------------------------------------------------
-# # Function: .bogota_apply_mappings
+# --------------------------------------------------------------------------------------
+# Function: .bogota_apply_mappings
 #' @param x               list; contains names of stations to be mapped
-# 
+#
 #' @return     list with either changed values in the mapped cases or the unchanged value
-#' @Purpose   : Resolves known name discrepancies across RMCAB CSV (geolocation),
-#              RMCAB XLSX (pollution data), and SISAIRE sources. The canonical name is 
-#              whatever the RMCAB XLSX pollution files use, since that is the primary 
-#              data source.
+#' @details   Resolves known station-name discrepancies across RMCAB CSV, RMCAB XLSX,
+#              and SISAIRE sources (e.g., `"EL JAZMIN"` -> `"JAZMIN"`), using the RMCAB
+#              XLSX spelling as the canonical key.
 #' @Written_on: 05/08/2025
 #' @Written_by: Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 .bogota_apply_mappings <- function(x) {
   dplyr::case_when(
     # SISAIRE/CSV: "P_CAMI - FONTIBON"    → RMCAB xlsx: "FONTIBON"
@@ -1914,10 +1904,7 @@ bogota_download_census_data <- function(
     # SISAIRE: "CARVAJAL - SEVILLANA"    → RMCAB xlsx: "CARVAJAL-SEVILLANA"
     x == "CARVAJAL - SEVILLANA" ~ "CARVAJAL-SEVILLANA",
     
-    # Geolocation CSV / SISAIRE: "EL JAZMIN" → RMCAB xlsx: "JAZMIN"
-    #   stations_sf  : "El Jazmín"  → standardize → "EL JAZMIN"
-    #   SISAIRE csv  : "EL JAZMÍN"  → standardize → "EL JAZMIN"
-    #   RMCAB xlsx   : "Jazmin"     → standardize → "JAZMIN" (no "EL")
+    # Align geolocation/SISAIRE "EL JAZMIN" to RMCAB XLSX canonical "JAZMIN".
     x == "EL JAZMIN"            ~ "JAZMIN",
     
     # Passthrough — name already canonical after standardize
@@ -1925,25 +1912,24 @@ bogota_download_census_data <- function(
   )
 }
 
-# --------------------------------------------------------------------------------------------
-# Function: ,bogota_read_one_xlsx
+# --------------------------------------------------------------------------------------
+# Function: .bogota_read_one_xlsx
 #' @param path               string; full path to a single STATION_YEAR.xlsx
 #' @param tz                 string; Olson timezone for datetime parsing
 #                            (default "UTC")
 #' @param verbose            logical; TRUE prints a brief parsing summary (default FALSE)
-# 
+#
 #' @return     tibble with columns:
 #                 • datetime (POSIXct, tz)
 #                 • <pollutant/meteorological variables> (dbl)
 #                 • station  (chr)
 #                 • year     (int)
-#' @Purpose   : Read one Bogotá XLSX export that uses a 4-row header:
-#              row1 = metadata; row2 = "DateTime" + station in [2,2];
-#              row3 = variable names; row4 = units; data start at row5; "----" are NA.
-#              Robust to '24:00' (converted to '00:00' + 1 day) and skips non-datetime rows.
+#' @details   Reads one Bogotá 4-row-header XLSX export (row 2 station cell `[2, 2]`,
+#              row 3 variable names, data from row 5, `"----"` as NA), rolling `24:00`
+#              timestamps to `00:00` of the next day and dropping non-datetime rows.
 #' @Written_on: 05/08/2025
 #' @Written_by: Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 .bogota_read_one_xlsx <- function(path, tz = "UTC", verbose = FALSE) {
   # 1) read raw (no names); treat "----" / empty as NA
   raw <- suppressMessages(readxl::read_excel(path, col_names = TRUE,
@@ -2034,7 +2020,7 @@ bogota_download_census_data <- function(
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: bogota_filter_stations_in_metro
 #' @param rmcab_df                Pre-loaded dataframe (RMCAB - Source I)
 #' @param metadata_dir            Folder with Excel files (SISAIRE)
@@ -2056,7 +2042,7 @@ bogota_download_census_data <- function(
 #              in bogota_process_stations_data_to_parquet() depends on that form.
 #' @Written_on: 25/10/2025
 #' @Written_by: Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 bogota_filter_stations_in_metro <- function(
     rmcab_df,
     metadata_dir,
@@ -2080,18 +2066,14 @@ bogota_filter_stations_in_metro <- function(
     dir.create(dirname(out_file), recursive = TRUE, showWarnings = FALSE)
   }
   
-  # Stations confirmed to be in RMCAB but absent from the scraped
-  # geolocation CSV (web-scrape gap). They arrive via SISAIRE metadata
-  # but must be labelled as RMCAB in the output.
+  # Known RMCAB stations missing from the scraped CSV (arrive via SISAIRE metadata).
   rmcab_scrape_gaps <- c("MOVIL 7MA")
   
   message("Starting Data Integration (RMCAB + SISAIRE)...")
   
   # PART I: Process RMCAB (Primary Source)
   # ---------------------------------------------------------------------------
-  # Both helpers are applied to join_id so that names like "El Jazmín"
-  # resolve to their canonical RMCAB form ("JAZMIN") and merge correctly
-  # with SISAIRE, instead of producing a duplicate row.
+  # Apply both name helpers to join_id so variants (e.g. El Jazmín/JAZMIN) merge.
   df1_clean <- rmcab_df |>
     dplyr::select(
       station_name = station,
@@ -2154,9 +2136,7 @@ bogota_filter_stations_in_metro <- function(
         )
     })
     
-    # Deduplicate: keep the most recently active entry per station.
-    # Needed because the FONTIBON mapping can create two rows with the
-    # same join_id ("P_CAMI - FONTIBON" and "FONTIBON" → "FONTIBON").
+    # Deduplicate by join_id (keep most recently active row, e.g. FONTIBON alias).
     df2_clean <- df2_clean |>
       dplyr::arrange(join_id, dplyr::desc(last_date)) |>
       dplyr::distinct(join_id, .keep_all = TRUE)
@@ -2186,10 +2166,7 @@ bogota_filter_stations_in_metro <- function(
       ) |>
       dplyr::select(-source_sis)
     
-    # B) Append stations that only exist in SISAIRE.
-    #    Stations listed in rmcab_scrape_gaps are known RMCAB stations
-    #    missing from the scraped geolocation CSV. They are relabelled
-    #    as "RMCAB" so downstream functions treat them correctly.
+    # B) Append SISAIRE-only stations, relabelling rmcab_scrape_gaps as "RMCAB".
     df_new <- df2_clean |>
       dplyr::filter(!join_id %in% df1_clean$join_id) |>
       dplyr::mutate(
@@ -2356,9 +2333,7 @@ bogota_process_stations_data_to_parquet <- function(
     )
   }
   
-  # Allow-list of canonical station names (only stations that passed the
-  # spatial buffer filter). Helpers fold "El Jazmin"/"EL JAZMIN"/"Jazmin"
-  # to one key "JAZMIN".
+  # Allow-list canonical buffer stations (folding spelling variants to one key).
   valid_stations_norm <- .bogota_apply_mappings(
     .bogota_standardize_name(unique(stations_sf$station_name))
   )
@@ -2720,19 +2695,19 @@ bogota_process_stations_data_to_parquet <- function(
 }
 
 
-# --------------------------------------------------------------------------------------------
-# Function: bogota_merge_downloads
+# --------------------------------------------------------------------------------------
+# Function: bogota_merge_stations_downloads
 #' @param downloads_folder        string; directory containing *.xlsx exports
 #' @param cleanup                 logical; TRUE deletes .xlsx after merging (default TRUE)
 #' @param tz                      string; Olson timezone for datetime parsing
 #                                 (default: "America/Bogota")
-# 
+#
 #' @return     tibble; all files row-bound, sorted and de-duplicated by (station, datetime).
-#' @Purpose  : Read each XLSX via bogota_read_one_xlsx(), stack, sort, deduplicate, and
-#              combined table. Side-effect (optional): deletes the source .xlsx files.
+#' @details   Reads every XLSX via `.bogota_read_one_xlsx()`, stacks, sorts, deduplicates
+#              by `(station, datetime)`, and optionally deletes source `.xlsx` files.
 #' @Written_on: 27/08/2025
 #' @Written_by: Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 bogota_merge_stations_downloads <- function(downloads_folder,
                                             cleanup = TRUE,
                                             tz = "America/Bogota") {
@@ -2764,18 +2739,18 @@ bogota_merge_stations_downloads <- function(downloads_folder,
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: bogota_missing_matrix
 #' @param merged_tbl         tibble; result from bogota_merge_downloads() or similar
 #' @param years              integer vector; target coverage, e.g., 2000:2023
 #' @param station_set        character vector; canonical list of station names (optional)
 # 
 #' @return     tibble with columns (station, year) indicating missing combinations
-#' @Purpose   : compute gaps in coverage by comparing the merged table vs. the full grid
-#              of (station, year); useful to drive a re-download step.
+#' @details   Compares observed `(station, year)` pairs in `merged_tbl` against the full
+#              cartesian grid of `station_set` x `years` to identify coverage gaps.
 #' @Written_on: 05/08/2025
 #' @Written_by: Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 bogota_missing_matrix <- function(merged_tbl,
                                   years = 2000:2023,
                                   station_set = NULL) {
@@ -2805,7 +2780,7 @@ bogota_missing_matrix <- function(merged_tbl,
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: bogota_filter_census_2005
 #' @param census_zip          path to CG2005_AMPLIADO.zip
 #' @param out_dir             where to write selected dept folders with CSVs
@@ -2815,11 +2790,12 @@ bogota_missing_matrix <- function(merged_tbl,
 #' @return     list with $bogota and $cundinamarca
 #              - dir_extracted (folder containing only CSV files)
 #              - files_index   (tibble with file, size, type)
-#' @Purpose   : Fast extract master ZIP, fix mojibake, unpack dept 11 & 25,
-#              unpack *CSV.zip* inside, and flatten CSVs to root safely on re-runs.
+#' @details   Extracts the DANE 2005 master ZIP, repairs filename mojibake, unpacks
+#              departments 11 and 25 plus inner `*CSV.zip` archives, and flattens CSVs
+#              to the department root safely across re-runs.
 #' @Written_on: 22/10/2025
 #' @Written_by: Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 bogota_filter_census_2005 <- function(
     census_zip = here::here(bogota_cfg$dl_dir, "census", "CG2005_AMPLIADO.zip"),
     out_dir    = here::here("data", "interim", "census_extracted", "Bogota", "CG2005"),
@@ -3021,7 +2997,7 @@ bogota_filter_census_2005 <- function(
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: bogota_harmonize_census_2005_data
 #' @param extract_list        List output from bogota_filter_harmonize_census
 #' @param is_extended        Logical; TRUE (default) for the extended census microdata.
@@ -3034,11 +3010,12 @@ bogota_filter_census_2005 <- function(
 #              census_metro_individual_<prefix>.parquet and
 #              collapse_metro_area_<prefix>.parquet, where prefix is basic or extended.
 #              Parquet keeps GEO_ID character; a CSV roundtrip drops its leading zeros.
-#' @Purpose   : Harmonizes education, creates labor/demographic dummies, filters
-#              adults (25+), and collapses to geographic level.
+#' @details   Harmonizes 2005 DANE education and labor indicators, retains adults (25+)
+#              for education summaries, and writes individual and collapsed metro Parquet
+#              tables (preserving character `GEO_ID` leading zeros).
 #' @Written_on: 21/01/2026
 #' @Written_by: Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 bogota_harmonize_census_2005_data <- function(
     extract_list,
     is_extended  = TRUE,
@@ -3318,7 +3295,7 @@ bogota_harmonize_census_2005_data <- function(
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: bogota_filter_census_2018
 #' @param census_folder        Path to folder containing "2018_Bogota.zip", etc.
 #' @param out_dir              Where to write selected CSVs
@@ -3326,14 +3303,12 @@ bogota_harmonize_census_2005_data <- function(
 #' @param quiet                Suppress messages (default FALSE)
 # 
 #' @return    list with $bogota and $cundinamarca paths
-#' @Purpose  : Handles the specific nested structure of DANE 2018:
-#             1. 2018_Bogota.zip (Outer)
-#             2. Unpacks to folder
-#             3. Finds *CSV.zip (Inner)
-#             4. Extracts *5PER* (Persons) and *MGN* (Geo) CSVs.
+#' @details   Unpacks nested DANE 2018 department ZIPs (`2018_Bogota.zip`, etc.),
+#              locates inner `*CSV.zip` archives, and extracts `*5PER*` (persons) and
+#              `*MGN*` (geography) CSVs to `out_dir`.
 #' @Written_on: 01/02/2026
 #' @Written_by: Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 bogota_filter_census_2018 <- function(
     census_folder = here::here(bogota_cfg$dl_dir, "census_2018"),
     out_dir       = here::here("data", "interim", "census_extracted", "Bogota", "CNPV2018"),
@@ -3637,13 +3612,13 @@ bogota_harmonize_census_2018_data <- function(
 }
 
 
-# ============================================================================================
-# ============================================================================================
+# ======================================================================================
+# ======================================================================================
 #  Bogota's wrapper functions
-# ============================================================================================
-# ============================================================================================
+# ======================================================================================
+# ======================================================================================
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: bogota_download
 #' @param cfg              bogota_cfg list. Default: bogota_cfg.
 #' @param steps            character vector; which steps to run. Default: all.
@@ -3655,13 +3630,13 @@ bogota_harmonize_census_2018_data <- function(
 #' @param timeout_dl       numeric; Selenium download timeout in seconds.
 #' @param quiet            logical; suppress step banners. Default FALSE.
 #
-#' @Purpose   : Run every download step for Bogotá in the correct order.
-#              Steps mirror scripts/download_data/inputs/download_bogota_data.R.
+#' @details   Runs Bogotá's online acquisition steps in order, mirroring
+#              `scripts/download_data/inputs/download_bogota_data.R`.
 #' @return     named list; one entry per step with the function return
 #              value, or a condition object if the step failed.
 #' @Written_on: 01/02/2026
 #' @Written_by: Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 bogota_download <- function(
     cfg          = bogota_cfg,
     steps        = c("metro_area", "stations_geo",
@@ -3773,11 +3748,17 @@ bogota_download <- function(
 }
 
 
+# --------------------------------------------------------------------------------------
+# Function: bogota_process
+#
 #' @param cfg City configuration; output roots are respected by every stage.
 #' @param steps Offline stages; prerequisites run before selected stages.
 #' @param inputs Named source paths grouped by stage, or NULL for configured sources.
 #' @param quiet Suppress progress messages.
 #' @return Named stage lists of all generated file paths.
+#' @details Dispatches Bogotá's offline preparation stages via `run_city_processing()`
+#   using preserved sources under `data/downloads/bogota/`.
+# --------------------------------------------------------------------------------------
 bogota_process <- function(
     cfg = bogota_cfg,
     steps = c("geography", "stations_filter", "pollution_parquet", "census"),

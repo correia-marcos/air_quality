@@ -1,6 +1,6 @@
-# ============================================================================================
+# ======================================================================================
 # IDB: Air monitoring — São Paulo module
-# ============================================================================================
+# ======================================================================================
 #' @Goal  : São Paulo-specific parameters, download/process wrappers, and site code
 #' @Date   : Dec 2025
 #' @Author : Marcos Paulo
@@ -14,7 +14,7 @@
 # 16/06/2011:
 # — Lei Complementar nº 1.139, de 16 de junho de 2011: Reorganiza a Região Metropolitana
 # da Grande São Paulo, cria o Conselho de Desenvolvimento e dá providências correlatas.
-# ============================================================================================
+# ======================================================================================
 
 # Package required by this module.
 library(dplyr)
@@ -60,11 +60,11 @@ sao_paulo_cfg <- list(
     stations     = c(station = "station_id"))
 )
 
-# ============================================================================================
+# ======================================================================================
 #  São Paulo-specific helpers function (for downloading pollution data from stations)
-# ============================================================================================
+# ======================================================================================
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: download_qualar_year
 #
 #' @param station_id             string; ID value of the station (from dropdown).
@@ -82,17 +82,13 @@ sao_paulo_cfg <- list(
 #
 #' @return     logical; TRUE if successful (or skipped), FALSE if failed.
 #
-#' @Purpose   : Starts a FRESH Selenium session to download ONE year of data
-#              for ONE station. This prevents session rot and crashes.
-#              1. Launches fresh browser.
-#              2. Logs in & Navigates to search.
-#              3. Selects Station, Parameters, and Dates.
-#              4. Downloads and moves file to final destination.
-#              5. Closes browser immediately.
+#' @details   Starts a fresh Selenium session to download one year of data for one
+#              station (avoiding session rot), logs in, selects station/parameters/dates,
+#              downloads the CSV, moves it to `download_dir`, and closes the browser.
 #
 #' @Written_by: Marcos Paulo
 #' @Updated_on: 17/02/2026
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 download_qualar_year <- function(
     station_id,
     station_name,
@@ -191,9 +187,7 @@ download_qualar_year <- function(
     all_checks <- session$find_elements("xpath", "//input[@name='nparmtsSelecionados']")
     for (chk in all_checks) { if (chk$is_selected()) chk$click() }
     
-    # Check specific pollutants
-    # Note: We wrap this in try() because the global list might have a pollutant 
-    # that is not valid for *this specific* station.
+    # Check each pollutant (wrapped in try() because stations vary in availability).
     for (pid in pollutant_ids) {
       xpath_chk <- sprintf("//input[@name='nparmtsSelecionados' and @value='%s']", pid)
       chk <- try(session$find_element("xpath", xpath_chk), silent=TRUE)
@@ -277,7 +271,7 @@ download_qualar_year <- function(
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: map_qualar_metadata
 #
 #' @param base_url          string; Login URL.
@@ -288,13 +282,12 @@ download_qualar_year <- function(
 #
 #' @return     list(stations = list(...), pollutants = list(...))
 #
-#' @Purpose   : Performs a quick login to scrape the available Stations and
-#              Pollutant parameters (checkboxes). 
-#              Required by the Manager to generate the task list.
+#' @details   Logs into CETESB QUALAR, selects a station so parameter checkboxes render,
+#              and scrapes available station and pollutant lists for the download manager.
 #
 #' @Written_by: Marcos Paulo
 #' @Updated_on: 17/02/2026
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 map_qualar_metadata <- function(base_url, search_url, login, password, container) {
   
   # 1) Setup
@@ -350,10 +343,7 @@ map_qualar_metadata <- function(base_url, search_url, login, password, container
     }
   }
   
-  # B. Scrape Pollutants
-  # (We must ensure at least one station is 'active' or checks are visible)
-  # Usually checks are visible by default, or appear after select.
-  # We select the first real station just to be safe.
+  # B. Select the first real station so pollutant checkboxes render before scraping.
   if (length(station_map) > 0) {
     first_id <- station_map[[1]]$id
     
@@ -387,11 +377,11 @@ map_qualar_metadata <- function(base_url, search_url, login, password, container
   return(list(stations = station_map, pollutants = pollutant_map))
 }
 
-# ============================================================================================
+# ======================================================================================
 #  São Paulo-specific functions - downloading main functions
-# ============================================================================================
+# ======================================================================================
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: sao_paulo_download_geography
 #' @param level Municipality or census-tract source archive.
 #' @param base_url IBGE download portal.
@@ -400,6 +390,9 @@ map_qualar_metadata <- function(base_url, search_url, login, password, container
 #' @param container Use the configured Selenium container.
 #' @param quiet Suppress progress messages.
 #' @return Source archive path; no preparation or derived output.
+#' @details Navigates the IBGE folder tree via Selenium to fetch the 2010 municipality or
+#   census-tract archive and records `.source.json` provenance without extracting.
+# --------------------------------------------------------------------------------------
 sao_paulo_download_geography <- function(level = c("mpio", "setor_censitario"),
     base_url = sao_paulo_cfg$base_url_shp,
     download_dir = here::here(sao_paulo_cfg$dl_dir, "metro_area"),
@@ -601,9 +594,7 @@ sao_paulo_prepare_metro_area <- function(source_zip,
   # IMPORTANT: Set ENCODING=LATIN1 for IBGE 2010 files to fix character issues
   sf_layer <- sf::st_read(target_shp, quiet = TRUE, options = "ENCODING=LATIN1")
   
-  # Standardize Column Names
-  # 2010 files usually have CD_GEOCODM for municipalities.
-  # Sector files have CD_GEOCODI (tract ID) and usually CD_GEOCODM (muni ID).
+  # Standardize IBGE 2010 ID columns (CD_GEOCODM for munis, CD_GEOCODI for tracts).
   
   if (!"CD_GEOCODM" %in% names(sf_layer)) {
     # If explicit muni column is missing, try to infer or check alternatives
@@ -641,6 +632,9 @@ sao_paulo_prepare_metro_area <- function(source_zip,
 #' @param overwrite_source Explicitly refresh an existing preserved source.
 #' @param quiet Suppress progress messages.
 #' @return Path to the unfiltered RDS source; no preparation of metro subsets.
+#' @details Downloads unfiltered IBGE weighting areas via `geobr` and saves the raw RDS
+#   snapshot with provenance metadata; metro filtering happens offline in preparation.
+# --------------------------------------------------------------------------------------
 sao_paulo_download_weighting_areas <- function(year = 2010,
     download_dir = here::here(sao_paulo_cfg$dl_dir, "metro_area"),
     overwrite_source = FALSE, quiet = FALSE) {
@@ -711,15 +705,13 @@ sao_paulo_prepare_weighting_areas <- function(source_file,
 #
 #' @return     NULL (Actions are side-effects: file downloads).
 #
-#' @Purpose   : Scrapes the CETESB QUALAR system.
-#              1. Maps stations and pollutants via `map_qualar_metadata`.
-#              2. Generates a to-do list (Stations x Pollutants x Years).
-#              3. Calls `download_qualar_year` (The Worker) for each task.
-#              4. Retries failed tasks up to 3 times before moving on.
+#' @details   Scrapes the CETESB QUALAR system: maps stations/pollutants via
+#              `map_qualar_metadata()`, iterates station-year tasks via
+#              `download_qualar_year()`, and retries failed tasks up to three times.
 #
 #' @Written_by: Marcos Paulo
 #' @Updated_on: 17/02/2026
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 sao_paulo_download_pollution <- function(
     base_url   = sao_paulo_cfg$base_url_qualar,
     search_url = sao_paulo_cfg$advanced_url_qualar,
@@ -802,7 +794,7 @@ sao_paulo_download_pollution <- function(
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: sao_paulo_download_metadata
 #
 #' @param base_url          string; Login URL for QUALAR.
@@ -815,19 +807,13 @@ sao_paulo_download_pollution <- function(
 #
 #' @return     tibble; The scraped metadata (invisibly).
 #
-#' @Purpose   : Scrapes station metadata from CETESB QUALAR.
-#              1. Logs in.
-#              2. Navigates to "Configuração das Estações".
-#              3. Clicks "Gerar" to open the pop-up report.
-#              4. Switches Selenium context to the new pop-up window.
-#              5. Iterates through each UGRHI table to extract:
-#                 - Station Name & Address
-#                 - UTM Coordinates (North/East/Zone)
-#                 - Monitoring Parameters (Active/Inactive)
+#' @details   Logs into CETESB QUALAR, opens the "Configuração das Estações" pop-up
+#              report, switches Selenium to the pop-up window, and parses each UGRHI
+#              table for station names, addresses, UTM coordinates, and parameters.
 #
 #' @Written_by: Marcos Paulo
 #' @Updated_on: 17/02/2026
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 sao_paulo_download_metadata <- function(
     base_url   = sao_paulo_cfg$base_url_qualar,
     search_url = sao_paulo_cfg$metadata_url_qualar,
@@ -1028,11 +1014,11 @@ sao_paulo_download_metadata <- function(
 }
 
 
-# ============================================================================================
+# ======================================================================================
 #  São Paulo-specific functions - processing main functions
-# ============================================================================================
+# ======================================================================================
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: sp_filter_stations_in_metro
 #' @param stations_sp           Pre-loaded dataframe (São Paulo Stations)
 #' @param metro_area            sf polygon of the metropolitan area
@@ -1042,10 +1028,12 @@ sao_paulo_download_metadata <- function(
 #' @param overwrite_gpkg        logical; overwrite if exists
 #' @param dissolve              logical; TRUE unions metro polygons
 #' @return     sf POINT data.frame
-#' @Purpose  : Clean shifted UTM columns, keep required fields, and spatially filter.
+#' @details  Repairs shifted UTM columns in QUALAR station metadata, converts coordinates
+#            to `sf` POINT geometry in UTM Zone 23S, filters within `radius_km` of the
+#            metro area, and optionally saves a GeoPackage.
 #' @Written_on: 19/02/2026
 #' @Written_by: Marcos
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 sp_filter_stations_in_metro <- function(
     stations_sp,
     metro_area,
@@ -1158,7 +1146,7 @@ sp_filter_stations_in_metro <- function(
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: sp_process_stations_data_to_parquet
 #
 #' @param data_folder          string; folder with .csv/.txt files.
@@ -1174,12 +1162,10 @@ sp_filter_stations_in_metro <- function(
 #' @return     Arrow Dataset connection. One row per (station, datetime) per year,
 #              wide (one column per pollutant); datetime is a naive hourly TIMESTAMP.
 #
-#' @Purpose   : Ingests raw files from QUALAR/CETESB (São Paulo).
-#              1. Surgical header extraction for Name and Code.
-#              2. Enforces column sizes by anchoring to the parameter line.
-#              3. Safely pivots data, handling Brazilian commas and types.
-#              4. Handles flexible dates and the "24:00" hour format.
-#              5. Pivots and saves to Partitioned Parquet via DuckDB.
+#' @details   Ingests raw QUALAR/CETESB files by extracting station header metadata,
+#              anchoring column widths to the parameter row, parsing Brazilian decimal
+#              commas and `24:00` timestamps, and pivoting to year-partitioned Parquet
+#              via DuckDB.
 #
 # STATION IDENTITY:
 #   Stations are keyed on name, because the geometry registry carries names and no
@@ -1203,7 +1189,7 @@ sp_filter_stations_in_metro <- function(
 #   Pollutants only: temperature and wind direction are legitimately negative.
 #
 #' @Written_on: 19/12/2025
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 sp_process_stations_data_to_parquet <- function(
     data_folder,
     stations_sf,
@@ -1425,9 +1411,7 @@ sp_process_stations_data_to_parquet <- function(
     stop("No data was ingested. Check date formats or filenames.")
   }
 
-  # Exact matching makes station name and CETESB code 1:1. 
-  # If that ever breaks, the pivot below silently emits two rows per station-hour
-  # instead of one, which crashes the outlier procedure.
+  # Require exact 1:1 station-name match so pivoting never emits duplicate station-hours.
   n_multi <- DBI::dbGetQuery(con, "
     SELECT COUNT(*) AS n FROM (
       SELECT station FROM staging_cetesb
@@ -1518,7 +1502,7 @@ sp_process_stations_data_to_parquet <- function(
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: sp_process_census_2010
 #' @param source_file Preserved unfiltered censobr population Parquet.
 #
@@ -1566,7 +1550,7 @@ sp_process_stations_data_to_parquet <- function(
 #
 #' @Written_on : 19/02/2026
 #' @Written_by : Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 sp_process_census_2010 <- function(
     sf_data,
     match_col = "code_weighting",
@@ -1809,11 +1793,17 @@ sp_process_census_2010 <- function(
 }
 
 
+# --------------------------------------------------------------------------------------
+# Function: sao_paulo_process
+#
 #' @param cfg City configuration; output roots are respected by every stage.
 #' @param steps Offline stages; prerequisites run before selected stages.
 #' @param inputs Named source paths grouped by stage, or NULL for configured sources.
 #' @param quiet Suppress progress messages.
 #' @return Named stage lists of all generated file paths.
+#' @details Dispatches São Paulo's offline preparation stages via `run_city_processing()`
+#   using preserved sources under `data/downloads/sao_paulo/`.
+# --------------------------------------------------------------------------------------
 sao_paulo_process <- function(
     cfg = sao_paulo_cfg,
     steps = c("geography", "stations_filter", "pollution_parquet", "census"),
@@ -1825,7 +1815,7 @@ register_city("sao_paulo", cfg = sao_paulo_cfg,
               process = sao_paulo_process)
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: sao_paulo_acquire_census_2010
 #' @param local_source Existing unfiltered population Parquet to preserve locally.
 #' @param out_file Preserved, unfiltered provider Parquet.
@@ -1833,7 +1823,7 @@ register_city("sao_paulo", cfg = sao_paulo_cfg,
 #' @return Preserved source path, invisibly.
 #' @details Copies the original file resolved by the pinned censobr package, before
 #   project column selection, sample filtering, or harmonization.
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 sao_paulo_acquire_census_2010 <- function(
     out_file = here::here("data", "downloads", "sao_paulo", "census",
                           "2010_population.parquet"),

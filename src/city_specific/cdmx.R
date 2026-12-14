@@ -1,6 +1,6 @@
-# ============================================================================================
+# ======================================================================================
 # IDB: Air monitoring — Ciudad De México (CDMX) module
-# ============================================================================================
+# ======================================================================================
 #' @Goal  : CDMX-specific parameters, download/process wrappers, and any site-specific code
 #' @Date   : Aug 2025
 #' @Author : Marcos Paulo
@@ -13,7 +13,7 @@
 # Definition of the metropolitan area comes from the following document:
 # Jiménez Uribe, R., et al (2023). 
 # Metrópolis de México 2020. Secretaría de Desarrollo Agrario, Territorial y Urbano.
-# ============================================================================================
+# ======================================================================================
 
 # Package required by this module.
 library(dplyr)
@@ -73,9 +73,9 @@ cdmx_cfg <- list(
     stations     = c(station = "station_id"))
   )
 
-# ============================================================================================
+# ======================================================================================
 # CDMX-specific helpers function (most for downloading pollution data from stations)
-# ============================================================================================
+# ======================================================================================
 # ------------------------------------------------------------------------------------------
 # Function: .http_retry_get_robust
 #' @param url                        target URL
@@ -85,7 +85,7 @@ cdmx_cfg <- list(
 #' @param allow_insecure_fallback        one last attempt with verify OFF if SSL chain fails
 # 
 #' @return     httr response (status 200) or stop() with a helpful message
-#' @Purpose   : Robust GET for Docker + OpenSSL 3:
+#' @details Robust GET for Docker + OpenSSL 3:
 #              - strict TLS over IPv4
 #              - retry with OpenSSL security level 1 (verification ON)
 #              - optional insecure try
@@ -200,7 +200,7 @@ cdmx_cfg <- list(
 #' @param wd_request_timeout_ms        integer; per-request HTTP timeout to the driver
 # 
 #' @return     selenium::SeleniumSession
-#' @Purpose   : Start Selenium with flat (W3C) capabilities only — avoids the
+#' @details Start Selenium with flat (W3C) capabilities only — avoids the
 #              "Illegal key values seen in w3c capabilities" 500 error.
 #' @Written_on: 13/10/2025
 #' @Written_by: Marcos Paulo
@@ -233,16 +233,16 @@ selenium_start_session_flat_first <- function(container = TRUE,
   }
   do.call(selenium::SeleniumSession$new, ses_args)
 }
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: sinaica_scroll_into_view_sel
 #' @param session        SeleniumSession
 #' @param sel            CSS selector to bring into view
 # 
 #' @return     invisible(TRUE)
-#' @Purpose   : Scroll the first match of `sel` into view (best-effort).
+#' @details Scroll the first match of `sel` into view (best-effort).
 #' @Written_on: 13/10/2025
 #' @Written_by: Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 sinaica_scroll_into_view_sel <- function(session, sel) {
   js <- paste0(
     "var s=", jsonlite::toJSON(sel, auto_unbox = TRUE), ";",
@@ -254,18 +254,18 @@ sinaica_scroll_into_view_sel <- function(session, sel) {
   try(session$execute_script(js), silent = TRUE)
   invisible(TRUE)
 }
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: sinaica_wait_state_table
 #' @param session         SeleniumSession
 #' @param timeout         seconds to wait (default 30)
 #' @param min_rows        minimal station rows required (default 1)
 # 
 #' @return     TRUE if table rows are present; FALSE otherwise
-#' @Purpose  : After picking a state, wait until the stations table exists. The table can be
+#' @details After picking a state, wait until the stations table exists. The table can be
 #              lazy-rendered near the bottom, so we close overlays, scroll, and re-check.
 #' @Written_on: 13/10/2025
 #' @Written_by: Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 sinaica_wait_state_table <- function(session, timeout = 30, min_rows = 1) {
   t0 <- Sys.time()
   repeat {
@@ -308,7 +308,7 @@ sinaica_wait_state_table <- function(session, timeout = 30, min_rows = 1) {
 # Function: sinaica_clean_text
 #' @param x        character
 #' @return     trimmed UTF-8 string with collapsed whitespace
-#' @Purpose   : Normalize text captured from pages for stable comparisons.
+#' @details Normalize text captured from pages for stable comparisons.
 #' @Written_on: 13/10/2025
 #' @Written_by: Marcos Paulo
 # ------------------------------------------------------------------------------------------
@@ -322,7 +322,7 @@ sinaica_clean_text <- function(x) {
 # Function: sinaica_parse_coords
 #' @param txt        like "20.06 N, 99.22 O"
 #' @return     c(lat=..., lon=...)
-#' @Purpose   : Parse N/S/E/O coordinates to signed decimal degrees.
+#' @details Parse N/S/E/O coordinates to signed decimal degrees.
 #' @Written_on: 13/10/2025
 #' @Written_by: Marcos Paulo
 # ------------------------------------------------------------------------------------------
@@ -344,7 +344,7 @@ sinaica_parse_coords <- function(txt) {
 # Function: sinaica_parse_alt
 #' @param txt        like "2240 msnm"
 #' @return     numeric altitude (meters) or NA
-#' @Purpose   : Extract altitude number from free text.
+#' @details Extract altitude number from free text.
 #' @Written_on: 13/10/2025
 #' @Written_by: Marcos Paulo
 # ------------------------------------------------------------------------------------------
@@ -353,15 +353,15 @@ sinaica_parse_alt <- function(txt) {
   x <- sub(",", ".", x, fixed = TRUE)
   suppressWarnings(as.numeric(x))
 }
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: sinaica_open_state_dropdown
 #' @param session         SeleniumSession
 #' @param timeout         integer; max seconds to wait for items (default 10)
 #' @return     TRUE if the menu is open and items are present; error on timeout
-#' @Purpose  : Open the "Seleccionar estado" dropdown and wait for <p.selSMCA> items.
+#' @details Open the "Seleccionar estado" dropdown and wait for <p.selSMCA> items.
 #' @Written_on: 13/10/2025
 #' @Written_by: Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 sinaica_open_state_dropdown <- function(session, timeout = 10) {
   btn <- wait_for(
     session,
@@ -388,15 +388,15 @@ sinaica_open_state_dropdown <- function(session, timeout = 10) {
     Sys.sleep(0.25)
   }
 }
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: sinaica_select_state
 #' @param session            SeleniumSession
 #' @param state_name         visible text ("Hidalgo", "México", …)
 #' @return     TRUE if clicked; FALSE otherwise
-#' @Purpose   : Click a state row inside the dropdown (accent/space-insensitive; robust).
+#' @details Click a state row inside the dropdown (accent/space-insensitive; robust).
 #' @Written_on: 14/09/2025
 #' @Written_by: Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 sinaica_select_state <- function(session, state_name) {
   js <- paste0(
     "var want=", jsonlite::toJSON(state_name, auto_unbox = TRUE), ";",
@@ -439,7 +439,7 @@ sinaica_select_state <- function(session, state_name) {
 # Function: sinaica_read_state_table
 #' @param session        SeleniumSession
 #' @return     data.frame(est_id, station, red)
-#' @Purpose   : Read the “Red / Estación” table into a compact data frame.
+#' @details Read the “Red / Estación” table into a compact data frame.
 # ------------------------------------------------------------------------------------------
 sinaica_read_state_table <- function(session) {
   js <- "
@@ -470,7 +470,7 @@ sinaica_read_state_table <- function(session) {
 # Function: sinaica_read_station_detail
 #' @param session        SeleniumSession
 #' @return     list with elements kv (named list), url (string), h3 (string)
-#' @Purpose   : Pull key/value rows, current URL, and the <h3> title from a station page.
+#' @details Pull key/value rows, current URL, and the <h3> title from a station page.
 #' @Notes     : 
 # - Restrict to 'table.tbl-est' (ignores the "Red/Estación" list table).
 # - Normalize keys: trim, collapse spaces, remove diacritics, lowercase,
@@ -523,7 +523,7 @@ sinaica_read_station_detail <- function(session) {
 #' @param session        SeleniumSession
 #' @param timeout        integer; max seconds to wait for items (default 25)
 #' @return     FALSE
-#' @Purpose   : Stronger wait for the station detail panel
+#' @details Stronger wait for the station detail panel
 # - Waits for the specific details table to be present and visible.
 # - Also checks that at least one of 'coordenadas' or 'altitud' exists.
 # ------------------------------------------------------------------------------------------
@@ -572,7 +572,7 @@ sinaica_wait_station_detail <- function(session, timeout = 25) {
 # Function: sinaica_extract_name_code_from_h3
 #' @param h3_txt        e.g., "Estación: Centro de Salud (ATI)"
 #' @return     list(name=<station name>, code=<3–6 letters> or NA)
-#' @Purpose   : Extract final station display name and CODE from the title.
+#' @details Extract final station display name and CODE from the title.
 # ------------------------------------------------------------------------------------------
 sinaica_extract_name_code_from_h3 <- function(h3_txt) {
   x <- sinaica_clean_text(h3_txt)
@@ -584,24 +584,24 @@ sinaica_extract_name_code_from_h3 <- function(h3_txt) {
   }
   list(name = NA_character_, code = NA_character_)
 }
-# --------------------------------------------------------------------------------------------
-# Function : sinaica_slugify
+# --------------------------------------------------------------------------------------
+# Function: sinaica_slugify
 #' @param x      character; any label to convert to a safe file-friendly slug
 #' @return   slug (lowercase, ASCII, underscores, no dup underscores)
-#' @Purpose : Build safe filenames from SMCA/red/param names.
-# --------------------------------------------------------------------------------------------
+#' @details Build safe filenames from SMCA/red/param names.
+# --------------------------------------------------------------------------------------
 sinaica_slugify <- function(x) {
   x <- iconv(x, from = "", to = "ASCII//TRANSLIT")
   x <- tolower(gsub("[^a-zA-Z0-9]+", "_", x))
   x <- gsub("^_+|_+$", "", x)
   gsub("_+", "_", x)
 }
-# --------------------------------------------------------------------------------------------
-# Function : sinaica_next_nonconflicting
+# --------------------------------------------------------------------------------------
+# Function: sinaica_next_nonconflicting
 #' @param path      full path to a file that may already exist
 #' @return   path itself if free, otherwise "name_02.ext", "name_03.ext", ...
-#' @Purpose : Prevent accidental overwrites on repeated downloads.
-# --------------------------------------------------------------------------------------------
+#' @details Prevent accidental overwrites on repeated downloads.
+# --------------------------------------------------------------------------------------
 sinaica_next_nonconflicting <- function(path) {
   if (!file.exists(path)) return(path)
   base <- tools::file_path_sans_ext(basename(path))
@@ -614,16 +614,16 @@ sinaica_next_nonconflicting <- function(path) {
     k <- k + 1L
   }
 }
-# --------------------------------------------------------------------------------------------
-# Function : sinaica_open_descargas
+# --------------------------------------------------------------------------------------
+# Function: sinaica_open_descargas
 #' @param session           SeleniumSession
 #' @param base_url          SINAICA base
 #' @param timeout_page      seconds to wait for on-load readiness
 #' @param timeout_ctrl      seconds to wait for the Descargas tab controls
 #' @return   TRUE (or error)
-#' @Purpose : Navigate to page and activate the "Descargas" tab.
+#' @details Navigate to page and activate the "Descargas" tab.
 # Note     : Relies on your existing wait_ready() and wait_for() utilities.
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 sinaica_open_descargas <- function(session, base_url, timeout_page, timeout_ctrl) {
   session$navigate(base_url)
   wait_ready(session, timeout_page)
@@ -640,15 +640,15 @@ sinaica_open_descargas <- function(session, base_url, timeout_page, timeout_ctrl
   wait_for(session, "css selector", "#SMCASelDesc", timeout_ctrl)
   TRUE
 }
-# --------------------------------------------------------------------------------------------
-# Function : sinaica_js_set_select
+# --------------------------------------------------------------------------------------
+# Function: sinaica_js_set_select
 #' @param session      SeleniumSession
 #' @param id           select id
 #' @param value        exact option value to set (preferred)
 #' @param text         fallback exact visible text to match
 #' @return   "ok" | "not-found" | "no-sel"
-#' @Purpose : Robustly set a <select> value and fire change event.
-# --------------------------------------------------------------------------------------------
+#' @details Robustly set a <select> value and fire change event.
+# --------------------------------------------------------------------------------------
 sinaica_js_set_select <- function(session, id, value = NULL, text = NULL) {
   val <- if (is.null(value)) "null" else sprintf("'%s'", value)
   txt <- if (is.null(text))  "null" else jsonlite::toJSON(text)
@@ -675,13 +675,13 @@ sinaica_js_set_select <- function(session, id, value = NULL, text = NULL) {
   )
   session$execute_script(script)[[1]]
 }
-# --------------------------------------------------------------------------------------------
-# Function : sinaica_js_click_text
+# --------------------------------------------------------------------------------------
+# Function: sinaica_js_click_text
 #' @param session      SeleniumSession
 #' @param xpath        xpath expression to locate element
 #' @return   TRUE if clicked; FALSE otherwise
-#' @Purpose : Click an element found by XPath (scrolls into view first).
-# --------------------------------------------------------------------------------------------
+#' @details Click an element found by XPath (scrolls into view first).
+# --------------------------------------------------------------------------------------
 sinaica_js_click_text <- function(session, xpath) {
   sc <- sprintf(
     "var x=document.evaluate(%s,document,null," %s%
@@ -695,13 +695,13 @@ sinaica_js_click_text <- function(session, xpath) {
   )
   isTRUE(session$execute_script(sc)[[1]])
 }
-# --------------------------------------------------------------------------------------------
-# Function : sinaica_read_select_df_by_id
+# --------------------------------------------------------------------------------------
+# Function: sinaica_read_select_df_by_id
 #' @param session      SeleniumSession
 #' @param id           select id
 #' @return   data.frame(text, value)
-#' @Purpose : Read <select> options (skip the dashed placeholder).
-# --------------------------------------------------------------------------------------------
+#' @details Read <select> options (skip the dashed placeholder).
+# --------------------------------------------------------------------------------------
 sinaica_read_select_df_by_id <- function(session, id) {
   js <- paste0(
     "var s=document.getElementById('", id, "');",
@@ -723,15 +723,15 @@ sinaica_read_select_df_by_id <- function(session, id) {
   names(df) <- c("text","value")
   df
 }
-# --------------------------------------------------------------------------------------------
-# Function : sinaica_wait_options
+# --------------------------------------------------------------------------------------
+# Function: sinaica_wait_options
 #' @param session      SeleniumSession
 #' @param id           select id
 #' @param min_n        minimum options needed (excludes placeholder)
 #' @param timeout      seconds to wait
 #' @return   data.frame(text, value)
-#' @Purpose : Wait until a <select> has at least min_n options, then return them.
-# --------------------------------------------------------------------------------------------
+#' @details Wait until a <select> has at least min_n options, then return them.
+# --------------------------------------------------------------------------------------
 sinaica_wait_options <- function(session, id, min_n = 1, timeout = 20) {
   t0 <- Sys.time()
   repeat {
@@ -750,15 +750,15 @@ sinaica_wait_options <- function(session, id, min_n = 1, timeout = 20) {
   }
   sinaica_read_select_df_by_id(session, id)
 }
-# --------------------------------------------------------------------------------------------
-# Function : sinaica_wait_years_ready
+# --------------------------------------------------------------------------------------
+# Function: sinaica_wait_years_ready
 #' @param session       SeleniumSession
 #' @param par_val       value selected in parámetro <select>
 #' @param timeout       seconds to wait for the year list to appear
 #' @param poke_every      re-select parámetro every k tries
 #' @return   data.frame(text, value) of years (possibly empty)
-#' @Purpose : Wait until "Elige un año:" is populated; gently poke parámetro if stuck.
-# --------------------------------------------------------------------------------------------
+#' @details Wait until "Elige un año:" is populated; gently poke parámetro if stuck.
+# --------------------------------------------------------------------------------------
 sinaica_wait_years_ready <- function(session, par_val,
                                      timeout = 180, poke_every = 8) {
   t0 <- Sys.time(); tries <- 0L
@@ -776,13 +776,13 @@ sinaica_wait_years_ready <- function(session, par_val,
     Sys.sleep(0.8)
   }
 }
-# --------------------------------------------------------------------------------------------
-# Function : sinaica_click_el
+# --------------------------------------------------------------------------------------
+# Function: sinaica_click_el
 #' @param session          SeleniumSession
 #' @param el               element to click
 #' @return   TRUE or error on timeout
-#' @Purpose : Tries a native click. It doesn't work, make a click in a real object
-# --------------------------------------------------------------------------------------------
+#' @details Tries a native click. It doesn't work, make a click in a real object
+# --------------------------------------------------------------------------------------
 sinaica_click_el <- function(session, el) {
   # Tries native click, then JS click using the real element object.
   ok <- try(el$click(), silent = TRUE)
@@ -795,13 +795,13 @@ sinaica_click_el <- function(session, el) {
   )
   invisible(TRUE)
 }
-# --------------------------------------------------------------------------------------------
-# Function : sinaica_get_select_value
+# --------------------------------------------------------------------------------------
+# Function: sinaica_get_select_value
 #' @param session      SeleniumSession
 #' @param id           select id
 #' @return   list(value, text) for the current selection (or NULLs)
-#' @Purpose : Read back which option is selected now.
-# --------------------------------------------------------------------------------------------
+#' @details Read back which option is selected now.
+# --------------------------------------------------------------------------------------
 sinaica_get_select_value <- function(session, id) {
   sc <- paste0(
     "var s=document.getElementById('", id, "');",
@@ -814,15 +814,15 @@ sinaica_get_select_value <- function(session, id) {
   out <- session$execute_script(sc)[[1]]
   jsonlite::fromJSON(out)
 }
-# --------------------------------------------------------------------------------------------
-# Function : sinaica_force_select_value
+# --------------------------------------------------------------------------------------
+# Function: sinaica_force_select_value
 #' @param session      SeleniumSession
 #' @param id           select id
 #' @param value        target value (string)
 #' @return   "ok" | "not-found" | "no-sel"
-#' @Purpose : If target is already selected, flip to a different option first to
+#' @details If target is already selected, flip to a different option first to
 #            ensure the change event fires, then set back to target.
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 sinaica_force_select_value <- function(session, id, value) {
   js <- paste0(
     "var s = document.getElementById('", id, "');",
@@ -851,15 +851,15 @@ sinaica_force_select_value <- function(session, id, value) {
   )
   session$execute_script(js)[[1]]
 }
-# --------------------------------------------------------------------------------------------
-# Function : sinaica_set_year_robust
+# --------------------------------------------------------------------------------------
+# Function: sinaica_set_year_robust
 #' @param session       SeleniumSession
 #' @param yr            numeric/integer year to select
 #' @param par_val       parámetro value (used when re-poking the list)
 #' @param timeout_year_ready      seconds to wait for the year list to load
 #' @return   TRUE (or error)
-#' @Purpose : Reliable "Elige un año:" selection with verification.
-# --------------------------------------------------------------------------------------------
+#' @details Reliable "Elige un año:" selection with verification.
+# --------------------------------------------------------------------------------------
 sinaica_set_year_robust <- function(session, yr, par_val, timeout_year_ready = 180) {
   years_df <- sinaica_wait_years_ready(
     session, par_val, timeout = timeout_year_ready
@@ -895,12 +895,12 @@ sinaica_set_year_robust <- function(session, yr, par_val, timeout_year_ready = 1
   }
   invisible(TRUE)
 }
-# --------------------------------------------------------------------------------------------
-# Function : sinaica_find_btns
+# --------------------------------------------------------------------------------------
+# Function: sinaica_find_btns
 #' @param session      SeleniumSession
 #' @return   list(buscar = el, csv = el or NULL)
-#' @Purpose : Locate "Buscar" button and any visible CSV download button(s).
-# --------------------------------------------------------------------------------------------
+#' @details Locate "Buscar" button and any visible CSV download button(s).
+# --------------------------------------------------------------------------------------
 sinaica_find_btns <- function(session) {
   # Buscar: try id first, then generic <input value="Buscar">, both guarded.
   buscar <- NULL
@@ -946,12 +946,12 @@ sinaica_find_btns <- function(session) {
   
   list(buscar = buscar, csv = csv, href = csv_href)
 }
-# --------------------------------------------------------------------------------------------
-# Function : sinaica_accept_modal_if_any
+# --------------------------------------------------------------------------------------
+# Function: sinaica_accept_modal_if_any
 #' @param session      SeleniumSession
 #' @return   TRUE
-#' @Purpose : Click the "Aceptar" modal button if it is present right now.
-# --------------------------------------------------------------------------------------------
+#' @details Click the "Aceptar" modal button if it is present right now.
+# --------------------------------------------------------------------------------------
 sinaica_accept_modal_if_any <- function(session) {
   try({
     b <- session$find_element("css selector", "#btnMDAceptar")
@@ -967,13 +967,13 @@ sinaica_accept_modal_if_any <- function(session) {
   }, silent = TRUE)
   invisible(TRUE)
 }
-# --------------------------------------------------------------------------------------------
-# Function : sinaica_wait_results_or_modal
+# --------------------------------------------------------------------------------------
+# Function: sinaica_wait_results_or_modal
 #' @param session      SeleniumSession
 #' @param timeout      seconds to wait for CSV controls after Buscar
 #' @return   WebElement of the CSV button (or error on timeout)
-#' @Purpose : Wait for results; auto-accept modal if it appears.
-# --------------------------------------------------------------------------------------------
+#' @details Wait for results; auto-accept modal if it appears.
+# --------------------------------------------------------------------------------------
 sinaica_wait_results_or_modal <- function(session, timeout = 5) {
   t0 <- Sys.time()
   repeat {
@@ -986,15 +986,15 @@ sinaica_wait_results_or_modal <- function(session, timeout = 5) {
     Sys.sleep(0.5)
   }
 }
-# --------------------------------------------------------------------------------------------
-# Function : sinaica_wait_csv_or_nodata
+# --------------------------------------------------------------------------------------
+# Function: sinaica_wait_csv_or_nodata
 #' @param session       SeleniumSession
 #' @param timeout       seconds to wait overall (modal or CSV)
 #' @return   list(type = "csv"/"nodata", btn = <WebElement or NULL>)
-#' @Purpose : After "Buscar", wait until either the CSV button is visible or a definitive
+#' @details After "Buscar", wait until either the CSV button is visible or a definitive
 #            "No hay datos" modal shows up. Uses only selector-based JS (no :visible, no
 #            element handles passed into JS) to avoid stale-element and style() errors.
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 sinaica_wait_csv_or_nodata <- function(session, timeout = 30) {
   t0 <- Sys.time()
   
@@ -1115,17 +1115,17 @@ sinaica_wait_csv_or_nodata <- function(session, timeout = 30) {
     Sys.sleep(0.35)
   }
 }
-# --------------------------------------------------------------------------------------------
-# Function : sinaica_quick_csv_download
+# --------------------------------------------------------------------------------------
+# Function: sinaica_quick_csv_download
 #' @param session          SeleniumSession
 #' @param downloads_root      path to watch for new .csv
 #' @param before           vector of files that existed before
 #' @param settle_sec       small pause before clicking CSV (default 2s)
 #' @param timeout_dl       seconds to wait for the actual download
 #' @return   path to the downloaded file, or NULL if not available quickly
-#' @Purpose : If a retry left results visible, finish immediately without full
+#' @details If a retry left results visible, finish immediately without full
 #            re-hydration. Non-blocking probe with a short wait budget.
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 sinaica_quick_csv_download <- function(session, downloads_root, before,
                                        settle_sec = 1.0,
                                        timeout_dl_quick = 25) {
@@ -1149,8 +1149,8 @@ sinaica_quick_csv_download <- function(session, downloads_root, before,
   if (inherits(src, "try-error")) return(NULL)
   src
 }
-# --------------------------------------------------------------------------------------------
-# Function : sinaica_rehydrate_form
+# --------------------------------------------------------------------------------------
+# Function: sinaica_rehydrate_form
 #' @param session             SeleniumSession
 #' @param base_url            SINAICA base
 #' @param smca                list(value, text) for the SMCA select
@@ -1161,8 +1161,8 @@ sinaica_quick_csv_download <- function(session, downloads_root, before,
 #' @param timeout_est         seconds for stations list to populate
 #' @param long_pause          if TRUE add a long settle pause at the end
 #' @return   TRUE if stations exist and parámetro set; FALSE if no stations
-#' @Purpose : Open Descargas, set SMCA/red, add all stations, set parámetro.
-# --------------------------------------------------------------------------------------------
+#' @details Open Descargas, set SMCA/red, add all stations, set parámetro.
+# --------------------------------------------------------------------------------------
 sinaica_rehydrate_form <- function(session, base_url,
                                    smca, red_val, par_val,
                                    timeout_page, timeout_ctrl, timeout_est,
@@ -1198,13 +1198,13 @@ sinaica_rehydrate_form <- function(session, base_url,
   if (isTRUE(long_pause)) Sys.sleep(45) else Sys.sleep(1.0)
   TRUE
 }
-# --------------------------------------------------------------------------------------------
-# Function : sinaica_download_via_btn
+# --------------------------------------------------------------------------------------
+# Function: sinaica_download_via_btn
 #' @param session              SeleniumSession
 #' @param btn              Button to click on the url
 #' @return   TRUE if succeeded - None otherwise
-#' @Purpose : Download data through the href if present; otherwise click the element.
-# --------------------------------------------------------------------------------------------
+#' @details Download data through the href if present; otherwise click the element.
+# --------------------------------------------------------------------------------------
 sinaica_download_via_btn <- function(session, btn) {
   href <- NULL
   try({
@@ -1224,16 +1224,16 @@ sinaica_download_via_btn <- function(session, btn) {
   }
   invisible(TRUE)
 }
-# --------------------------------------------------------------------------------------------
-# Function : sinaica_download_with_reclick
+# --------------------------------------------------------------------------------------
+# Function: sinaica_download_with_reclick
 #' @param session             SeleniumSession
 #' @param downloads_root      directory we are watching for the CSV
 #' @param before              vector of files that existed before clicking
 #' @param timeout_total       hard cap in seconds (e.g., 60–90)
 #' @param click_every         seconds between retries
 #' @return   path to the downloaded file (string)
-#' @Purpose : Keep (re)clicking the CSV button until a new file appears, or time out.
-# --------------------------------------------------------------------------------------------
+#' @details Keep (re)clicking the CSV button until a new file appears, or time out.
+# --------------------------------------------------------------------------------------
 sinaica_download_with_reclick <- function(session, downloads_root, before,
                                           timeout_total = 75, click_every = 4) {
   t_end <- Sys.time() + timeout_total
@@ -1280,15 +1280,15 @@ sinaica_download_with_reclick <- function(session, downloads_root, before,
     Sys.sleep(click_every)
   }
 }
-# --------------------------------------------------------------------------------------------
-# Function : sinaica_cleanup_downloads
+# --------------------------------------------------------------------------------------
+# Function: sinaica_cleanup_downloads
 #' @param dir            directory to tidy (e.g., downloads_root)
 #' @param grace_sec      only delete files older than this many seconds
 #' @param patterns       filename regex patterns to remove
 #' @return   integer number of files deleted
-#' @Purpose : Remove stale CSVs and temporary browser artifacts left by failed clicks.
+#' @details Remove stale CSVs and temporary browser artifacts left by failed clicks.
 # Note     : Non-recursive on purpose: we do NOT touch subdirectories (e.g., your subdir).
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 sinaica_cleanup_downloads <- function(
     dir,
     grace_sec = 120,
@@ -1312,18 +1312,18 @@ sinaica_cleanup_downloads <- function(
   unlink(paths[match_idx][old], force = TRUE)
   length(old)
 }
-# ============================================================================================
+# ======================================================================================
 # RAW (“Datos crudos”) HELPERS
-# ============================================================================================
-# --------------------------------------------------------------------------------------------
-# Function : sinaica_raw_open_datos_crudos
+# ======================================================================================
+# --------------------------------------------------------------------------------------
+# Function: sinaica_raw_open_datos_crudos
 #' @param session           SeleniumSession
 #' @param base_url          SINAICA base (e.g., "https://sinaica.inecc.gob.mx/scica/")
 #' @param timeout_page      seconds to wait for on-load readiness
 #' @param timeout_ctrl      seconds to wait for first control on raw page
 #' @return   invisible(TRUE) or error
-#' @Purpose : Navigate to base URL, open “Módulos ▸ Datos crudos”, and wait controls.
-# --------------------------------------------------------------------------------------------
+#' @details Navigate to base URL, open “Módulos ▸ Datos crudos”, and wait controls.
+# --------------------------------------------------------------------------------------
 sinaica_raw_open_datos_crudos <- function(session, base_url,
                                           timeout_page = 10, timeout_ctrl = 10) {
   session$navigate(base_url)
@@ -1360,14 +1360,14 @@ sinaica_raw_open_datos_crudos <- function(session, base_url,
   wait_for(session, "css selector", "button[data-id='estacion']", timeout_ctrl)
   invisible(TRUE)
 }
-# --------------------------------------------------------------------------------------------
-# Function : sinaica_raw_open_dropdown
+# --------------------------------------------------------------------------------------
+# Function: sinaica_raw_open_dropdown
 #' @param session       SeleniumSession
 #' @param data_id       one of "estacion" or "parametro"
 #' @param timeout       seconds to wait for the opened menu
 #' @return   invisible(TRUE) or error
-#' @Purpose : Open a Bootstrap-select dropdown (by data-id) and ensure items are visible.
-# --------------------------------------------------------------------------------------------
+#' @details Open a Bootstrap-select dropdown (by data-id) and ensure items are visible.
+# --------------------------------------------------------------------------------------
 sinaica_raw_open_dropdown <- function(session, data_id = c("estacion","parametro"),
                                       timeout = 8) {
   data_id <- match.arg(data_id)
@@ -1400,13 +1400,13 @@ sinaica_raw_open_dropdown <- function(session, data_id = c("estacion","parametro
   }
   invisible(TRUE)
 }
-# --------------------------------------------------------------------------------------------
-# Function : sinaica_raw_list_networks_and_stations
+# --------------------------------------------------------------------------------------
+# Function: sinaica_raw_list_networks_and_stations
 #' @param session      SeleniumSession
 #' @return   data.frame(red_text, red_slug, station_text, station_slug)
-#' @Purpose : Read the “Estación” dropdown content as pairs (Red, Estación). Red slug is the
+#' @details Read the “Estación” dropdown content as pairs (Red, Estación). Red slug is the
 #            site header after “Red: ”, normalized via sinaica_slugify().
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 sinaica_raw_list_networks_and_stations <- function(session) {
   # Ensure dropdown is open
   try(sinaica_raw_open_dropdown(session, "estacion", timeout = 8), silent = TRUE)
@@ -1461,16 +1461,16 @@ sinaica_raw_list_networks_and_stations <- function(session) {
   df$station_slug <- vapply(df$station_text, sinaica_slugify, character(1))
   df[, c("red_text","red_slug","station_text","station_slug")]
 }
-# --------------------------------------------------------------------------------------------
-# Function : sinaica_raw_select_station
+# --------------------------------------------------------------------------------------
+# Function: sinaica_raw_select_station
 #' @param session           SeleniumSession
 #' @param red_slug          network slug (e.g., 'atitalaquia'); see list helper
 #' @param station_text      exact visible station name inside that red
 #' @param timeout           seconds to wait after click
 #' @return   TRUE if clicked; FALSE otherwise
-#' @Purpose : Click a station option under the specified Red header. Matching for the Red
+#' @details Click a station option under the specified Red header. Matching for the Red
 #            is by slug; station is by exact visible text.
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 sinaica_raw_select_station <- function(session, red_slug, station_text, timeout = 5) {
   sinaica_raw_open_dropdown(session, "estacion", timeout = 8)
   js <- paste0(
@@ -1519,12 +1519,12 @@ sinaica_raw_select_station <- function(session, red_slug, station_text, timeout 
   if (ok) Sys.sleep(0.3)
   ok
 }
-# --------------------------------------------------------------------------------------------
-# Function : sinaica_raw_list_parametros
+# --------------------------------------------------------------------------------------
+# Function: sinaica_raw_list_parametros
 #' @param session      SeleniumSession
 #' @return   character vector of parameter names (visible text)
-#' @Purpose : Open and read the “Parámetro” dropdown options.
-# --------------------------------------------------------------------------------------------
+#' @details Open and read the “Parámetro” dropdown options.
+# --------------------------------------------------------------------------------------
 sinaica_raw_list_parametros <- function(session) {
   try(sinaica_raw_open_dropdown(session, "parametro", timeout = 8), silent = TRUE)
   raw <- session$execute_script(
@@ -1549,13 +1549,13 @@ sinaica_raw_list_parametros <- function(session) {
   arr  <- unique(arr)
   if (inherits(arr, "try-error")) character(0) else as.character(arr)
 }
-# --------------------------------------------------------------------------------------------
-# Function : sinaica_raw_select_parametro
+# --------------------------------------------------------------------------------------
+# Function: sinaica_raw_select_parametro
 #' @param session       SeleniumSession
 #' @param name          visible text (e.g., "Ozono")
 #' @return   TRUE if clicked; FALSE otherwise
-#' @Purpose : Select a parameter by its visible name in the dropdown.
-# --------------------------------------------------------------------------------------------
+#' @details Select a parameter by its visible name in the dropdown.
+# --------------------------------------------------------------------------------------
 sinaica_raw_select_parametro <- function(session, name) {
   sinaica_raw_open_dropdown(session, "parametro", timeout = 8)
   js <- paste0(
@@ -1576,12 +1576,12 @@ sinaica_raw_select_parametro <- function(session, name) {
   )
   isTRUE(session$execute_script(js)[[1]])
 }
-# --------------------------------------------------------------------------------------------
-# Function : sinaica_raw_set_datobase_hourly
+# --------------------------------------------------------------------------------------
+# Function: sinaica_raw_set_datobase_hourly
 #' @param session      SeleniumSession
 #' @return   "ok" if set to hourly; "none" if only dashed placeholder; "absent" if no select
-#' @Purpose : If #slcDatoBase exists and offers options, pick “Concentraciones horarias”.
-# --------------------------------------------------------------------------------------------
+#' @details If #slcDatoBase exists and offers options, pick “Concentraciones horarias”.
+# --------------------------------------------------------------------------------------
 sinaica_raw_set_datobase_hourly <- function(session) {
   raw <- try(
     session$execute_script(
@@ -1610,13 +1610,13 @@ sinaica_raw_set_datobase_hourly <- function(session) {
   )
   if (inherits(raw, "try-error")) "absent" else as.character(raw)
 }
-# --------------------------------------------------------------------------------------------
-# Function : sinaica_raw_set_fecha_inicio
+# --------------------------------------------------------------------------------------
+# Function: sinaica_raw_set_fecha_inicio
 #' @param session        SeleniumSession
 #' @param start_iso      "YYYY-MM-DD" (default "2023-01-01")
 #' @return   invisible(TRUE)
-#' @Purpose : Set #fechaIni directly (datepicker-friendly) and fire change/input events.
-# --------------------------------------------------------------------------------------------
+#' @details Set #fechaIni directly (datepicker-friendly) and fire change/input events.
+# --------------------------------------------------------------------------------------
 sinaica_raw_set_fecha_inicio <- function(session, start_iso = "2023-01-01") {
   session$execute_script(
     paste0(
@@ -1628,12 +1628,12 @@ sinaica_raw_set_fecha_inicio <- function(session, start_iso = "2023-01-01") {
   )
   invisible(TRUE)
 }
-# --------------------------------------------------------------------------------------------
-# Function : sinaica_raw_set_rango_best
+# --------------------------------------------------------------------------------------
+# Function: sinaica_raw_set_rango_best
 #' @param session      SeleniumSession
 #' @return   character selected label (e.g., "1 año") or NA if control absent
-#' @Purpose : Prefer “1 año” in #rango; otherwise pick the largest available span.
-# --------------------------------------------------------------------------------------------
+#' @details Prefer “1 año” in #rango; otherwise pick the largest available span.
+# --------------------------------------------------------------------------------------
 sinaica_raw_set_rango_best <- function(session) {
   raw <- try(
     session$execute_script(
@@ -1661,24 +1661,24 @@ sinaica_raw_set_rango_best <- function(session) {
   z <- as.character(raw %||% "")
   if (!nzchar(z)) NA_character_ else z
 }
-# --------------------------------------------------------------------------------------------
-# Function : sinaica_raw_click_actualizar
+# --------------------------------------------------------------------------------------
+# Function: sinaica_raw_click_actualizar
 #' @param session      SeleniumSession
 #' @return   invisible(TRUE) or error
-#' @Purpose : Click the “Actualizar” button (#actualiza).
-# --------------------------------------------------------------------------------------------
+#' @details Click the “Actualizar” button (#actualiza).
+# --------------------------------------------------------------------------------------
 sinaica_raw_click_actualizar <- function(session) {
   btn <- wait_for(session, "css selector", "#actualiza", timeout = 10)
   try(btn$click(), silent = TRUE)
   invisible(TRUE)
 }
-# --------------------------------------------------------------------------------------------
-# Function : sinaica_raw_wait_descarga_ready
+# --------------------------------------------------------------------------------------
+# Function: sinaica_raw_wait_descarga_ready
 #' @param session      SeleniumSession
 #' @param timeout      seconds to wait for the “Descarga Datos” button
 #' @return   TRUE if visible; FALSE otherwise
-#' @Purpose : Wait until #descDatos appears (or becomes visible) after Actualizar.
-# --------------------------------------------------------------------------------------------
+#' @details Wait until #descDatos appears (or becomes visible) after Actualizar.
+# --------------------------------------------------------------------------------------
 sinaica_raw_wait_descarga_ready <- function(session, timeout = 45) {
   t0 <- Sys.time()
   repeat {
@@ -1698,24 +1698,24 @@ sinaica_raw_wait_descarga_ready <- function(session, timeout = 45) {
   }
   FALSE
 }
-# --------------------------------------------------------------------------------------------
-# Function : sinaica_raw_click_descarga
+# --------------------------------------------------------------------------------------
+# Function: sinaica_raw_click_descarga
 #' @param session      SeleniumSession
 #' @return   TRUE if click attempted; FALSE if #descDatos not found
-#' @Purpose : Click the “Descarga Datos” button (span#descDatos). The caller should then use
+#' @details Click the “Descarga Datos” button (span#descDatos). The caller should then use
 #            wait_for_new_download(...) as in your SINAICA CSV flow.
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 sinaica_raw_click_descarga <- function(session) {
   b <- try(session$find_element("css selector", "#descDatos"), silent = TRUE)
   if (inherits(b, "try-error")) return(FALSE)
   try(b$click(), silent = TRUE)
   TRUE
 }
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: inegi_census_2020_ampliado_links
 #' @return     tibble(area, slug, filename, href) for the 3 requested areas
-#' @Purpose   : Hardcode the official CSV ZIP paths (relative → absolute).
-# --------------------------------------------------------------------------------------------
+#' @details Hardcode the official CSV ZIP paths (relative → absolute).
+# --------------------------------------------------------------------------------------
 inegi_census_2020_ampliado_links <- function() {
   base <- "https://www.inegi.org.mx"
   paths <- c(
@@ -1734,12 +1734,12 @@ inegi_census_2020_ampliado_links <- function() {
     href     = paste0(base, unname(paths))
   )
 }
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: .http_retry_get_zip
 #' @param      url, dest, retries, quiet, referer
 #' @return     list(code=<http code>, bytes=<file size or NA>)
-#' @Purpose   : Robust GET with retries and disk write (httr::RETRY).
-# --------------------------------------------------------------------------------------------
+#' @details Robust GET with retries and disk write (httr::RETRY).
+# --------------------------------------------------------------------------------------
 .http_retry_get_zip <- function(url, dest, retries = 5, quiet = FALSE,
                                 referer = NULL) {
   dir.create(dirname(dest), recursive = TRUE, showWarnings = FALSE)
@@ -1765,17 +1765,20 @@ inegi_census_2020_ampliado_links <- function() {
   list(code = code, bytes = bytes)
 }
 
-# ============================================================================================
+# ======================================================================================
 #  CDMX-specific functions - downloading main function and tiny helpers
-# ============================================================================================
+# ======================================================================================
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: cdmx_download_geography
 #' @param base_url INEGI catalogue page or direct integrated ZIP URL.
 #' @param download_dir Folder for the preserved source archive.
 #' @param overwrite_zip Explicitly refresh an existing archive.
 #' @param quiet Suppress progress messages.
 #' @return Source archive path; no preparation or derived output.
+#' @details Downloads the INEGI 2024 integrated cartography ZIP into `download_dir` with
+#   `.source.json` provenance metadata without extracting or filtering layers.
+# --------------------------------------------------------------------------------------
 cdmx_download_geography <- function(base_url = cdmx_cfg$base_url_shp,
     download_dir = here::here(cdmx_cfg$dl_dir, "metro_area"),
     overwrite_zip = FALSE, quiet = FALSE) {
@@ -2008,10 +2011,10 @@ cdmx_prepare_metro_area <- function(source_zip, level = c("municipality", "ageb"
 #' @param write_csv            logical; write .csv (default FALSE)
 #' @return     tibble with columns:
 #              entity, station, code, lon, lat, altitude_m, notes, id_station, source_url
-#' @Purpose  : Scrape the "Catálogo estaciones" for CDMX and read CSV (Latin-1 -> UTF-8),
+#' @details Scrape the "Catálogo estaciones" for CDMX and read CSV (Latin-1 -> UTF-8),
 #              and return a clean tibble with station metadata (code, name, lat/lon, etc.).
 #' @Written_on: 2025-09-04
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 cdmx_scrape_station_catalog <- function(
     page_url,
     harmonize_map = c(),
@@ -2148,9 +2151,7 @@ cdmx_scrape_station_catalog <- function(
   tmp_csv <- tempfile(fileext = ".csv")
   writeBin(httr::content(resp_csv, as = "raw"), tmp_csv)
   
-  # -- 3) Find the header line number (tolerant to encoding) -------------------
-  # Read raw lines without assuming UTF-8; use CP1252/Latin1 which matches site.
-  # We only need the header index; warnings about bytes are acceptable here.
+  # -- 3) Find header line reading raw bytes (CP1252/Latin1 matches the SINAICA site).
   
   lines_guess <- try(
     readLines(tmp_csv, encoding = "CP1252", warn = FALSE),
@@ -2176,9 +2177,7 @@ cdmx_scrape_station_catalog <- function(
   }
   hdr_idx <- hdr_idx[1L]
   
-  # -- 4) Parse the CSV directly from file (no string building) ----------------
-  # Critical change: readr parses the file with the correct encoding and we
-  # skip any preface lines. This avoids building a giant UTF-8 string.
+  # -- 4) Parse the CSV directly with readr, skipping preface lines before the header.
   
   raw_df <- readr::read_csv(
     file = tmp_csv,
@@ -2274,7 +2273,7 @@ cdmx_scrape_station_catalog <- function(
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: cdmx_scrape_states_merge
 #' @param station_in_cdmx        tibble; pre-scraped CDMX stations
 #' @param base_url               string; landing with the state dropdown
@@ -2291,10 +2290,10 @@ cdmx_scrape_station_catalog <- function(
 #' @param write_csv              logical; write .csv (default FALSE)
 #' @param verbose                logical; print progress (default TRUE)
 #' @return     tibble merged (CDMX + selected states)
-#' @Purpose  : Open dropdown → click state → wait table (scroll-aware) → iterate stations.
+#' @details Open dropdown → click state → wait table (scroll-aware) → iterate stations.
 #' @Written_on: 20/08/2025
 #' @Written_by: Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 cdmx_scrape_states_merge <- function(
     station_in_cdmx,
     base_url  = cdmx_cfg$url_station_info,
@@ -2591,8 +2590,8 @@ cdmx_scrape_states_merge <- function(
 }
 
 
-# --------------------------------------------------------------------------------------------
-# Function : cdmx_download_sinaica_data
+# --------------------------------------------------------------------------------------
+# Function: cdmx_download_sinaica_data
 #' @param base_url           SINAICA form URL ("https://sinaica.inecc.gob.mx/scica/")
 #' @param years              integer vector (e.g., 2000:2023)
 #' @param container          TRUE if using docker-compose Selenium service
@@ -2611,11 +2610,11 @@ cdmx_scrape_states_merge <- function(
 #' @param settle_before_csv_click_sec      pause after results before CSV click
 #' @param subdir             folder under DOWNLOADS_DIR to move files to
 #' @return   invisible tibble log: smca, red, parametro, year, status, file
-#' @Purpose : Drive SINAICA "Descargas" reliably. Same as before, but with adaptive waits
+#' @details Drive SINAICA "Descargas" reliably. Same as before, but with adaptive waits
 #            for the slow CDMX group and a safer Buscar lookup.
 #' @Written_on: 05/09/2025
 #' @Written_by: Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 cdmx_download_sinaica_data <- function(
     base_url      = cdmx_cfg$base_url_sinaica,
     years         = cdmx_cfg$years,
@@ -3102,10 +3101,7 @@ cdmx_download_sinaica_data <- function(
   # Final pass: sweep anything older than 5 minutes in the top-level downloads dir
   try(cleanup_top_downloads(downloads_root, grace_sec = 300), silent = TRUE)
   
-  # -- Final targeted sweep --------------------------------------------------------------
-  # If we renamed/moved files to a subdir, prune the original SINAICA CSVs that the
-  # browser left in the top-level downloads folder. Be *very* specific: only delete
-  # CSVs whose basename contains BOTH "Datos" and "SINAICA".
+  # -- Final targeted sweep: prune only browser-left CSVs matching Datos + SINAICA.
   if (!is.null(subdir)) {
     try({
       leftovers <- list.files(
@@ -3125,7 +3121,7 @@ cdmx_download_sinaica_data <- function(
 }
 
 
-# ============================================================================================
+# --------------------------------------------------------------------------------------
 # Function: cdmx_download_remaining_raw_sinaica
 #' @param base_url           SINAICA base URL (e.g., cdmx_cfg$base_url_sinaica)
 #' @param subdir_existing    dir with existing validated CSVs (to check missing 2023)
@@ -3142,7 +3138,7 @@ cdmx_download_sinaica_data <- function(
 #' @param settle_after_station_sec   pause after picking a station
 #' @param settle_after_param_sec     pause after picking a parameter
 #' @return invisible tibble log: smca, red, station, parametro, year, status, file
-#' @Purpose: (1) Detect which SMCA/state slugs lack `year_check` in validated folder.
+#' @details (1) Detect which SMCA/state slugs lack `year_check` in validated folder.
 #           (2) On “Módulos ▸ Datos crudos”, loop networks/stations in those states and
 #               download hourly raw files for every available parameter in 2023.
 #' @Notes : Requires the raw helpers:
@@ -3156,7 +3152,7 @@ cdmx_download_sinaica_data <- function(
 #                      sinaica_slugify(), sinaica_next_nonconflicting()
 #' @Written_on: 12/10/2025
 #' @Written_by: Marcos Paulo
-# ============================================================================================
+# --------------------------------------------------------------------------------------
 cdmx_download_remaining_raw_sinaica <- function(
     base_url        = cdmx_cfg$base_url_sinaica,
     subdir_existing = here::here(cdmx_cfg$dl_dir, "Ground_stations"),
@@ -3590,7 +3586,7 @@ cdmx_download_remaining_raw_sinaica <- function(
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: cdmx_download_inegi_census_2020_ampliado
 #' @param areas                 character; which areas to fetch
 #' @param base_url              catalog page (for Referer header/log only)
@@ -3599,10 +3595,10 @@ cdmx_download_remaining_raw_sinaica <- function(
 #' @param retries               max HTTP retries (default 5)
 #' @param quiet                 suppress progress messages (default FALSE)
 #' @return     tibble(area, file_path, bytes, status)
-#' @Purpose   : Download the CSV ZIPs for CA (cuestionario ampliado) directly.
+#' @details Download the CSV ZIPs for CA (cuestionario ampliado) directly.
 #' @Written_on: 08/07/2025
 #' @Written_by: Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 cdmx_download_census_data <- function(
     areas     = c("Ciudad de México", "Hidalgo", "México"),
     base_url  = cdmx_cfg$base_url_census,
@@ -3673,9 +3669,9 @@ cdmx_download_census_data <- function(
   dplyr::bind_rows(res)
 }
 
-# ============================================================================================
+# ======================================================================================
 #  CDMX-specific functions for processing data - helpers
-# ============================================================================================
+# ======================================================================================
 
 # ----------------------------------------------------------------------------------------
 # Function: .read_xls_xml
@@ -3713,10 +3709,7 @@ cdmx_download_census_data <- function(
     df <- df[-1, , drop = FALSE]
   }
   
-  # 5. Clean "Empty" rows (User logic: Row 2 was empty)
-  # Instead of hardcoding removal of row 2 (which might vary by file),
-  # we filter out rows where key columns are empty or NA.
-  # We look for 'Fecha' or 'Date' or 'Valor' to ensure it's a data row.
+  # 5. Drop empty spacer rows lacking non-blank Date/Fecha and Value/Valor entries.
   
   # Identify key columns loosely
   col_fecha <- grep("Fecha|Date", names(df), ignore.case = TRUE, value = TRUE)[1]
@@ -3779,7 +3772,7 @@ cdmx_download_census_data <- function(
 
 
 # ----------------------------------------------------------------------------------------
-# Helper: .cdmx_station_columns
+# Function: .cdmx_station_columns
 #
 #' @param columns        character; headers of one primary CSV.
 #' @param file_name      string; that CSV's file name, which opens with its state
@@ -4384,8 +4377,8 @@ cdmx_download_census_data <- function(
 }
 
 
-# --------------------------------------------------------------------------------------------
-# Helper: DUCKDB engine (disk-backed; partitioned Parquet dataset)
+# --------------------------------------------------------------------------------------
+# Function: .cdmx_merge_duckdb_engine
 #' @param csvs               character vector of CSV paths (Type 1 structure)
 #' @param new_source_files   character vector of XLSX/XLS paths (Type 2)
 #' @param station_lookup     data.frame (lookup_key, code, official_name).
@@ -4397,16 +4390,14 @@ cdmx_download_census_data <- function(
 #' @param cleanup            logical; remove source files after success
 #' @param run_parallel       logical; enable DuckDB multi-threading
 #' @param verbose            logical; print progress
-#' @Return: Arrow Dataset handle to the dataset folder.
-#
-# DATETIME CONVENTION (gold standard, shared with the Bogota reader):
-#   datetime is staged as VARCHAR ('YYYY-MM-DD HH:MM:SS') and converted back with
-#   STRPTIME to a plain (naive) TIMESTAMP. This sidesteps the DuckDB R-driver bug
-#   that shifts hours from POSIXct tzone attributes, and avoids AT TIME ZONE, which
-#   would *convert* (shift) a naive clock rather than relabel it. The stored clock
-#   equals the source clock for any tz argument.
-#   DuckDB uses at most four workers, or one when CPU detection is unavailable.
-# --------------------------------------------------------------------------------------------
+#' @return Arrow Dataset handle to the dataset folder.
+#' @details
+#   Disk-backed DuckDB engine writing year-partitioned Parquet datasets. Timestamps are
+#   staged as VARCHAR ('YYYY-MM-DD HH:MM:SS') and converted back with STRPTIME to naive
+#   TIMESTAMP, sidestepping the DuckDB R-driver bug that shifts hours from POSIXct tzone
+#   attributes and avoiding AT TIME ZONE conversions. DuckDB uses at most four workers
+#   (or one when CPU detection is unavailable).
+# --------------------------------------------------------------------------------------
 .cdmx_merge_duckdb_engine <- function(
     csvs,
     new_source_files = NULL,
@@ -4631,9 +4622,7 @@ cdmx_download_census_data <- function(
     
     if (nrow(df) == 0) return(0L)
     
-    # Serialize the POSIXct to ISO TEXT and INSERT as VARCHAR, mirroring the
-    # CSV path. This avoids the dbWriteTable(POSIXct -> TIMESTAMP) driver path
-    # that can shift hours (the bug DATETIME CONVENTION exists to prevent).
+    # Serialize POSIXct as ISO VARCHAR to prevent DuckDB driver clock shifts (see @details).
     out <- data.frame(
       datetime     = to_iso(df$datetime_utc),
       station      = df$st_name,
@@ -4810,11 +4799,11 @@ cdmx_download_census_data <- function(
 }
 
 
-# ============================================================================================
+# ======================================================================================
 #  CDMX-specific functions for processing data - main function and tiny helpers
-# ============================================================================================
+# ======================================================================================
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: cdmx_merge_pollution_data
 #' @param primary_data_dir     folder with .csv files
 #' @param secondary_data_dir   folder with .xls/xlsx files
@@ -4830,7 +4819,7 @@ cdmx_download_census_data <- function(
 #' @param verbose             print progress (default TRUE)
 #' @param engine              "duckdb" (default) or "memory".
 #' @param include_source_metadata Retain actual contributor IDs and feed status; FALSE.
-#' @Return: Arrow Dataset handle (if Parquet written) else tibble. With stations_sf, also
+#' @return Arrow Dataset handle (if Parquet written) else tibble. With stations_sf, also
 #          writes <out_name>_station_columns.csv in out_dir: every station column of the
 #          primary CSVs (state, network, code, name, accepted, n_files).
 #' @Steps : (1) discover sources, (2) record the station columns, (3) use the requested
@@ -4851,7 +4840,7 @@ cdmx_download_census_data <- function(
 #     for documented review. No automatic station or station-year exclusion is applied.
 #' @Written_on: 20/08/2025
 #' @Written_by: Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 cdmx_merge_pollution_data <- function(
     primary_data_dir,        
     secondary_data_dir = NULL,
@@ -4940,17 +4929,22 @@ cdmx_merge_pollution_data <- function(
 }
 
 
-# Correct the documented catalog spelling differences without merging real stations.
-#' @param locations Station-location table with a station column.
+# --------------------------------------------------------------------------------------
+# Function: cdmx_correct_station_names
+#
+#' @param locations   Station-location table with a `station` column.
 #' @param corrections Named vector mapping catalog spellings to measurement spellings.
 #' @return A corrected table; all other names, rows and columns remain unchanged.
+#' @details Applies explicit documented catalog-to-measurement station spelling fixes
+#   without merging distinct monitoring stations.
+# --------------------------------------------------------------------------------------
 cdmx_correct_station_names <- function(locations, corrections) {
   matched <- match(locations$station, names(corrections))
   locations$station[!is.na(matched)] <- corrections[matched[!is.na(matched)]]
   locations
 }
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: cdmx_filter_stations_in_metro
 #' @param station_location        data.frame/tibble with lon/lat columns
 #' @param metro_area              sf (MULTI)POLYGON of the metropolitan area
@@ -4963,13 +4957,13 @@ cdmx_correct_station_names <- function(locations, corrections) {
 #' @param dissolve                logical; TRUE unions metro polygons (default TRUE)
 #' @param verbose                 logical; TRUE prints summary (default TRUE)
 #' @return     sf POINT data.frame of stations filtered to inside/near metro_area
-#' @Purpose   : Keep stations that lie inside or within 'radius_km' km from the
+#' @details Keep stations that lie inside or within 'radius_km' km from the
 #              metropolitan area polygon. Builds geometry from lon/lat, aligns
 #              CRS for accurate distance, and filters using geodesic-safe
 #              distances (projects to meters when needed).
 #' @Written_on: 15/09/2025
 #' @Written_by: Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 cdmx_filter_stations_in_metro <- function(
     station_location,
     metro_area,
@@ -5005,9 +4999,7 @@ cdmx_filter_stations_in_metro <- function(
     remove = FALSE
   )
   
-  # 2) pick a working CRS in meters, centred on the metro area ----------------
-  #    CDMX default projected CRS has scale factor error: EPSG:6372 is 0.99712 at 19.4N
-  #    Thus the buffer of 20 km turns into 20.058 km
+  # 2) Use local metric AEQD CRS (EPSG:6372 has 0.99712 scale error at 19.4N).
   proj_m <- aeqd_for(metro_area)
 
   # 3) prepare metro polygon on that grid: valid geometry; optionally dissolve -
@@ -5057,19 +5049,19 @@ cdmx_filter_stations_in_metro <- function(
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: mexico_filter_census
 #' @param census_dir         folder containing Censo2020_CA_*.zip files
 #' @param out_dir            where to write the extracted PersonasXX.csv files
 #' @param overwrite          re-extract if output file exists (default FALSE)
 #' @param quiet              suppress messages (default FALSE)
 #' @return     tibble with columns: file, size, type, state_zip
-#' @Purpose   : Scan folder for Mexico Census 2020 Zips (CSV format), locate 
+#' @details Scan folder for Mexico Census 2020 Zips (CSV format), locate
 #              the "Personas" file inside each, and extract it directly to
 #              out_dir (flattening structure).
 #' @Written_on: 05/09/2025
 #' @Written_by: Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 mexico_filter_census <- function(
     census_dir = here::here("data", "downloads", "census_mx"),
     out_dir    = here::here("data", "interim", "census_extracted", "Mexico_2020"),
@@ -5185,7 +5177,7 @@ mexico_filter_census <- function(
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: mexico_harmonize_census_data
 #
 #' @param extract_index data.frame; output from mexico_filter_census.
@@ -5201,12 +5193,12 @@ mexico_filter_census <- function(
 #           the gpkg side is the padded "09002" string, so joins against spatial data
 #           pad the census side with canonical_geo_id(width = 5) at the join.
 #
-#' @Purpose:
+#' @details
 #   Harmonizes schooling into years of education, harmonizes demographic and
 #   labor variables, filters adults aged 25+, and collapses to municipality level.
 #   Income (INGTRMEN) is harmonized and winsorized so the IDW estimator can
 #   build income deciles downstream.
-#' @details
+#
 #   Read only the twelve required source fields and select metropolitan municipalities
 #   before harmonizing them. Filtering does not materialize unused census columns.
 #   Retain all ages in the individual file. Income cutoffs pool all retained files and ages:
@@ -5230,7 +5222,7 @@ mexico_filter_census <- function(
 #
 #' @Written_on : 05/02/2026
 #' @Written_by : Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 mexico_harmonize_census_data <- function(
     extract_index,
     metro_codes = NULL,
@@ -5483,11 +5475,17 @@ mexico_harmonize_census_data <- function(
 }
 
 
+# --------------------------------------------------------------------------------------
+# Function: cdmx_process
+#
 #' @param cfg City configuration; output roots are respected by every stage.
 #' @param steps Offline stages; prerequisites run before selected stages.
 #' @param inputs Named source paths grouped by stage, or NULL for configured sources.
 #' @param quiet Suppress progress messages.
 #' @return Named stage lists of all generated file paths.
+#' @details Dispatches Mexico City's offline preparation stages via `run_city_processing()`
+#   using preserved sources under `data/downloads/cdmx/`.
+# --------------------------------------------------------------------------------------
 cdmx_process <- function(
     cfg = cdmx_cfg,
     steps = c("geography", "stations_filter", "pollution_parquet", "census"),

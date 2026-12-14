@@ -1,6 +1,6 @@
-# ============================================================================================
+# ======================================================================================
 # IDB: Air monitoring — geo-to-station distance matrices
-# ============================================================================================
+# ======================================================================================
 #' @Goal: Functions for geo-to-station distance matrices.
 #
 #' @Description: Builds the station-to-station and geographic-unit-to-station distance
@@ -13,9 +13,9 @@
 #
 #' @Date: August 2026
 #' @Author: Marcos Paulo
-# ============================================================================================
+# ======================================================================================
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: compute_distance_matrices
 #
 #' @param stations_sf         sf POINT object; monitoring stations.
@@ -46,6 +46,9 @@
 #   outside. If representative_point = "math_centroid_legacy", it uses plain
 #   st_centroid() with no fallback. The function also linearizes curved geometries
 #   such as MULTISURFACE/CURVEPOLYGON before validity repair and distance calculation.
+#   Validity repair runs in a planar local UTM CRS rather than lon/lat s2 so s2 vertex
+#   snapping (~1.1 cm) cannot turn sub-centimetre provider edges into degenerate vertices.
+#   Distance matrices are unrolled column-major (rows fastest, columns slowest).
 #   The "geosphere" metric is included for legacy replication because the old
 #   station-distance scripts used geosphere::distm(..., fun = distHaversine).
 #
@@ -69,7 +72,7 @@
 #
 #' @Written_on : 01/02/2026
 #' @Written_by : Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 compute_distance_matrices <- function(
     stations_sf,
     station_id_col,
@@ -160,10 +163,7 @@ compute_distance_matrices <- function(
       x <- sf::st_read(tmp_out, layer = "geo", quiet = TRUE)
     }
     
-    # Repair validity after curved geometries are converted. Repair is planar, so it
-    # runs on a UTM grid: on lon/lat sf routes it to s2, whose rebuild snaps vertices
-    # to a ~1.1 cm cell and turns the sub-centimetre edges some providers ship into
-    # degenerate (duplicate) vertices, which then abort the next union.
+    # Repair validity in planar UTM to avoid s2 vertex snapping (see @details).
     x <- sf::st_transform(x, crs = utm_epsg(x))
     x <- sf::st_make_valid(x)
 
@@ -332,9 +332,7 @@ compute_distance_matrices <- function(
     dist_sta_km <- dist_sta_raw / 1000
   }
   
-  # Generate a data table with stations and distances. The square matrix is
-  # unrolled column-major, so station_to (column) varies slowest (each) and
-  # station_from (row) varies fastest (times).
+  # Unroll square station matrix column-major (station_from fastest, station_to slowest).
   station_dt <- data.table::data.table(
     station_from = rep(station_ids, times = n_sta),
     station_to   = rep(station_ids, each  = n_sta),
@@ -380,9 +378,7 @@ compute_distance_matrices <- function(
 
     n_geo   <- length(geo_ids)
     
-    # Calculate distances from representative points to stations. Both paths
-    # produce an n_geo x n_sta matrix unrolled column-major (geo rows fastest,
-    # station columns slowest).
+    # Compute n_geo x n_sta distances from representative points to stations.
     if (dist_metric == "geosphere") {
       dist_geo_km <- .geosphere_distance_km(geo_points, stations_wgs)
       
@@ -395,9 +391,7 @@ compute_distance_matrices <- function(
       dist_geo_km <- dist_geo_raw / 1000
     }
     
-    # Generate a data table with geo ids, stations and distances. To match the
-    # column-major unroll, geo_id (row) varies fastest -> times = n_sta, and
-    # station_id (column) varies slowest -> each = n_geo.
+    # Unroll n_geo x n_sta matrix column-major (geo_id fastest, station_id slowest).
     geo_station_dt <- data.table::data.table(
       geo_id      = rep(geo_ids,     times = n_sta),
       station_id  = rep(station_ids, each  = n_geo),
@@ -415,7 +409,7 @@ compute_distance_matrices <- function(
   invisible(result)
 }
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: write_distance_matrices
 #
 #' @param result Named list returned by compute_distance_matrices().
@@ -427,7 +421,7 @@ compute_distance_matrices <- function(
 #   when geo_station_matrix is present. Optional points and CRS remain in result.
 #' @details Writes the tables unchanged, without recomputing distances or modifying
 #   result. Existing checkpoints are read explicitly with arrow::read_parquet().
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 write_distance_matrices <- function(result, out_dir, out_name = "matrix",
                                     overwrite = TRUE) {
   stopifnot(is.list(result), is.data.frame(result$station_matrix),

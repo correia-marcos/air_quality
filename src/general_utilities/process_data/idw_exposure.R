@@ -1,6 +1,6 @@
-# ============================================================================================
+# ======================================================================================
 # IDB: Air monitoring — inverse-distance-weighted exposure
-# ============================================================================================
+# ======================================================================================
 #' @Goal: Functions for inverse-distance-weighted exposure.
 #
 #' @Description: Interpolates hourly station readings to each geographic unit within a
@@ -18,9 +18,9 @@
 #
 #' @Date: August 2026
 #' @Author: Marcos Paulo
-# ============================================================================================
+# ======================================================================================
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: assign_socio_group
 #
 #' @param dt     data.table; modified in place. Must contain a `geo_id` column.
@@ -43,12 +43,10 @@
 #
 #' @Written_on : July 2026
 #' @Written_by : Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 assign_socio_group <- function(dt, var, wcol, n, out_col) {
 
-  # Ascending sort so that group 1 corresponds to the lowest values.
-  # The sort must be fully specified because years of schooling is a coarse value (group 
-  # edge falls inside a large tie group) - problem of landing in group k or k + 1.
+  # Sort ascending by value with deterministic tie-breakers (see @details).
   dt[, .row_id := .I]
   data.table::setorderv(dt, c(var, "geo_id", ".row_id"))
 
@@ -138,7 +136,7 @@ duckdb_memory_limit_gb <- function(mem_gb, reserve_gb = 8) {
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: aggregate_idw_exposure
 #
 #' @param arrow_dir          string; path to partitioned Arrow/Parquet hourly data.
@@ -210,7 +208,7 @@ duckdb_memory_limit_gb <- function(mem_gb, reserve_gb = 8) {
 #
 #' @Written_on : 02/02/2026
 #' @Written_by : Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 aggregate_idw_exposure <- function(
     arrow_dir,
     geo_sta_pq,
@@ -590,9 +588,8 @@ aggregate_idw_exposure <- function(
 
   # 6b. Station name-join check
   # -----------------------------------------------------------------------
-  # A station absent in the distance matrix is dropped from every geo_unit, even if
-  # it hourly data is not zero. Thus, we count the readings of stations, so the warning
-  # separates real data loss from stations that simply never reported.
+  # Count readings at stations missing from the distance matrix to separate
+  # real data loss from silent non-reporting stations.
   check_polls <- intersect(pollutants, DBI::dbListFields(con, "pollution"))
 
   cnt_frag <- paste(sprintf(
@@ -833,7 +830,7 @@ aggregate_idw_exposure <- function(
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: .idw_census_and_write
 #
 #' @param all_years      data.table; interpolated exposure, one row per geo unit-year.
@@ -851,7 +848,7 @@ aggregate_idw_exposure <- function(
 #
 #' @Written_on : August 2026
 #' @Written_by : Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 .idw_census_and_write <- function(all_years, census_col, geo_id_col, pop_col,
                                   group_var, n_groups, group_name, quintile_level,
                                   indiv_adult_col, out_path, indiv_path, out_name,
@@ -878,9 +875,7 @@ aggregate_idw_exposure <- function(
       geo_id, census_dt$geo_id, label = paste0("[", out_name, "]"), quiet = quiet
     )]
 
-    # Report how many exposure units find a census row. Unmatched units keep
-    # their exposure but carry a missing group, so a silent join here would
-    # quietly shrink the estimation sample.
+    # Report census match rate; unmatched units keep exposure with NA group.
     n_unmatched <- length(setdiff(all_years$geo_id, census_dt$geo_id))
 
     if (!quiet) {

@@ -1,6 +1,6 @@
-# ============================================================================================
+# ======================================================================================
 # IDB: Air monitoring — geographic identifier repair
-# ============================================================================================
+# ======================================================================================
 #' @Goal: Functions for geographic identifier repair and spatial file I/O.
 #
 #' @Description: Reconciles the geographic keys the census and the spatial layers ship,
@@ -19,9 +19,9 @@
 #
 #' @Date: August 2026
 #' @Author: Marcos Paulo
-# ============================================================================================
+# ======================================================================================
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: repair_bogota_geo_ids
 #
 #' @param geo_ids         character vector; spatial geographic IDs to repair.
@@ -39,7 +39,7 @@
 #   repairs are allowed. Broad repairs should be used only for diagnostics.
 #
 #' @Written_by : Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 repair_bogota_geo_ids <- function(
     geo_ids,
     census_ids,
@@ -161,7 +161,7 @@ repair_bogota_geo_ids <- function(
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: canonical_geo_id
 #
 #' @param x       vector; raw geographic IDs (character, integer, numeric, int64).
@@ -170,7 +170,7 @@ repair_bogota_geo_ids <- function(
 #
 #' @return  character vector of canonical geo IDs.
 #
-#' @Purpose:
+#' @details
 #   Single source of truth for geo-id formatting so that the distance matrix,
 #   the IDW census merge, and the station-socio census merge all agree. Numeric
 #   IDs are printed without scientific notation; an optional fixed width fixes
@@ -178,7 +178,7 @@ repair_bogota_geo_ids <- function(
 #
 #' @Written_on : June 2026
 #' @Written_by : Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 canonical_geo_id <- function(x, width = NULL, state = NULL) {
   
   # Print numerics/int64 without scientific notation or decimals.
@@ -205,7 +205,7 @@ canonical_geo_id <- function(x, width = NULL, state = NULL) {
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: reconcile_geo_ids
 #
 #' @param geo_ids   character; geographic IDs from the spatial/exposure side.
@@ -230,7 +230,7 @@ canonical_geo_id <- function(x, width = NULL, state = NULL) {
 #
 #' @Written_on : 02/03/2026
 #' @Written_by : Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 reconcile_geo_ids <- function(geo_ids, census_ids, label = "", quiet = FALSE) {
 
   geo_ids    <- as.character(geo_ids)
@@ -322,7 +322,7 @@ reconcile_geo_ids <- function(geo_ids, census_ids, label = "", quiet = FALSE) {
   "pm10", "pm25", "ozone", "no2", "co", "so2", "distance_km"
 )
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: apply_canonical_names
 #
 #' @param dt        data.table or data.frame; one processed census or station table.
@@ -360,7 +360,7 @@ reconcile_geo_ids <- function(geo_ids, census_ids, label = "", quiet = FALSE) {
 #
 #' @Written_on : August 2026
 #' @Written_by : Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 apply_canonical_names <- function(dt, map, geo_level = NULL, raw_cols = NULL,
                                   geo_id_width = NULL, quiet = FALSE) {
 
@@ -399,7 +399,7 @@ apply_canonical_names <- function(dt, map, geo_level = NULL, raw_cols = NULL,
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: write_canonical_parquet
 #
 #' @param dt   data frame; the canonical table to write.
@@ -423,7 +423,7 @@ apply_canonical_names <- function(dt, map, geo_level = NULL, raw_cols = NULL,
 #
 #' @Written_on : August 2026
 #' @Written_by : Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 write_canonical_parquet <- function(dt, path, meta) {
 
   # Provenance rides along as file-level key-value metadata, not as columns.
@@ -438,7 +438,7 @@ write_canonical_parquet <- function(dt, path, meta) {
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: compute_geo_area_km2
 #
 #' @param geo_sf    sf POLYGON object; the geographic units.
@@ -454,7 +454,7 @@ write_canonical_parquet <- function(dt, path, meta) {
 #
 #' @Written_on : August 2026
 #' @Written_by : Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 compute_geo_area_km2 <- function(geo_sf, geo_id_col) {
   if (!geo_id_col %in% names(geo_sf)) {
     stop("Column '", geo_id_col, "' not found in the geographic layer.")

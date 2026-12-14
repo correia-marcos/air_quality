@@ -1,6 +1,6 @@
-# ============================================================================================
+# ======================================================================================
 # IDB: Air monitoring
-# ============================================================================================
+# ======================================================================================
 #' @Goal: Build the two auxiliary inputs sent to INEGI's remote lab (folio LM 2786) together
 # with scripts/process_data/LM2786CPV2020_2026-07-14_script.R.
 #
@@ -18,15 +18,15 @@
 #
 #' @Date: July 2026
 #' @Author: Marcos
-# ============================================================================================
+# ======================================================================================
 
 # Geographic contract pending review: this recipe checks for 2020 sources but reads
 # the existing 2024 AGEB product below. Do not substitute a vintage during cleanup.
 
 # Get all libraries and functions
-# ============================================================================================
+# ======================================================================================
 # I: Setup and input checks
-# ============================================================================================
+# ======================================================================================
 source(here::here("src", "general_utilities", "config_utils_process_data.R"))
 source(here::here("src", "city_specific", "registry.R"))
 load_city_modules()
@@ -55,9 +55,9 @@ if (length(missing_shp) > 0) {
        paste(missing_shp, collapse = "\n  "))
 }
 
-# ============================================================================================
+# ======================================================================================
 # II: Pollution — cleaned hourly PM data, 2023
-# ============================================================================================
+# ======================================================================================
 # Read only the columns the lab script consumes; the year=2023 folder is one file.
 poll <- arrow::open_dataset(arrow_cdmx_2023) |>
   dplyr::select(station, datetime, pm25, pm10) |>
@@ -84,9 +84,9 @@ data.table::fwrite(poll, file.path(outdir_lab,
 cat("Pollution input:", nrow(poll), "station-hours,",
     data.table::uniqueN(poll$station), "stations.\n")
 
-# ============================================================================================
+# ======================================================================================
 # III: Distances — AGEB representative points to stations
-# ============================================================================================
+# ======================================================================================
 # Stack the three state AGEB layers and keep the metro-area municipalities only.
 # agebs <- do.call(rbind, lapply(shp_agebs, sf::st_read, quiet = TRUE))
 # agebs$cve_mun <- as.integer(agebs$CVE_ENT) * 1000L + as.integer(agebs$CVE_MUN)

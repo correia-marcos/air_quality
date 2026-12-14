@@ -114,7 +114,10 @@ resolution_city_supports <- function(city) {
 #
 #' @return  named character vector of the manuscript-derived input paths: geometry,
 #   stations, census, groups, exposure (3 km), distances, pollution (2023 partition) and,
-#   for Bogota, the manzana-localidad crosswalk.
+#   for Bogotá, the manzana-localidad crosswalk.
+#
+#' @details Resolves all manuscript-stage inputs needed by the specification-sensitivity
+#   recipes for `city` without reading or validating file contents yet.
 # ------------------------------------------------------------------------------------------
 resolution_input_paths <- function(city, supports) {
   city_name <- sub("_[0-9]+$", "", city)

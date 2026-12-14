@@ -241,6 +241,9 @@ resolution_bogota_class_breakdown <- function(keys, population) {
 #
 #' @return  data.table per city, design, level and outcome with gap, normalized gap,
 #   endpoint means, population, units and clusters under both buffers, and the gap change.
+#
+#' @details Full-joins baseline and alternative contrast tables by city, design, level,
+#   and outcome, suffixing columns by `labels` and adding `gap_change`.
 # ------------------------------------------------------------------------------------------
 resolution_buffer_comparison <- function(base, alternative, labels = c("3km", "20km"),
                                          means = c("q1", "q5")) {
@@ -262,6 +265,9 @@ resolution_buffer_comparison <- function(base, alternative, labels = c("3km", "2
 #
 #' @return  x merged with its support label, plus ordered level_label, pollutant and a
 #   city-outcome panel title. Labelling only; values are unchanged.
+#
+#' @details Joins human-readable support labels, orders `level_label` by `support_order`,
+#   and formats city-by-outcome facet labels without modifying analytical values.
 # ------------------------------------------------------------------------------------------
 resolution_label_supports <- function(x, levels, city_labels, support_order) {
   x <- merge(x, levels[, .(city_id, level, label)], by = c("city_id", "level"))

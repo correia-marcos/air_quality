@@ -1,12 +1,12 @@
-# ============================================================================================
+# ======================================================================================
 # IDB: Air monitoring — optional resolution analysis dependencies
-# ============================================================================================
+# ======================================================================================
 #' @Goal: Load only installed dependencies for the optional methodological workflow.
 #' @Description: No installation, source acquisition, or manuscript execution occurs here.
 #' @Summary: Load packages, shared analytical functions, and the paper theme.
 #' @Date: September 2026
 #' @Author: Marcos Paulo
-# ============================================================================================
+# ======================================================================================
 resolution_packages <- c("arrow", "data.table", "DBI", "duckdb", "dplyr", "sf",
                          "stringi", "sandwich", "ggplot2", "here")
 for (package in resolution_packages) {

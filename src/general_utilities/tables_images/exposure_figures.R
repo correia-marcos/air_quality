@@ -1,6 +1,6 @@
-# ============================================================================================
+# ======================================================================================
 # IDB: Air monitoring — exposure-by-group figures
-# ============================================================================================
+# ======================================================================================
 #' @Goal: Functions for exposure-by-group figures.
 #
 #' @Description: Exposure across the socioeconomic distribution: quintile levels,
@@ -21,7 +21,7 @@
 #
 #' @Date: August 2026
 #' @Author: Marcos Paulo
-# ============================================================================================
+# ======================================================================================
 
 # ---------------------------------------------------------------------------
 # Function: plot_exposure_by_quintile
@@ -131,10 +131,7 @@ plot_exposure_by_quintile <- function(
     )
     ind[, geo_id := as.character(geo_id)]
     
-    # Join: every individual gets the exposure of their geo unit.
-    # pop_col (expansion factor, "fe") is already in ind.
-    # Keep only geo_id + edu_quintile + pop_col from ind so we
-    # don't carry all microdata columns into the exposure panel.
+    # Join exposure onto individual rows, keeping only geo_id, group, and weight.
     ind_slim <- ind[
       ,
       .SD,
@@ -363,7 +360,7 @@ plot_exposure_by_quintile <- function(
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: plot_exposure_by_quintile_with_ci
 #
 #' @param ci_table   data.table as produced by compute_exposure_ci_regression().
@@ -382,10 +379,12 @@ plot_exposure_by_quintile <- function(
 #
 #' @Purpose: Quintile plots with regression-based CIs.
 #           Designed to pair 1-to-1 with compute_exposure_ci_regression().
+#' @details Filters `ci_table` to one outcome and pollutant and draws point estimates
+#           with precomputed error bars across socioeconomic quintiles.
 #
 #' @Written_on : 17/04/2026
 #' @Written_by : Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 plot_exposure_by_quintile_with_ci <- function(
     ci_table,
     outcome,
@@ -467,6 +466,8 @@ compute_exposure_group_weights <- function(groups_file, group_of_level) {
 #
 #' @return numeric; for each p, the smallest x whose cumulative weight share is at
 #          least p (the inverse of the weighted distribution function).
+#' @details Drops non-finite or non-positive weights, sorts by `x`, and takes the lower
+#           weighted empirical quantile matching the cumulative weight distribution.
 # ----------------------------------------------------------------------------------------
 weighted_quantile <- function(x, w, probs) {
   ord   <- order(x)
@@ -475,7 +476,7 @@ weighted_quantile <- function(x, w, probs) {
   vapply(probs, function(p) x[which(share >= p)[1L]], numeric(1))
 }
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: plot_exposure_raincloud
 #
 #' @param exposure      Geographic-unit exposure table read from the IDW Parquet file.
@@ -528,7 +529,7 @@ weighted_quantile <- function(x, w, probs) {
 #' @Written_on : April 2026
 #' @Written_by : Marcos Paulo
 #' @Updated_on : November 2026
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 plot_exposure_raincloud <- function(
     exposure,
     group_weights,
@@ -631,7 +632,7 @@ plot_exposure_raincloud <- function(
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: plot_scatter_pollutants
 #
 #' @param arrow_dir   string; Arrow dataset (hourly).
@@ -651,10 +652,12 @@ plot_exposure_raincloud <- function(
 #
 #' @Purpose: Pollutant-vs-pollutant scatter plots with optional facets and
 #           a 45° reference line.
+#' @details Reads hourly paired readings lazily via DuckDB and optionally subsamples
+#           `sample_n` points so dense multi-year panels render quickly.
 #
 #' @Written_on : 17/04/2026
 #' @Written_by : Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 plot_scatter_pollutants <- function(
     arrow_dir,
     x_pol       = "pm10",
@@ -722,7 +725,7 @@ plot_scatter_pollutants <- function(
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: plot_hours_above_target_by_quintile
 #
 #' @param exposure_dir   string; folder with aggregate_idw_exposure() outputs.
@@ -739,10 +742,12 @@ plot_scatter_pollutants <- function(
 #           requested WHO interim target, by education quintile.
 #
 #' @Purpose: Complements plot_exposure_by_quintile() with a WHO-target view.
+#' @details Aggregates `hrs_d_<pollutant>_<who_it>` across socioeconomic quintiles using
+#           population weights and draws a bar chart by quintile.
 #
 #' @Written_on : 17/04/2026
 #' @Written_by : Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 plot_hours_above_target_by_quintile <- function(
     exposure_dir,
     out_name,
@@ -1132,7 +1137,7 @@ plot_group_levels <- function(summary_table,
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: save_plot_pdf
 #
 #' @param plot_obj ggplot object, or NULL.
@@ -1151,7 +1156,7 @@ plot_group_levels <- function(summary_table,
 #
 #' @Written_by : Marcos Paulo
 #' @Updated_on : August 2026
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 save_plot_pdf <- function(plot_obj, path, width = 6, height = 4.5,
                           dpi = 300, bg = "white", limitsize = TRUE) {
   if (is.null(plot_obj)) {
@@ -1166,7 +1171,7 @@ save_plot_pdf <- function(plot_obj, path, width = 6, height = 4.5,
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: save_exposure_figures
 #
 #' @param plots    named list of ggplot objects; names are the output file names.
@@ -1180,7 +1185,7 @@ save_plot_pdf <- function(plot_obj, path, width = 6, height = 4.5,
 #
 #' @Written_by : Marcos Paulo
 #' @Updated_on : August 2026
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 save_exposure_figures <- function(plots, out_dir) {
   files <- character()
   for (nm in names(plots)) {
@@ -1191,7 +1196,7 @@ save_exposure_figures <- function(plots, out_dir) {
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: exposure_group_axis_label
 #
 #' @param socio_var string; "income" or "education".
@@ -1206,14 +1211,14 @@ save_exposure_figures <- function(plots, out_dir) {
 #
 #' @Written_by : Marcos Paulo
 #' @Updated_on : August 2026
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 exposure_group_axis_label <- function(socio_var, group_type) {
   var_label <- if (identical(socio_var, "income")) "Income" else "Education"
   paste(var_label, group_type)
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: build_exposure_ci_figures
 #
 #' @param ci_dt      data.table; CI estimates from estimate_exposure.R, one or more
@@ -1236,7 +1241,7 @@ exposure_group_axis_label <- function(socio_var, group_type) {
 #
 #' @Written_by : Marcos Paulo
 #' @Updated_on : August 2026
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 build_exposure_ci_figures <- function(ci_dt, tag, city_labels, city_files,
                                       group_labels = NULL) {
   combos <- unique(ci_dt[!is.na(city) & !is.na(outcome),
@@ -1274,7 +1279,7 @@ build_exposure_ci_figures <- function(ci_dt, tag, city_labels, city_files,
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: build_exposure_level_figures
 #
 #' @param sum_dt     data.table; group summaries from estimate_exposure.R, one or more
@@ -1293,7 +1298,7 @@ build_exposure_ci_figures <- function(ci_dt, tag, city_labels, city_files,
 #
 #' @Written_by : Marcos Paulo
 #' @Updated_on : August 2026
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 build_exposure_level_figures <- function(sum_dt, tag, city_labels, city_files,
                                          group_labels = NULL) {
   combos <- unique(sum_dt[!is.na(city), .(city, buffer_km)])
@@ -1321,7 +1326,7 @@ build_exposure_level_figures <- function(sum_dt, tag, city_labels, city_files,
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: paper_exposure_filename
 #
 #' @param fname       string; a file name produced by build_exposure_ci_figures() or
@@ -1346,7 +1351,7 @@ build_exposure_level_figures <- function(sum_dt, tag, city_labels, city_files,
 #
 #' @Written_on : August 2026
 #' @Written_by : Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 paper_exposure_filename <- function(fname, paper_files, year = 2023L,
                                     imputed = FALSE) {
   parts <- regmatches(

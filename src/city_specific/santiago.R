@@ -1,6 +1,6 @@
-# ============================================================================================
+# ======================================================================================
 # IDB: Air monitoring — Santiago module
-# ============================================================================================
+# ======================================================================================
 #' @Goal  : Santiago-specific parameters, download/process wrappers, and site code
 #' @Date   : Out 2025
 #' @Author : Marcos Paulo
@@ -13,7 +13,7 @@
 # Definition of the metropolitan area comes from Supreme Decrees No. 337 and No. 326
 # in the Official Gazette (2023):
 # — DECRETO 337 (17 de noviembre de 2023) CONSTITUYE ÁREA METROPOLITANA DE SANTIAGO
-# ============================================================================================
+# ======================================================================================
 
 # Package required by this module.
 library(dplyr)
@@ -84,11 +84,11 @@ santiago_cfg <- list(
     stations = c(station = "station_id"))
 )
 
-# ============================================================================================
+# ======================================================================================
 #  Santiago-specific functions - downloading and its helpers
-# ============================================================================================
+# ======================================================================================
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: santiago_download_geography_2024
 #' @param base_url INE census 2024 results portal.
 #' @param download_dir Folder for the preserved source archive.
@@ -96,6 +96,9 @@ santiago_cfg <- list(
 #' @param container Use the configured Selenium container.
 #' @param quiet Suppress progress messages.
 #' @return Source archive path; no preparation or derived output.
+#' @details Acquires the 2024 INE cartography ZIP via Selenium and records source
+#   provenance without extracting or filtering layers.
+# --------------------------------------------------------------------------------------
 santiago_download_geography_2024 <- function(base_url = santiago_cfg$base_url_shp,
     download_dir = here::here(santiago_cfg$dl_dir, "metro_area"),
     overwrite_zip = FALSE, container = TRUE, quiet = FALSE) {
@@ -643,7 +646,7 @@ santiago_prepare_metro_area_2024 <- function(source_zip,
 #              parameter, and local file path.
 #              Side effect: Saves CSV files to the specified 'subdir'.
 #
-#' @Purpose   : Scrapes SINCA data handling the Legacy Frameset Architecture.
+#' @details   Scrapes SINCA hourly CSVs across the legacy frameset architecture:
 #              1. Maps all station URLs.
 #              2. Navigates to the station page.
 #              3. Switches context to the 'left' frame for changing parameters.
@@ -995,7 +998,7 @@ santiago_download_pollution <- function(
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: santiago_download_station_info
 #
 #' @param states                 character vector; List of states to scrape.
@@ -1009,15 +1012,15 @@ santiago_download_pollution <- function(
 #' @return     tibble; Returns the metadata dataframe invisibly.
 #              Side Effect: Saves a CSV file to the specified 'subdir'.
 #
-#' @Purpose   : Scrapes the "Ficha" (General Information) for air quality stations.
+#' @details   Scrapes the "Ficha" (General Information) for air quality stations:
 #              1. Navigates the SINCA table to find the "Ficha" icon link.
 #              2. Visits each station's metadata page.
 #              3. Extracts key-value pairs from the "Información general" table.
-#              4. Cleans, structures, and SAVES the data to CSV.
+#              4. Cleans, structures, and saves the metadata to CSV.
 #
 #' @Written_by: Marcos Paulo
 #' @Written_on: 13/12/2025
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 santiago_download_station_info <- function(
     states       = santiago_cfg$which_states,
     base_url     = santiago_cfg$base_url_sinca,
@@ -1230,7 +1233,7 @@ santiago_download_station_info <- function(
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: santiago_download_census_data
 #
 #' @param type                   string; The dataset to download.
@@ -1248,17 +1251,13 @@ santiago_download_station_info <- function(
 #
 #' @return     tibble; Log containing type, file_path, bytes, and status.
 #
-#' @Purpose   : Downloads Chilean Census microdata.
-#              1. Checks for a direct URL override.
-#              2. Looks up stable defaults for 2017 (INE Archive) and
-#                 2024 (Google Storage Buckets).
-#              3. Downloads the file using httr with User-Agent headers.
-#              4. Validates the file size to avoid broken HTML downloads.
-# IMPORTANT: For 2017 tabular data (people/homes/households), this function blocks
-#              direct downloads and directs the caller to the 'censo2017' package.
+#' @details   Downloads Chilean Census microdata via `httr` using a direct URL override
+#              or stable INE/Google Storage defaults, validating response size to catch
+#              HTML error pages. For 2017 tabular data (`people`/`homes`/`households`),
+#              blocks direct downloads and directs callers to the `censo2017` package.
 #' @Written_by: Marcos Paulo
 #' @Written_on: 16/01/2026
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 santiago_download_census_data <- function(
     type            = "people",
     year            = 2017,
@@ -1268,9 +1267,7 @@ santiago_download_census_data <- function(
     quiet           = FALSE
 ) {
   
-  # 1) Deprecation Check for 2017 Tabular Data --------------------------------
-  # The INE URLs for 2017 microdata are unstable/broken. We now use the 
-  # 'censo2017' package for this.
+  # 1) Block 2017 tabular downloads; use the `censo2017` package instead (see @details).
   if (is.null(url) && year == 2017 && 
       type %in% c("people", "homes", "households")) {
     
@@ -1439,11 +1436,11 @@ santiago_download_census_data <- function(
 }
 
 
-# ============================================================================================
+# ======================================================================================
 #  Bogotá-specific functions - processing data ans its helpers
-# ============================================================================================
+# ======================================================================================
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: santiago_filter_stations_in_metro
 #
 #' @param stations_df   data.frame; raw SINCA station-location data.
@@ -1464,7 +1461,7 @@ santiago_download_census_data <- function(
 #   checked from the station pages.
 #
 #' @Written_by : Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 santiago_filter_stations_in_metro <- function(
     stations_df,
     metro_area,
@@ -1758,7 +1755,7 @@ santiago_filter_stations_in_metro <- function(
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: santiago_download_geography_2017
 #' @param base_url INE 2017 ArcGIS services root.
 #' @param conurbacion Conurbation to query.
@@ -1767,6 +1764,9 @@ santiago_filter_stations_in_metro <- function(
 #' @param overwrite_source Explicitly refresh the complete response set.
 #' @param quiet Suppress progress messages.
 #' @return Named paths to metro, zones and count responses; no derived outputs.
+#' @details Downloads unfiltered INE 2017 ArcGIS GeoJSON and feature-count snapshots into
+#   `download_dir` with `.source.json` provenance receipts.
+# --------------------------------------------------------------------------------------
 santiago_download_geography_2017 <- function(base_url = santiago_cfg$base_url_dpa_17,
     conurbacion = "GRAN SANTIAGO", region_prefix = "13",
     download_dir = here::here(santiago_cfg$dl_dir, "metro_area", "2017"),
@@ -1889,7 +1889,7 @@ santiago_prepare_metro_area_2017 <- function(metro_file, zones_file, count_file,
 #' @return     Arrow Dataset connection. One row per (station, datetime) per year,
 #              wide (one column per pollutant); datetime is a naive hourly TIMESTAMP.
 #
-#' @Purpose   : Ingests raw .txt files from SINCA/Chile.
+#' @details   Ingests raw .txt files from SINCA/Chile:
 #              1. Parses filenames to identify station and pollutant.
 #              2. Matches filenames to the spatial registry (fuzzy normalization).
 #              3. Reads the custom text format (skipping header/footer).
@@ -1910,7 +1910,7 @@ santiago_prepare_metro_area_2017 <- function(metro_file, zones_file, count_file,
 #   legitimately negative. Counts print per station-year-pollutant so the loss is audited.
 #' @Written_on: 18/02/2026
 #' @Written_by: Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 santiago_process_stations_data_to_parquet <- function(
     data_folder,
     stations_sf,
@@ -2158,7 +2158,7 @@ dt <- tryCatch(
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: santiago_process_census_2017
 #' @param source_db Preserved censo2017 database, acquired separately.
 #' @param work_dir Writable location for a fresh copy of that database.
@@ -2205,7 +2205,7 @@ dt <- tryCatch(
 #
 #' @Written_by: Marcos Paulo
 #' @Updated_on: July 2026
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 santiago_process_census_2017 <- function(
     sf_data,
     match_col = "zona_id",
@@ -2321,9 +2321,7 @@ santiago_process_census_2017 <- function(
   collapsed_df <- individual_df %>%
     dplyr::filter(adult == 1) %>%
     dplyr::group_by(zona_id) %>%
-    # Population-weighted, matching the other three cities. `fe` is 1 here (the 2017
-    # census is a full enumeration), so these give the same numbers an unweighted mean
-    # would -- but they stay correct if a sampled census is ever substituted.
+    # Population-weighted (fe == 1 in full 2017 census) to match the other cities.
     dplyr::summarise(
       n                   = dplyr::n(),
       weight              = sum(fe, na.rm = TRUE),
@@ -2367,9 +2365,7 @@ santiago_process_census_2017 <- function(
 
   if (!quiet) message("[santiago_2017] Saving outputs to: ", out_dir)
 
-  # Write final analytical files
-  # Parquet: geo_id is an 11-digit code that must stay character. A CSV saves badly.
-  # Provenance rides in the Parquet key-value metadata; see write_canonical_parquet().
+  # Write final Parquet files (keeps 11-digit geo_id character with schema metadata).
   s17_meta <- list(city_id = "santiago_2017", census_year = 2017L,
                    geo_level = santiago_cfg$schema$zona_2017$geo_level,
                    geo_id_source = "zona_id")
@@ -2392,7 +2388,7 @@ santiago_process_census_2017 <- function(
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: santiago_process_census_2024
 #
 #' @param census_dir string; folder containing chile_census_2024_people.zip.
@@ -2428,7 +2424,7 @@ santiago_process_census_2017 <- function(
 #
 #' @Written_by : Marcos Paulo
 #' @Updated_on : November 2026
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 santiago_process_census_2024 <- function(
     census_dir = here::here("data", "downloads", "santiago", "census", "2024"),
     sf_data,
@@ -2636,11 +2632,17 @@ santiago_process_census_2024 <- function(
 }
 
 
+# --------------------------------------------------------------------------------------
+# Function: santiago_process
+#
 #' @param cfg City configuration; output roots are respected by every stage.
 #' @param steps Offline stages; prerequisites run before selected stages.
 #' @param inputs Named source paths grouped by stage, or NULL for configured sources.
 #' @param quiet Suppress progress messages.
 #' @return Named stage lists of all generated file paths.
+#' @details Dispatches Santiago's offline preparation stages via `run_city_processing()`
+#   using preserved sources under `data/downloads/santiago/`.
+# --------------------------------------------------------------------------------------
 santiago_process <- function(
     cfg = santiago_cfg,
     steps = c("geography", "stations_filter", "pollution_parquet", "census"),
@@ -2652,7 +2654,7 @@ register_city("santiago", cfg = santiago_cfg,
               process = santiago_process)
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: santiago_acquire_census_2017
 #' @param version censo2017 release tag; NULL uses the package provider default.
 #' @param local_source Existing unfiltered database to preserve without downloading.
@@ -2661,7 +2663,7 @@ register_city("santiago", cfg = santiago_cfg,
 #' @return Preserved source path, invisibly.
 #' @details Acquisition uses the pinned package in a temporary working directory. This
 #   snapshot precedes all project filtering; refreshing a release needs source review.
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 santiago_acquire_census_2017 <- function(
     version = NULL,
     out_file = here::here("data", "downloads", "santiago", "census", "2017",

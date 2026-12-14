@@ -1,6 +1,6 @@
-# ============================================================================================
+# ======================================================================================
 # IDB: Air monitoring — result comparisons
-# ============================================================================================
+# ======================================================================================
 #' @Goal: Functions for result comparisons.
 #
 #' @Description: Reproduces the legacy IDW and regression estimators, then quantifies how
@@ -15,7 +15,7 @@
 #
 #' @Date: August 2026
 #' @Author: Marcos Paulo
-# ============================================================================================
+# ======================================================================================
 
 # ----------------------------------------------------------------------------------------
 # Function: aggregate_idw_exposure_legacy
@@ -85,9 +85,7 @@ aggregate_idw_exposure_legacy <- function(
   who_it <- list(pm10 = c(it1 = 150, it2 = 100),
                  pm25 = c(it1 = 75,  it2 = 50))
   
-  # 1. Distances: keep in-buffer pairs. Legacy used `distance_km <= 3` with no
-  # positive-distance filter, so a d == 0 pair would give inv_d = Inf. Match
-  # legacy literally but warn if any d == 0 exists.
+  # 1. Keep in-buffer pairs (`distance_km <= 3`); warn if any d == 0 pair exists.
   dist_dt <- data.table::as.data.table(arrow::read_parquet(geo_sta_pq))
   dist_dt[, geo_id := as.character(geo_id)]
   dist_dt[, station_id := .norm_sta(station_id)]
@@ -111,9 +109,7 @@ aggregate_idw_exposure_legacy <- function(
   if (nrow(poll) == 0L) stop("No pollution rows for year ", target_year, ".")
   poll[, station_id := .norm_sta(station)]
   
-  # 3. Per-pollutant legacy IDW. The denominator is normalized over ALL
-  # in-buffer stations present in the geo-hour BEFORE dropping missing values,
-  # reproducing the deflating-denominator behavior.
+  # 3. Legacy IDW: normalize over all in-buffer stations before dropping NAs.
   yearly <- vector("list", length(pollutants))
   names(yearly) <- pollutants
   
@@ -163,10 +159,7 @@ aggregate_idw_exposure_legacy <- function(
                      yearly)
   exposure[, year := target_year]
   
-  # 4. Legacy quintiles: adults only, expansion-weighted cumulative cut. Sort by
-  # schooling, take cumsum(fe)/sum(fe), cut on seq(0,1,0.2). This is the legacy
-  # Bogota/CDMX method; Santiago is the fe == 1 special case (then it reduces to
-  # equal individual counts, matching legacy's frank-random partition).
+  # 4. Legacy quintiles: expansion-weighted cumulative cut on adult schooling.
   ce <- data.table::copy(data.table::as.data.table(census_col))
   data.table::setnames(ce, geo_id_col, "geo_id")
   ce[, geo_id := as.character(geo_id)]
@@ -195,8 +188,8 @@ aggregate_idw_exposure_legacy <- function(
 }
 
 
-# --------------------------------------------------------------------------------------------
-# compare_idw
+# --------------------------------------------------------------------------------------
+# Function: compare_idw
 #' @param cfg                    city cfg list. Must contain a $compare sublist with:
 #                                new_station_dist, legacy_station_dist, and optionally
 #                                new_geo_dist, legacy_geo_dist, station_tol_km,
@@ -263,7 +256,7 @@ aggregate_idw_exposure_legacy <- function(
 #
 #' @Written_on: 10/04/2026
 #' @Written_by: Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 compare_idw <- function(
     cfg,
     out_root,
@@ -463,9 +456,7 @@ compare_idw <- function(
         mean_abs_diff   = mean(abs_diff, na.rm = TRUE),
         max_abs_diff    = max(abs_diff, na.rm = TRUE),
         share_match     = n_match / n_pairs,
-        # Same statistics restricted to the pairs that decide eligibility. A
-        # 40 km pair off by 200 m changes nothing; a 3 km pair off by 200 m can
-        # move a geographic unit in or out of the buffer.
+        # Restrict summary to eligibility-determining pairs (within 5 km; see @details).
         n_pairs_near    = sum(is_near, na.rm = TRUE),
         n_match_near    = sum(within_tol & is_near, na.rm = TRUE),
         mean_abs_diff_near = mean(abs_diff[is_near], na.rm = TRUE),
@@ -525,7 +516,7 @@ compare_idw <- function(
 
 
 # ----------------------------------------------------------------------------------
-# compare_outlier_procedure
+# Function: compare_outlier_procedure
 #' @param cfg          city cfg list (must contain $id and $compare sublist).
 #' @param out_root     the city's comparison folder (cfg$compare$city_dir).
 #' @param station_audit data.frame; from compare_ground_stations().
@@ -845,9 +836,7 @@ compute_exposure_regressions_legacy <- function(
 
   # 1. Left join exposure onto individuals, exactly as the legacy script did.
   # -----------------------------------------------------------------------
-  # The direction matters: individuals in geographic units that never received an
-  # exposure value stay in the table with NA outcomes, and they keep counting
-  # toward the group population totals computed in step 4.
+  # Left-join exposure onto individuals so unexposed units stay in group totals.
   exp_dt <- data.table::copy(data.table::as.data.table(exposure_dt))
   exp_dt <- exp_dt[year == year_filter]
   exp_dt[, (geo_id_col) := as.character(get(geo_id_col))]

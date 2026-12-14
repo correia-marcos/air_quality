@@ -1,6 +1,6 @@
-# ============================================================================================
+# ======================================================================================
 # IDB: Air monitoring
-# ============================================================================================
+# ======================================================================================
 #' @Goal: Configuration file for setup of packages and functions used in the project
 # 
 #' @Description: Attaches installed packages and defines browser-automation and MERRA-2
@@ -9,7 +9,7 @@
 # 
 #' @Date: Apr 2025
 #' @Author: Marcos Paulo
-# ============================================================================================
+# ======================================================================================
 
 # List of required packages
 pkgs <- c(
@@ -47,19 +47,21 @@ source(here::here("src", "general_utilities", "source_provenance.R"))
 attach_packages(pkgs)
 rm(pkgs)
 
-# ============================================================================================
+# ======================================================================================
 # Helpers functions: waiting, setting inputs, downloads, sanitation
-# ============================================================================================
+# ======================================================================================
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: wait_ready
 #' @param session             selenium::SeleniumSession; active browser session
 #' @param timeout             integer; max seconds to wait (default 30)
 #' @return     invisible(TRUE) on success; error on timeout
 #' @Purpose   : Wait until document.readyState is "complete" (page fully loaded).
+#' @details   Polls `document.readyState` every 0.2 s via JS until `"complete"`, raising
+#             an error if `timeout` seconds elapse first.
 #' @Written_on: 05/08/2025
 #' @Written_by: Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 wait_ready <- function(session, timeout = 30) {
   t0 <- Sys.time()
   repeat {
@@ -72,7 +74,7 @@ wait_ready <- function(session, timeout = 30) {
     Sys.sleep(0.2)
   }
 }
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: wait_for
 #' @param session                selenium::SeleniumSession; active browser session
 #' @param by                     string; locator strategy ("css selector", "xpath", etc.)
@@ -81,9 +83,11 @@ wait_ready <- function(session, timeout = 30) {
 #' @param require_visible        logical; TRUE requires visible element (default TRUE)
 #' @return     selenium element handle (on success); error on timeout
 #' @Purpose   : Explicitly wait for an element to exist (and optionally be visible).
+#' @details   Polls `session$find_element()` every 0.25 s until the element exists (and
+#             is displayed when `require_visible = TRUE`), timing out after `timeout` s.
 #' @Written_on: 05/08/2025
 #' @Written_by: Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 wait_for <- function(session, by, query, timeout = 30, require_visible = TRUE) {
   t0 <- Sys.time()
   repeat {
@@ -98,18 +102,19 @@ wait_for <- function(session, by, query, timeout = 30, require_visible = TRUE) {
     Sys.sleep(0.25)
   }
 }
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: css_from_id
 #' @param input_id         string; DOM id (e.g., "startDate") or CSS "#startDate"
 #' @return     string; CSS selector that begins with "#"
 #' @Purpose   : Normalize an input id into a CSS selector.
+#' @details   Prepends `"#"` unless `input_id` already starts with `"#"`.
 #' @Written_on: 05/08/2025
 #' @Written_by: Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 css_from_id <- function(input_id) {
   if (startsWith(input_id, "#")) input_id else paste0("#", input_id)
 }
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: click_clear_and_type
 #' @param session          selenium::SeleniumSession; active browser session
 #' @param input_id         string; DOM id (or "#id") of the input
@@ -118,9 +123,11 @@ css_from_id <- function(input_id) {
 #' @param pause            numeric; seconds to pause after typing (default 0.2)
 #' @return     invisible(TRUE)
 #' @Purpose  : Clicks an input, selects all (Ctrl+Shift+Home), clears, types text, tabs out.
+#' @details  Uses keyboard selection chords rather than DOM clear() so date widgets that
+#            ignore programmatic value resets still accept the typed input.
 #' @Written_on: 05/08/2025
 #' @Written_by: Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 click_clear_and_type <- function(session, input_id, text, blur = TRUE, pause = 0.2) {
   css <- css_from_id(input_id)
   el  <- session$find_element("css selector", css)
@@ -133,7 +140,7 @@ click_clear_and_type <- function(session, input_id, text, blur = TRUE, pause = 0
   if (pause > 0) Sys.sleep(pause)
   invisible(TRUE)
 }
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: click_date_input
 #' @param session          selenium::SeleniumSession; active browser session
 #' @param input_id         string; DOM id (or "#id") of a date input
@@ -143,14 +150,16 @@ click_clear_and_type <- function(session, input_id, text, blur = TRUE, pause = 0
 #' @param pause            numeric; seconds to pause after typing (default 0.2)
 #' @return     invisible(TRUE)
 #' @Purpose   : Types a date as "DD-MM-YYYY" using click-clear-type sequence.
+#' @details   Formats `day`, `month`, and `year` as zero-padded `DD-MM-YYYY` and delegates
+#             to `click_clear_and_type()`.
 #' @Written_on: 05/08/2025
 #' @Written_by: Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 click_date_input <- function(session, input_id, day, month, year, pause = 0.2) {
   val <- sprintf("%02d-%02d-%04d", day, month, year)
   click_clear_and_type(session, input_id, val, blur = TRUE, pause = pause)
 }
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: click_time_input
 #' @param session          selenium::SeleniumSession; active browser session
 #' @param input_id         string; DOM id (or "#id") of a time input
@@ -159,14 +168,16 @@ click_date_input <- function(session, input_id, day, month, year, pause = 0.2) {
 #' @param pause            numeric; seconds to pause after typing (default 0.2)
 #' @return     invisible(TRUE)
 #' @Purpose   : Types a time as "HH:MM" using click-clear-type sequence.
+#' @details   Formats `hh` and `mm` as zero-padded `HH:MM` and delegates to
+#             `click_clear_and_type()`.
 #' @Written_on: 05/08/2025
 #' @Written_by: Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 click_time_input <- function(session, input_id, hh, mm, pause = 0.2) {
   val <- sprintf("%02d:%02d", hh, mm)
   click_clear_and_type(session, input_id, val, blur = TRUE, pause = pause)
 }
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: click_end_date
 #' @param session          selenium::SeleniumSession; active browser session
 #' @param year             integer; year to use (defaults day=31, month=12)
@@ -175,13 +186,14 @@ click_time_input <- function(session, input_id, hh, mm, pause = 0.2) {
 #' @param pause            numeric; seconds to pause after typing (default 0.2)
 #' @return     invisible(TRUE)
 #' @Purpose  : Convenience wrapper: type the end date (e.g., "31-12-year") into #endDate.
+#' @details  Delegates to `click_date_input()` targeting `#endDate` with default 31 Dec.
 #' @Written_on: 05/08/2025
 #' @Written_by: Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 click_end_date <- function(session, year, day = 31, month = 12, pause = 0.2) {
   click_date_input(session, "endDate", day, month, year, pause = pause)
 }
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: click_set_period
 #' @param session          selenium::SeleniumSession; active browser session
 #' @param      sd, sm, sy — integers; start day, month, year
@@ -192,9 +204,11 @@ click_end_date <- function(session, year, day = 31, month = 12, pause = 0.2) {
 #' @return     invisible(TRUE)
 #' @Purpose   : Set a full period reliably:
 #              startDate → startTime → endDate → endTime → re-apply endTime to lock value.
+#' @details   Re-applies `endTime` after `endDate` because the portal widget can reset the
+#             end-time field on date-input blur.
 #' @Written_on: 05/08/2025
 #' @Written_by: Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 click_set_period <- function(session,
                              sd, sm, sy, sh, smin,
                              ed, em, ey, eh, emin,
@@ -207,16 +221,18 @@ click_set_period <- function(session,
   click_time_input(session, "endTime",   eh, emin,  pause = pause)
   invisible(TRUE)
 }
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: robust_click_excel
 #' @param session           selenium::SeleniumSession; active browser session
 #' @param timeout_btn       integer; seconds to wait for the Excel control (default 30)
 #' @return     invisible(TRUE); raises if not clickable
 #' @Purpose  : Click the Excel export control. Tries the inner <a> first, then falls back
 #              to JS scroll + click on the container, retrying across transient overlays.
+#' @details  Re-queries the export container on each of up to five attempts to avoid stale
+#            Selenium element references after AJAX table refreshes.
 #' @Written_on: 05/08/2025
 #' @Written_by: Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 robust_click_excel <- function(session, timeout_btn = 30) {
   # wait for the container; then prefer any <a> inside it
   cont <- wait_for(session, "css selector", "div.LinksReport.Excel", timeout_btn)
@@ -247,7 +263,7 @@ robust_click_excel <- function(session, timeout_btn = 30) {
     Sys.sleep(0.6)
   }
 }
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: wait_for_download
 #' @param dir               string; directory to watch
 #' @param pattern           string; regex for final filename (default "\\.xlsx$")
@@ -255,9 +271,11 @@ robust_click_excel <- function(session, timeout_btn = 30) {
 #' @param timeout           integer; max seconds to wait (default 180)
 #' @return     string; full path of the newest completed file
 #' @Purpose   : Wait until a new download appears in `dir` and finishes (no .part/.tmp).
+#' @details   Deprecated wrapper that snapshots existing files and delegates to
+#             `wait_for_new_download()`.
 #' @Written_on: 05/08/2025
 #' @Written_by: Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 wait_for_download <- function(dir, pattern = "\\.xlsx$", quiet_sec = 2, timeout = 180) {
   .Deprecated(
     "wait_for_new_download",
@@ -268,7 +286,7 @@ wait_for_download <- function(dir, pattern = "\\.xlsx$", quiet_sec = 2, timeout 
                         pattern = pattern, quiet_sec = quiet_sec, timeout = timeout)
   
 }
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: wait_for_new_download
 #' @param dir               string; directory to watch
 #' @param before            character; vector of file paths seen before clicking
@@ -278,9 +296,11 @@ wait_for_download <- function(dir, pattern = "\\.xlsx$", quiet_sec = 2, timeout 
 #' @return     string; full path of the new completed file (not present in `before`)
 #' @Purpose  : Wait until a new file appears in `dir` and finishes writing. Guarantees the
 #              returned file was not present in `before` (avoids reusing a prior download).
+#' @details  Polls `dir` every 0.5 s for newly created matches to `pattern` and returns
+#            once the newest candidate's byte size remains unchanged for `quiet_sec` s.
 #' @Written_on: 13/08/2025
 #' @Written_by: Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 wait_for_new_download <- function(dir,
                                   before,
                                   pattern   = "\\.xlsx$",
@@ -323,14 +343,16 @@ wait_for_new_download <- function(dir,
     Sys.sleep(0.5)
   }
 }
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: sanitize_name
 #' @param x               character; arbitrary station name
 #' @return     character; ASCII, lowercase, filesystem-safe token (words joined by "_")
 #' @Purpose  : Normalize station names for deterministic filenames like STATION_YEAR.xlsx.
+#' @details  Transliterates accents to ASCII, collapses non-alphanumeric runs to single
+#            underscores, strips leading/trailing underscores, and lowercases the token.
 #' @Written_on: 05/08/2025
 #' @Written_by: Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 sanitize_name <- function(x) {
   x <- iconv(x, to = "ASCII//TRANSLIT")
   x <- gsub("[^A-Za-z0-9]+", "_", x)
@@ -340,11 +362,11 @@ sanitize_name <- function(x) {
 }
 
 
-# ============================================================================================
+# ======================================================================================
 # Main Functions
-# ============================================================================================
+# ======================================================================================
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: generate_merra2_urls
 #' @param        start_date Date or character (YYYY-MM-DD) for the start date.
 #' @param        end_date is a Date or character (YYYY-MM-DD) referring to the end date
@@ -356,9 +378,11 @@ sanitize_name <- function(x) {
 #                collection
 #' @return       A character vector containing the full URLs
 #' @Purpose     : Build daily MERRA-2 .nc4 URLs for a given dataset, stream, and variable
+#' @details     Generates one NASA GES DISC HTTPS URL per calendar day between
+#               `start_date` and `end_date` using the standard year/month path layout.
 #' @Written_on  : 01/04/2025
 #' @Written_by  : Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 generate_merra2_urls <- function(start_date,
                                  end_date,
                                  dataset_version,
@@ -398,7 +422,7 @@ generate_merra2_urls <- function(start_date,
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: download_merra2_files
 #' @param      urls      is a character vector of download URLs
 #' @param      dest_dir  is a directory path where files will be saved
@@ -414,7 +438,7 @@ generate_merra2_urls <- function(start_date,
 #            in the workspace) or falls back to `EARTHDATA_USER`/`EARTHDATA_PASS`.
 #' @Written_on: 05/04/2025
 #' @Written_by: Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 download_merra2_files <- function(urls,
                                   dest_dir,
                                   user      = Sys.getenv("EARTHDATA_USER"),
@@ -482,9 +506,9 @@ download_merra2_files <- function(urls,
 
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # End of Helpers functions: waiting, setting inputs, downloads, sanitation
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 
 # Print a success message for when running inside Docker Container
 cat("Config script parsed successfully!\n")

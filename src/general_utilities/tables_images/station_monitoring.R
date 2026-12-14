@@ -1,6 +1,6 @@
-# ============================================================================================
+# ======================================================================================
 # IDB: Air monitoring — station-level monitoring figures
-# ============================================================================================
+# ======================================================================================
 #' @Goal: Functions for the station-level monitoring figures.
 #
 #' @Description: How far each census unit sits from its nearest station, and how a
@@ -21,7 +21,7 @@
 #
 #' @Date: August 2026
 #' @Author: Marcos Paulo
-# ============================================================================================
+# ======================================================================================
 
 # --------------------------------------------------------------------------------------
 # Function: make_station_acronyms
@@ -29,6 +29,9 @@
 #' @param station_ids character vector; normalized station identifiers.
 #
 #' @return  character vector with unique three-letter acronyms.
+#
+#' @details Derives deterministic three-letter station labels for scatter plots, appending
+#   a numeric disambiguator whenever two station names share the same three-letter prefix.
 # --------------------------------------------------------------------------------------
 make_station_acronyms <- function(station_ids) {
   
@@ -83,6 +86,9 @@ make_station_acronyms <- function(station_ids) {
 #' @param x_col      string; education column to check and possibly rescale.
 #
 #' @return  data.table with the same columns, after a plausible-scale correction.
+#
+#' @details Checks whether `x_col` is stored on a 0–1 proportion scale or inflated factor
+#   and normalizes it to years/percentages where needed, logging any applied rescaling.
 # --------------------------------------------------------------------------------------
 rescale_station_education <- function(
     station_dt,
@@ -121,6 +127,9 @@ rescale_station_education <- function(
 #' @param pollutant string; "pm10" or "pm25".
 #
 #' @return  character vector with active station IDs for the pollutant.
+#
+#' @details Returns unique normalized station identifiers that report non-missing values
+#   for the requested pollutant in `station_dt`.
 # --------------------------------------------------------------------------------------
 get_active_station_ids <- function(station_dt, pollutant = c("pm10", "pm25")) {
   
@@ -153,6 +162,10 @@ get_active_station_ids <- function(station_dt, pollutant = c("pm10", "pm25")) {
 #' @param radius_km   numeric; radius used to count nearby stations.
 #
 #' @return  data.table with geographic-unit trend inputs.
+#
+#' @details Joins census education means to the distance matrix filtered to `active_ids`
+#   and computes each geographic unit's nearest active-station distance and count within
+#   `radius_km`.
 # --------------------------------------------------------------------------------------
 build_station_distance_trend_data <- function(
     dist_pq,
@@ -231,6 +244,9 @@ build_station_distance_trend_data <- function(
 #' @param adaptive_y_axis       logical; zoom y-axis to fitted curves. Default TRUE.
 #
 #' @return ggplot object; writes a file only when out_file is supplied.
+#
+#' @details Draws a dual-axis LOESS trend of nearest-station distance and nearby station
+#   count within `radius_km` against geographic-unit education, optionally writing a PDF.
 # --------------------------------------------------------------------------------------
 plot_station_distance_trend <- function(
     dt,
@@ -379,7 +395,7 @@ plot_station_distance_trend <- function(
 #
 #' @return  ggplot object.
 #
-#' @Purpose:
+#' @details
 #   Plots station-level PM10 and PM2.5 outcomes against education in the census
 #   tract where the station is located. PM2.5 is rescaled to the PM10 axis.
 # --------------------------------------------------------------------------------------
@@ -794,6 +810,9 @@ save_station_education_figures <- function(
 #' @param path string; path to Parquet file.
 #
 #' @return  data.table.
+#
+#' @details Checks that `path` exists before reading via `arrow::read_parquet()` and
+#   converting to `data.table`, failing fast with the missing filename otherwise.
 # --------------------------------------------------------------------------------------
 safe_read_parquet <- function(path) {
   

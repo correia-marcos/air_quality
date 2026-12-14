@@ -1,6 +1,6 @@
-# ============================================================================================
+# ======================================================================================
 # IDB: Air monitoring — the Step 0-4 progression
-# ============================================================================================
+# ======================================================================================
 #' @Goal: Functions for the Step 0-4 progression.
 #
 #' @Description: Builds the additive Step 0-4 specifications and reports how each result
@@ -13,10 +13,10 @@
 #
 #' @Date: August 2026
 #' @Author: Marcos Paulo
-# ============================================================================================
+# ======================================================================================
 
-# --------------------------------------------------------------------------------------------
-# Function   : build_bogota_progression_specs
+# --------------------------------------------------------------------------------------
+# Function: build_bogota_progression_specs
 #' @param cfg  city cfg with $compare sublist (paths).
 #' @return     named list of 4 step specs. Each has:
 #                id, label, mode ("precomputed" | "compute"), enabled (logical),
@@ -38,7 +38,7 @@
 #              municipalities — so Step 2 needs an augmented GEO_ID column.
 #' @Written_on: 17/04/2026
 #' @Written_by: Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 build_bogota_progression_specs <- function(cfg, buffer_km = 5L) {
   cmp <- cfg$compare %||% list()
   
@@ -54,9 +54,7 @@ build_bogota_progression_specs <- function(cfg, buffer_km = 5L) {
     idw_root, "bogota_2018",
     sprintf("bogota_2018_%s_individual_quintiles.parquet", step4_tag)
   )
-  # For Step 4 day-level metrics we re-query the same inputs
-  # aggregate_exposure_all_cities.R used: the cleaned Arrow panel and the
-  # new-pipeline 2018 geo-station distance parquet.
+  # Re-query cleaned Arrow panel and 2018 distances for Step 4 day-level metrics.
   step4_arrow_clean <- here::here("data", "processed", "monitoring_stations_outliers",
                                   "bogota_metro_clean")
   step4_arrow_raw   <- here::here("data", "interim", "monitoring_stations",
@@ -78,10 +76,7 @@ build_bogota_progression_specs <- function(cfg, buffer_km = 5L) {
             call. = FALSE)
   }
   
-  # Steps 1-3 reuse the legacy Arrow panel (legacy raw CSV passed through the
-  # new outlier-detection-on-legacy-input toggle produces a mock clean dir on
-  # disk). If compare_outlier_procedure hasn't run, we fall back to the new
-  # clean panel for steps 2-3 and skip step 1.
+  # Steps 1-3 reuse the legacy mock clean panel when available (else skip Step 1).
   legacy_mock_clean <- file.path(tempdir(), "legacy_arrow_test", "legacy_mock_clean")
   new_clean_dir     <- cmp$new_clean_dir
   
@@ -112,10 +107,7 @@ build_bogota_progression_specs <- function(cfg, buffer_km = 5L) {
   has_new_census_indiv <- file.exists(new_census_indiv_pq)
   
   # ----------------------------------------------------------------------
-  # Legacy geo-station distance RDS → parquet (tempdir cache). The RDS
-  # from dt_distances.rds stores (station_code, locality, distance) plus
-  # d_any_Xkm flags; aggregate_idw_exposure() only needs geo_id/station_id/
-  # distance_km, so we transform and persist a minimal parquet.
+  # Convert legacy distance RDS to minimal (geo_id, station_id, distance_km) Parquet.
   # ----------------------------------------------------------------------
   .legacy_dist_to_parquet <- function() {
     out_pq <- file.path(tempdir(), "legacy_geo_station_distances.parquet")
@@ -155,9 +147,7 @@ build_bogota_progression_specs <- function(cfg, buffer_km = 5L) {
   } else NULL
   
   list(
-    # Legacy collapsed census uses LocCodigo (01–20 + 25xxx) as geo id and
-    # `escolaridad` as pre-averaged years of schooling; schema:
-    # data/_legacy/census/collapse_bogota_metro.csv.
+    # Legacy collapsed census keys on LocCodigo with pre-averaged escolaridad.
     "1_legacy" = list(
       id    = "1_legacy",
       label = "Step 1 — Legacy (census, metro, stations)",
@@ -247,9 +237,7 @@ build_bogota_progression_specs <- function(cfg, buffer_km = 5L) {
       parquet_path            = step4_parquet,
       individual_parquet_path = if (file.exists(step4_indiv)) step4_indiv else NULL,
       quintile_level          = "individual",
-      # For day-level metrics: rerun the IDW query against the cleaned Arrow
-      # dataset + new 2018 geo-station distance matrix (same inputs as the
-      # canonical aggregate_exposure_all_cities.R call).
+      # Inputs for Step 4 day-level metrics (cleaned Arrow panel + 2018 distances).
       arrow_dir_for_days      = step4_arrow_dir,
       geo_sta_pq_for_days     = step4_geo_dist
     )
@@ -257,8 +245,8 @@ build_bogota_progression_specs <- function(cfg, buffer_km = 5L) {
 }
 
 
-# --------------------------------------------------------------------------------------------
-# Function   : compare_results_progression
+# --------------------------------------------------------------------------------------
+# Function: compare_results_progression
 #' @param cfg       city cfg with $id and $compare sublist.
 #' @param out_root  results root; {out_root}/results_progression/ is created.
 #' @param step_specs list of step specs (see build_bogota_progression_specs).
@@ -302,7 +290,7 @@ build_bogota_progression_specs <- function(cfg, buffer_km = 5L) {
 #
 #' @Written_on: 17/04/2026
 #' @Written_by: Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 compare_results_progression <- function(
     cfg,
     out_root,
@@ -338,9 +326,7 @@ compare_results_progression <- function(
     pm25 = c(it1 = 75,  it2 = 50,  it3 = 37.5, it4 = 25)
   )
   
-  # Helper: compute day-level IT-exceedance counts for one (step, pollutant) by
-  # re-running the IDW query hour-by-hour, then collapsing to daily max. Returns
-  # a data.table keyed by geo_id with days_with_hr_above_{it1,it2} columns.
+  # Compute day-level IT exceedance counts per geo_id from hourly IDW (see @details).
   .compute_day_metrics <- function(arrow_dir, geo_sta_pq, pollutant, year,
                                    buffer_km) {
     if (is.null(arrow_dir) || is.null(geo_sta_pq) ||

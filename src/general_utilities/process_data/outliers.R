@@ -1,6 +1,6 @@
-# ============================================================================================
+# ======================================================================================
 # IDB: Air monitoring — hourly outlier detection
-# ============================================================================================
+# ======================================================================================
 #' @Goal: Functions for hourly outlier detection.
 #
 #' @Description: Compare each station with its own history and nearest neighbours,
@@ -11,9 +11,9 @@
 #
 #' @Date: August 2026
 #' @Author: Marcos Paulo
-# ============================================================================================
+# ======================================================================================
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: detect_pollution_outliers
 #
 #' @param arrow_dir          string; path to Arrow dataset of hourly data.
@@ -62,7 +62,7 @@
 #
 #' @Written_on : 02/02/2026
 #' @Written_by : Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 detect_pollution_outliers <- function(
     arrow_dir,
     station_dist_path,
@@ -202,9 +202,7 @@ detect_pollution_outliers <- function(
       return(invisible(NULL))
     }
     
-    # -- (1) Nearest neighbors -------------------------------------------
-    # "with_data": a neighbor must have at least one non-missing observation for this 
-    # pollutant in the current year-level frame, including boundary donors.
+    # (1) Nearest neighbors ("with_data" requires >= 1 non-missing obs this year)
     if (neigh_elig == "with_data") {
       has_data <- dt[!is.na(get(pol)), unique(station)]
 
@@ -239,9 +237,7 @@ detect_pollution_outliers <- function(
       dt[near_2, .t_near2 := i.near2, on = "station"]
     }
     
-    # -- (2) Lag, lead, and temporal differences -------------------------
-    # The panel is balanced before this helper runs, so adjacent rows
-    # represent adjacent hours within each station.
+    # (2) Lag, lead, and temporal differences on the balanced hourly grid
     dt[, `:=`(
       .t_lag  = data.table::shift(get(pol), 1L, type = "lag"),
       .t_lead = data.table::shift(get(pol), 1L, type = "lead")
@@ -275,9 +271,7 @@ detect_pollution_outliers <- function(
     
     rm(tmp_lkp)
     
-    # -- (3) Temporal benchmark construction -----------------------------
-    # Type 1: both adjacent readings; Type 2: one adjacent reading;
-    # Type 3: no adjacent reading.
+    # (3) Temporal benchmark: Type 1 (both), Type 2 (one), Type 3 (no neighbor)
     dt[, .t_bench := data.table::fcase(
       !is.na(.t_lag) & !is.na(.t_lead), (.t_lag + .t_lead) / 2,
       !is.na(.t_lag),  .t_lag,
@@ -294,9 +288,7 @@ detect_pollution_outliers <- function(
     # Difference between the observed value and the temporal benchmark.
     dt[, .t_diff_b := get(pol) - .t_bench]
     
-    # -- (4) Flag station-month right-tail observations ------------------
-    # Only values above this threshold can become outliers tz = "UTC" is required: 
-    # the Parquet stores timestamps with no time zone, so format() could shift timezone.
+    # (4) Flag station-month right tail (tz = "UTC" avoids local-time shift)
     dt[, .t_ym := format(datetime, "%Y-%m", tz = "UTC")]
     
     dt[, .t_p99 := as.numeric(
@@ -309,9 +301,7 @@ detect_pollution_outliers <- function(
       0L
     )]
     
-    # -- (5) Station-month temporal and spatial statistics ---------------
-    # Temporal stats are based on own-station first differences.
-    # Spatial stats are based on station-neighbor simultaneous differences.
+    # (5) Station-month temporal (own-station) and spatial (neighbor) stats
     if (miss_neigh == "second") {
       dt[, `:=`(
         .t_md   = mean(.t_diff,     na.rm = TRUE),
@@ -330,9 +320,7 @@ detect_pollution_outliers <- function(
       ), by = .(station, .t_ym)]
     }
     
-    # -- (6) Diagnostic counts ------------------------------------------
-    # sd() is NA when there are fewer than two non-missing differences.
-    # sd() is zero when the station-month differences are constant.
+    # (6) Diagnostic counts (NA if < 2 differences; zero if differences constant)
     dt[, .t_missing_tsd := is.na(.t_sd)]
     dt[, .t_zero_tsd    := !is.na(.t_sd) & .t_sd == 0]
     
@@ -380,9 +368,7 @@ detect_pollution_outliers <- function(
     # can still be rescued by the spatial check.
     cats_check <- if (miss_temp == "continue") c(2L, 3L) else 2L
     
-    # -- (8) Spatial rescue using closest neighbor -----------------------
-    # A spatial check is feasible only when both the current difference
-    # and the station-month spatial benchmark exist.
+    # (8) Spatial rescue using closest neighbor when difference and benchmark exist
     dt[, .t_spat1_feasible := !is.na(.t_diff_nb1) &
          !is.na(.t_mnb1) & !is.na(.t_snb1)]
     

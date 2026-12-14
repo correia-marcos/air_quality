@@ -88,6 +88,9 @@ resolution_figure_tables <- function(specification) {
 #
 #' @return  named list of 12 ggplots: A and B gaps for avg, it1 and it2; the Bogota
 #   locality branch; A and common-B paired differences; A, native-B and C profiles.
+#
+#' @details Assembles the complete set of Design A, B, and C gap, paired-difference, and
+#   group-profile figures for one specification-sensitivity grouping without saving files.
 # ------------------------------------------------------------------------------------------
 plot_resolution_designs <- function(tables, group_col, group_labels, group_name,
                                     gap_label, profile_note) {
@@ -218,6 +221,9 @@ plot_resolution_designs <- function(tables, group_col, group_labels, group_name,
 #
 #' @return  named list of 4 ggplots: matrix summary, matrix distributions over populated
 #   units, covered-unit counts against the A gap, and the A variance retained.
+#
+#' @details Builds the four monitoring-geometry and variance-retention diagnostic figures
+#   accompanying the resolution-sensitivity design plots without writing to disk.
 # ------------------------------------------------------------------------------------------
 plot_resolution_monitoring <- function(tables, gap_label) {
   objects <- tables$objects

@@ -21,6 +21,9 @@
 # Function: resolution_quintile_colours
 #
 #' @return  named character vector Q1..Q5: red arm, grey midpoint, blue arm.
+#
+#' @details Shared diverging five-group palette used across resolution-review figures so
+#   Q1 through Q5 carry identical colours across panels.
 # ------------------------------------------------------------------------------------------
 resolution_quintile_colours <- function() {
   c(Q1 = "#b83a3a", Q2 = "#eb9a97", Q3 = "#d6d5d0", Q4 = "#86b6ef", Q5 = "#256abf")
@@ -81,6 +84,10 @@ plot_resolution_unit_composition <- function(composition, title) {
 #' @param title  Plot title.
 #
 #' @return  ggplot: one 100% bar per estimation sample, faceted by buffer.
+#
+#' @details Shows how adult population shares split across Q1–Q5 in each sample, with
+#   dotted 20% reference lines highlighting any imbalance introduced by coverage or area
+#   classification.
 # ------------------------------------------------------------------------------------------
 plot_resolution_sample_shares <- function(shares, title) {
   x <- data.table::melt(shares, measure.vars = paste0("Q", 1:5),
@@ -111,6 +118,9 @@ plot_resolution_sample_shares <- function(shares, title) {
 #' @param title   Plot title.
 #
 #' @return  ggplot: median and p10-p90 nearest active-station distance for Q1 and Q5.
+#
+#' @details Plots population-weighted median and 10th–90th percentile nearest-station
+#   distances for Q1 and Q5 across geographic supports with a dashed 3 km reference line.
 # ------------------------------------------------------------------------------------------
 plot_resolution_monitoring <- function(summary, title) {
   x <- summary[group %in% c("Q1", "Q5")]

@@ -1,6 +1,6 @@
-# ============================================================================================
+# ======================================================================================
 # IDB: Air monitoring — station socioeconomic context
-# ============================================================================================
+# ======================================================================================
 #' @Goal: Functions for station socioeconomic context.
 #
 #' @Description: Summarises pollution per station and attaches the socioeconomic profile
@@ -15,9 +15,9 @@
 #
 #' @Date: August 2026
 #' @Author: Marcos Paulo
-# ============================================================================================
+# ======================================================================================
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: compute_station_pollution_summary
 #
 #' @param arrow_dir       string; path to partitioned Arrow/Parquet hourly data.
@@ -39,7 +39,7 @@
 #
 #' @Written_on : June 2026
 #' @Written_by : Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 compute_station_pollution_summary <- function(
     arrow_dir,
     year_filter    = 2023L,
@@ -188,7 +188,7 @@ compute_station_pollution_summary <- function(
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: compute_station_socio_context
 #
 #' @param stations_sf       sf POINT object; monitoring stations.
@@ -221,7 +221,7 @@ compute_station_pollution_summary <- function(
 #
 #' @Written_on : June 2026
 #' @Written_by : Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 compute_station_socio_context <- function(
     stations_sf,
     geo_sf,
@@ -625,7 +625,7 @@ build_station_scatter_inputs <- function(
 }
 
 
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 # Function: compute_threshold_exceedance_days
 #
 #' @param arrow_dir   string; path to a city's cleaned hourly Arrow dataset.
@@ -658,7 +658,7 @@ build_station_scatter_inputs <- function(
 #
 #' @Written_on : September 2026
 #' @Written_by : Marcos Paulo
-# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 compute_threshold_exceedance_days <- function(
     arrow_dir,
     city_label,

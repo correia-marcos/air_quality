@@ -1,6 +1,6 @@
-# ============================================================================================
+# ======================================================================================
 # IDB: Air monitoring
-# ============================================================================================
+# ======================================================================================
 #' @Goal: Compute optional MERRA-2 station and country comparisons.
 #
 #' @Description: Read the city series written by prepare_station_temporal.R.
@@ -13,11 +13,11 @@
 #
 #' @Date: September 2026
 #' @Author: Marcos Paulo
-# ============================================================================================
+# ======================================================================================
 
-# ============================================================================================
+# ======================================================================================
 # I: Import data
-# ============================================================================================
+# ======================================================================================
 source(here::here("src", "general_utilities", "config_utils_process_data.R"))
 source(here::here("src", "general_utilities", "process_data", "satellite", "merra2.R"))
 
@@ -53,9 +53,9 @@ south_america <- ne_countries(continent = "South America", returnclass = "sf")
 north_america <- ne_countries(continent = "North America", returnclass = "sf")
 
 
-# ============================================================================================
+# ======================================================================================
 # II: Compute station correlations
-# ============================================================================================
+# ======================================================================================
 # Correlations at hourly, daily and monthly scales: agreement improves with aggregation,
 # which is the argument for using MERRA-2 monthly rather than hourly.
 city_pollution_list <- list(
@@ -72,7 +72,7 @@ write.csv(correlation_results,
 
 
 # III: Compare country estimates and save
-# ============================================================================================
+# ======================================================================================
 # Same MERRA-2 processing chain applied to whole countries, where NASA publishes a monthly
 # figure we can check against. Extraction is parallel; num_cores = NULL uses all but one.
 brazil_comparison <- generate_region_comparison(
