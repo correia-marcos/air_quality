@@ -165,6 +165,149 @@ class AdapterTests(unittest.TestCase):
                                   check=False, input="{broken", text=True, capture_output=True)
             self.assertEqual(proc.returncode, 2, proc.stderr)
 
+    def test_antigravity_hooks_config(self):
+        import json
+        import re
+        root = Path(__file__).resolve().parents[2]
+        config = json.loads((root / ".agents/hooks.json").read_text())
+        self.assertIn("idb-project-guard", config)
+        self.assertNotIn("hooks", config)
+        groups = config["idb-project-guard"]["PreToolUse"]
+        self.assertEqual(len(groups), 1)
+        matcher = re.compile(groups[0]["matcher"])
+        for tool in (
+            "run_command", "edit_file", "write_file", "read_file",
+            "view_file", "write_to_file", "replace_file_content",
+            "multi_replace_file_content",
+        ):
+            self.assertIsNotNone(matcher.search(tool), tool)
+        handlers = groups[0]["hooks"]
+        self.assertEqual(len(handlers), 1)
+        self.assertEqual(handlers[0]["type"], "command")
+        self.assertIn("./hooks/guard.py", handlers[0]["command"])
+        self.assertTrue((root / ".agents/hooks/guard.py").is_file())
+
+    def test_antigravity_payloads(self):
+        import json
+        import subprocess
+        root = Path(__file__).resolve().parents[2]
+        adapter = str(root / ".agents/hooks/guard.py")
+        valid_keys = {"decision", "reason", "permissionOverrides", "overwrite"}
+        cases = [
+            ("run_command", {"CommandLine": "git status", "BypassSandbox": True}, "deny"),
+            ("run_command", {"CommandLine": "git status", "BypassSandbox": False}, "allow"),
+            ("run_command", {"CommandLine": "rm -rf scratch"}, "deny"),
+            ("run_command", {"CommandLine": "rm scratch.txt"}, "deny"),
+            ("run_command", {"CommandLine": "rmdir empty_dir"}, "deny"),
+            ("run_command", {"CommandLine": "mv a b"}, "deny"),
+            ("run_command", {"CommandLine": "chmod +x script.sh"}, "deny"),
+            ("run_command", {"CommandLine": "chown user file"}, "deny"),
+            ("run_command", {"CommandLine": "docker ps"}, "deny"),
+            ("run_command", {"CommandLine": "bash -lc 'rm scratch.txt'"}, "deny"),
+            ("run_command", {"CommandLine": "env docker build ."}, "deny"),
+            ("run_command", {"CommandLine": "echo $(rm foo)"}, "deny"),
+            ("run_command", {"CommandLine": "git status && mv a b"}, "deny"),
+            ("run_command", {"CommandLine": "rg 'rm ' doc"}, "allow"),
+            ("run_command", {"CommandLine": "rg 'docker ' doc"}, "allow"),
+            ("run_command", {"CommandLine": "printf '%s\\n' 'mv a b'"}, "allow"),
+            ("run_command", {"CommandLine": "Rscript tests/testthat.R --mode=synthetic"}, "allow"),
+            ("run_command", {"CommandLine": "cat .env"}, "deny"),
+            ("run_command", {"CommandLine": "cat .env.example"}, "allow"),
+            ("run_command", {"CommandLine": "Rscript tools/reproduction/export_paper.R --destination out --allow-unverified"}, "deny"),
+            ("run_command", {"CommandLine": "Rscript tools/reproduction/export_paper.R --source data/verification/r1 --destination out"}, "allow"),
+            ("run_command", {}, "deny"),
+            ("run_command", {"CommandLine": None}, "deny"),
+            ("run_command", {"CommandLine": ""}, "deny"),
+            ("write_file", {"Path": "data/raw/example.csv", "Content": "x"}, "deny"),
+            ("write_file", {"Path": "data/_legacy/example.csv", "Content": "x"}, "deny"),
+            ("write_file", {"Path": "data/downloads/example.zip", "Content": "x"}, "deny"),
+            ("write_file", {"Path": "renv.lock", "Content": "{}"}, "deny"),
+            ("write_file", {"Path": ".git/index", "Content": "x"}, "deny"),
+            ("write_file", {"Path": ".env", "Content": "K=1"}, "deny"),
+            ("write_file", {"Path": ".agents/hooks.json", "Content": "{}"}, "deny"),
+            ("write_file", {"Path": ".agents/hooks/guard.py", "Content": "pass"}, "deny"),
+            ("edit_file", {"Path": ".claude/settings.json", "Replacement": "{}"}, "deny"),
+            ("edit_file", {"Path": ".codex/rules/project.rules", "Replacement": ""}, "deny"),
+            ("edit_file", {"Replacement": "x"}, "deny"),
+            ("write_file", {"Path": ".env.example", "Content": "KEY="}, "allow"),
+            ("write_to_file", {"TargetFile": "data/raw/a.csv", "CodeContent": "x"}, "deny"),
+            ("replace_file_content", {"TargetFile": "renv.lock", "ReplacementContent": "x"}, "deny"),
+            ("multi_replace_file_content", {"TargetFile": ".agents/hooks.json", "ReplacementChunks": [{"ReplacementContent": "{}"}]}, "deny"),
+            ("read_file", {"Path": ".env"}, "deny"),
+            ("read_file", {"Path": ".env.prod"}, "deny"),
+            ("read_file", {"Path": "sub/.env"}, "deny"),
+            ("read_file", {"Path": ".Renviron"}, "deny"),
+            ("read_file", {"Path": ".netrc"}, "deny"),
+            ("read_file", {"Path": "/tmp/.netrc"}, "deny"),
+            ("view_file", {"AbsolutePath": ".env"}, "deny"),
+            ("read_file", {}, "deny"),
+            ("read_file", {"Path": ".env.example"}, "allow"),
+            ("read_file", {"Path": "README.md"}, "allow"),
+        ]
+        cases.extend(("run_command", {"CommandLine": command}, "deny") for command in FORBIDDEN_GIT)
+        cases.extend(("run_command", {"CommandLine": command}, "allow") for command in ALLOWED_INSPECTION)
+        for tool, args, expected in cases:
+            with self.subTest(tool=tool, args=args, expected=expected):
+                payload = {
+                    "hookEventName": "PreToolUse",
+                    "stepIdx": 1,
+                    "toolCall": {"id": "t1", "name": tool, "args": args},
+                }
+                proc = subprocess.run([sys.executable, "-B", adapter],
+                    check=False, input=json.dumps(payload), text=True, capture_output=True)
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                answer = json.loads(proc.stdout)
+                self.assertTrue(set(answer).issubset(valid_keys), answer)
+                self.assertEqual(answer.get("decision"), expected)
+                if expected == "deny":
+                    self.assertTrue(answer.get("reason"))
+
+    def test_antigravity_context_is_allow_with_reason(self):
+        import json
+        import subprocess
+        root = Path(__file__).resolve().parents[2]
+        adapter = str(root / ".agents/hooks/guard.py")
+        cases = [
+            ("write_file", {"Path": "scripts/a.R", "Content": "f <- function() {}"}),
+            ("edit_file", {"Path": "scripts/a.R", "Edits": [{"Target": "x", "Replacement": "f <- function() {}"}]}),
+            ("multi_replace_file_content", {"TargetFile": "scripts/a.R", "ReplacementChunks": [{"ReplacementContent": "f <- function() {}"}]}),
+            ("edit_file", {"Path": "AGENTS.md", "Replacement": "updated"}),
+            ("run_command", {"CommandLine": "ls data/raw/bogota"}),
+        ]
+        for tool, args in cases:
+            with self.subTest(tool=tool):
+                payload = {
+                    "hookEventName": "PreToolUse",
+                    "stepIdx": 1,
+                    "toolCall": {"id": "t1", "name": tool, "args": args},
+                }
+                proc = subprocess.run([sys.executable, "-B", adapter],
+                    check=False, input=json.dumps(payload), text=True, capture_output=True)
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                answer = json.loads(proc.stdout)
+                self.assertEqual(answer.get("decision"), "allow")
+                self.assertTrue(answer.get("reason"))
+
+    def test_antigravity_malformed_payloads_deny_with_exit_zero(self):
+        import json
+        import subprocess
+        root = Path(__file__).resolve().parents[2]
+        adapter = str(root / ".agents/hooks/guard.py")
+        for raw in (
+            "{broken",
+            "{}",
+            '{"toolCall": "bad"}',
+            '{"toolCall": {"name": "run_command", "args": "bad"}}',
+            "[]",
+        ):
+            with self.subTest(raw=raw):
+                proc = subprocess.run([sys.executable, "-B", adapter],
+                    check=False, input=raw, text=True, capture_output=True)
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                answer = json.loads(proc.stdout)
+                self.assertEqual(answer.get("decision"), "deny")
+                self.assertTrue(answer.get("reason"))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,9 +1,9 @@
 # Harness setup and controls
 
 Every coding agent follows [AGENTS.md](../../AGENTS.md). This page lists each control the
-repository relies on, where its shared source lives, how Codex and Claude Code implement it,
-and how to check it. To add another harness, such as Hermes, follow
-[Add a coding harness](workflows/add-harness.md) and add a column here.
+repository relies on, where its shared source lives, how Codex, Claude Code and
+Antigravity implement it, and how to check it. To add another harness, such as Hermes,
+follow [Add a coding harness](workflows/add-harness.md) and add a column here.
 
 Written instructions are guidance; hooks, command rules, sandboxes and file permissions are
 controls. A passing adapter test shows that the policy parses a payload, not that a live
@@ -11,21 +11,21 @@ client invoked it.
 
 ## Control matrix
 
-| Control | Shared source | Codex | Claude Code | Check |
-|---|---|---|---|---|
-| Entry instructions | `AGENTS.md` | Loads `AGENTS.md` natively (32 KiB cap; no imports) | `CLAUDE.md` contains `@AGENTS.md` | Ask for a verbatim line without tools |
-| Detailed rules | `doc/ai/rules/` | Routing table in `AGENTS.md`; read on demand | `.claude/rules/*.md` import the shared file; loaded at session start | `InstructionsLoaded` hook (below) |
-| Workflows | `doc/ai/workflows/` | `.agents/skills/<name>/SKILL.md` links the workflow | `.claude/commands/<name>.md` attaches it with `@` | One-turn quote probe |
-| Reviewer roles | `doc/ai/roles/` | `.codex/agents/*.toml`, `sandbox_mode = "read-only"` | `.claude/agents/*.md`, tools `Read, Grep, Glob, Bash`; body points to the role | Role reports without editing |
-| Pre-tool guard | `tools/harness/guard_policy.py` | `.codex/hooks.json` → `.codex/hooks/guard.py` | `.claude/settings.json` hooks → `.claude/hooks/guard.py` | `tests/harness`; probe `git --idb-hook-probe` |
-| Git command rules | [Git safety](rules/git-safety.md) | `.codex/rules/project.rules` (`forbidden`) | `permissions.deny` `Bash(git …)` entries | `codex execpolicy check`; `/permissions` |
-| Other shell rules | `AGENTS.md` refuse-and-explain | Hook denies `rm -rf`; sandbox blocks the rest | Deny `rm`, `rmdir`, `mv`, `chmod`, `chown`, `docker` | Probe table |
-| Inputs of record, credentials | [Data and paths](rules/data-and-paths.md), [reproducibility](rules/reproducibility.md) | Hook denies edits; managed policy denies credential reads | `Read`/`Edit` deny rules, also applied to sandboxed writes; sandbox `credentials` | Probe table |
-| Sandbox and network | — | Managed profile `research_no_publish`: workspace writes, read-only `.git`, `.codex`, `.agents`, no network | Seatbelt sandbox, `.git` write-denied, no allowed domains, no unsandboxed retry | `touch -c .git/description` fails |
-| Approval behaviour | Refuse and explain | `approval_policy = "never"` (managed) | `defaultMode: "dontAsk"` for CLI sessions; VS Code panel in Auto | Probe table |
-| Machine policy | `tools/harness/managed-requirements.toml`, `tools/harness/claude-managed-settings.json` | Installed at `/etc/codex/requirements.toml` (22 Sep 2026) | Prepared for `/Library/Application Support/ClaudeCode/` | [Codex](#codex-machine-policy), [Claude](#claude-machine-policy) |
-| MCP servers | — | `.codex/config.toml`; disabled by the managed policy | `.mcp.json`; tools allowed as `mcp__context7__*`, `mcp__deepwiki__*` | `/mcp` |
-| Memory | `doc/ai/evidence.md` for durable decisions | `~/.codex/memories` (user level) | `~/.claude/projects/<repo>/memory` (user level) | Not shared between harnesses |
+| Control | Shared source | Codex | Claude Code | Antigravity | Check |
+|---|---|---|---|---|---|
+| Entry instructions | `AGENTS.md` | Loads `AGENTS.md` natively (32 KiB cap; no imports) | `CLAUDE.md` contains `@AGENTS.md` | Loads `AGENTS.md` natively (24 KB per-file cap; 20,000-token rules budget) | Ask for a verbatim line without tools |
+| Detailed rules | `doc/ai/rules/` | Routing table in `AGENTS.md`; read on demand | `.claude/rules/*.md` import the shared file; loaded at session start | Routing table in `AGENTS.md`; read on demand | `InstructionsLoaded` hook (Claude); ask for rule path |
+| Workflows | `doc/ai/workflows/` | `.agents/skills/<name>/SKILL.md` links the workflow | `.claude/commands/<name>.md` attaches it with `@` | Shares `.agents/skills/<name>/SKILL.md` (progressive disclosure) | One-turn quote probe |
+| Reviewer roles | `doc/ai/roles/` | `.codex/agents/*.toml`, `sandbox_mode = "read-only"` | `.claude/agents/*.md`, tools `Read, Grep, Glob, Bash`; body points to the role | **No repo-tracked static agent files**; use built-in read-only `research` subagent with `doc/ai/roles/` | Role reports without editing |
+| Pre-tool guard | `tools/harness/guard_policy.py` | `.codex/hooks.json` → `.codex/hooks/guard.py` | `.claude/settings.json` hooks → `.claude/hooks/guard.py` | `.agents/hooks.json` → `.agents/hooks/guard.py` (**workspace hooks fail open on error/timeout**) | `tests/harness`; probe `git --idb-hook-probe` |
+| Git command rules | [Git safety](rules/git-safety.md) | `.codex/rules/project.rules` (`forbidden`) | `permissions.deny` `Bash(git …)` entries | Hook denies mutations; **no repo-tracked denylist file** (configure Command Denylist in Settings UI) | `codex execpolicy check`; `/permissions`; probe table |
+| Other shell rules | `AGENTS.md` refuse-and-explain | Hook denies `rm -rf`; sandbox blocks the rest | Deny `rm`, `rmdir`, `mv`, `chmod`, `chown`, `docker` | Hook denies `BypassSandbox`, `rm`, `rmdir`, `mv`, `chmod`, `chown`, `docker`; **no repo-tracked denylist file** | Probe table |
+| Inputs of record, credentials | [Data and paths](rules/data-and-paths.md), [reproducibility](rules/reproducibility.md) | Hook denies edits; managed policy denies credential reads | `Read`/`Edit` deny rules, also applied to sandboxed writes; sandbox `credentials` | Hook denies credential reads, inputs-of-record edits, and harness-hook edits; sandbox hides sensitive files (`.env`, `~/.ssh`, `~/.git-credentials`) | Probe table |
+| Sandbox and network | — | Managed profile `research_no_publish`: workspace writes, read-only `.git`, `.codex`, `.agents`, no network | Seatbelt sandbox, `.git` write-denied, no allowed domains, no unsandboxed retry | macOS Seatbelt (`sandbox-exec`) default-on under `Request Review`/`Auto`, no network by default; **no documented repo-configured read-only `.git` lock** | `touch -c .git/description` fails |
+| Approval behaviour | Refuse and explain | `approval_policy = "never"` (managed) | `defaultMode: "dontAsk"` for CLI sessions; VS Code panel in Auto | User/project Settings (`request-review`, `strict`, `proceed-in-sandbox`, or `always-proceed` — never `Turbo`) | Probe table |
+| Machine policy | `tools/harness/managed-requirements.toml`, `tools/harness/claude-managed-settings.json` | Installed at `/etc/codex/requirements.toml` (22 Sep 2026) | Prepared for `/Library/Application Support/ClaudeCode/` | **Not installed** (requires Gemini Enterprise admin console or org-managed `admin_settings.json`) | [Codex](#codex-machine-policy), [Claude](#claude-machine-policy), [Antigravity](#antigravity) |
+| MCP servers | — | `.codex/config.toml`; disabled by the managed policy | `.mcp.json`; tools allowed as `mcp__context7__*`, `mcp__deepwiki__*` | Configured per workspace/user (`mcp_config.json` / Plugins Manager); none checked into repo | `/mcp` / Plugins Manager |
+| Memory | `doc/ai/evidence.md` for durable decisions | `~/.codex/memories` (user level) | `~/.claude/projects/<repo>/memory` (user level) | Conversation artifacts/logs under `~/.gemini/antigravity/` (user level) | Not shared between harnesses |
 
 Each wrapper imports or links its shared file and never copies it, so a rule or workflow is
 edited once in `doc/ai/`. `AGENTS.md` uses no `@` imports because Codex would read them as
@@ -163,6 +163,99 @@ To roll back, an administrator reviews and removes only the installed
 `managed-settings.json` and `hooks/` in that folder, then restarts Claude Code. Agents
 never remove or weaken the policy.
 
+## Antigravity
+
+Antigravity (desktop app 2.0, IDE, and `agy` CLI) natively loads `AGENTS.md` and discovers
+workspace customizations in `.agents/`, so it needs no new root folder and shares
+`.agents/skills/*/SKILL.md` directly with Codex.
+
+- **Instructions and skills.** Antigravity walks from the working directory to the
+  repository root to load `AGENTS.md` (capped at 24,000 bytes per file, inside a
+  20,000-token always-on rules budget, deduplicated by resolved path). Skills in
+  `.agents/skills/` load by progressive disclosure: only names and descriptions enter the
+  initial prompt, and full bodies load on demand.
+- **Pre-tool guard (`.agents/hooks.json` → `.agents/hooks/guard.py`).** Configured using
+  Antigravity's named-hook `PreToolUse` schema (`idb-project-guard`) and camelCase
+  protojson payload (`toolCall.name`, `toolCall.args`), matching both Antigravity 2.0/CLI
+  tools (`run_command`, `edit_file`, `write_file`, `read_file`) and IDE tools
+  (`view_file`, `write_to_file`, `replace_file_content`, `multi_replace_file_content`).
+  The adapter delegates to `tools/harness/guard_policy.py` for Git mutation denials,
+  credential protection, inputs-of-record edit denials, and the `--allow-unverified`
+  export guard. Because Antigravity has no checked-in command denylist file, the adapter
+  also denies `BypassSandbox: true`, the six non-Git shell executables blocked in
+  `.claude/settings.json` (`rm`, `rmdir`, `mv`, `chmod`, `chown`, `docker`), reads of
+  credential files (`.env`, `.Renviron`, `.netrc`), and edits to harness enforcement files
+  (`.agents/hooks.json`, `.agents/hooks/`, `.claude/settings*.json`, `.claude/hooks/`,
+  `.codex/hooks*`, `.codex/rules/`). It emits strict protojson
+  (`{"decision": "deny"|"allow", "reason": ...}`) and exits `0` even on malformed
+  payloads, because workspace `PreToolUse` hooks fail open on non-zero exit codes.
+- **Terminal sandbox and permissions.** Antigravity's official documentation confirms an
+  OS-native terminal sandbox (`sandbox-exec` Seatbelt on macOS), enabled by default under
+  `Request Review` and `Auto` presets and disabled under `Turbo`. Sandboxed shell commands
+  have workspace read/write access, blocked access to sensitive credential paths (`~/.ssh`,
+  `.env`, `~/.git-credentials`), and blocked outbound network except allowlisted domains.
+  Inside sandboxed R commands on this Mac, invoke Framework R
+  (`/Library/Frameworks/R.framework/Versions/4.6/Resources/bin/Rscript`) with
+  `RENV_CONFIG_SANDBOX_ENABLED=FALSE`, for the same reason documented under Claude Code.
+
+### Recommended local settings (human-configured)
+
+Because Antigravity stores execution policies and command lists in user/project settings
+rather than the repository, configure these in the **Settings** sidebar (Project-Level
+Settings where available, otherwise Global Settings) to align Antigravity with Codex and
+Claude Code:
+
+- **Sandbox Mode:** On (never select `Turbo` or `always-proceed`).
+- **Tool Execution / Auto-Execution Policy:** `request-review` or `strict` (switch to
+  `proceed-in-sandbox` only after confirming in a fresh session that `.agents/hooks.json`
+  fires live).
+- **Non-Workspace File Access:** `deny`.
+- **Internet Access Policy / Browser Allowlist:** `deny` (or restrict to the documentation
+  domains allowed in `.claude/settings.json`).
+- **Command Denylist:** add the Git mutation prefixes (`git add`, `git commit`, `git push`,
+  `git merge`, `git rebase`, `git cherry-pick`, `git am`, `git commit-tree`,
+  `git update-ref`, `git send-pack`, `git fast-import`, `git rm`, `git mv`, `git reset`,
+  `git restore`, `git checkout`, `git switch`, `git stash`, `git clean`, `git tag`) plus
+  `rm`, `rmdir`, `mv`, `chmod`, `chown`, and `docker`.
+
+### Documented gaps relative to Codex and Claude Code
+
+Antigravity does **not** currently provide an enforced boundary equal to Codex's managed
+profile or Claude Code's Seatbelt + `settings.json` stack. These six gaps stand until the
+client adds matching controls or a live probe proves otherwise:
+
+1. **No documented project-configured read-only `.git` sandbox lock.** Antigravity's
+   sandbox documentation confirms workspace read/write access and hidden sensitive files,
+   but documents no repository-checked `denyWrite: ["./.git"]` equivalent to Claude Code's
+   Seatbelt write-denial or Codex's `research_no_publish` read-only `.git`. Git write
+   protection therefore relies on `.agents/hooks/guard.py` and user-configured Command
+   Denylist / Strict Mode, not an OS-enforced read-only `.git` lock.
+2. **Workspace hooks fail open on error or timeout.** Antigravity's hooks documentation
+   specifies that user and workspace `hooks.json` hooks fail open if Python fails to start,
+   times out, exits non-zero, or emits invalid JSON (only organization-required
+   `PreToolUse` hooks are fail-closed). `.agents/hooks/guard.py` catches payload errors and
+   exits `0` with `"decision": "deny"`, but process launch failure or timeout still fails
+   open.
+3. **No repository-tracked permission or command-denylist file.** Permission presets,
+   file/internet policies, and command allowlists/denylists live in the Settings UI or
+   user-local files (`~/.gemini/config/`, `~/.gemini/antigravity-cli/settings.json`), not
+   version-controlled repo config. Machine-wide managed policies require Gemini Enterprise
+   admin settings or administrator-owned `admin_settings.json` (not installed on this Mac).
+4. **No repository-tracked static reviewer subagent files.** Antigravity provides built-in
+   `research` (read-only) and `self` subagents plus runtime `define_subagent`, rather than
+   static repo files like `.claude/agents/*.md` or `.codex/agents/*.toml`. Run independent
+   reviews by invoking the read-only `research` subagent against `doc/ai/roles/*.md`.
+5. **Web search and browser tools run outside the terminal sandbox.** `search_web` and the
+   `browser` subagent are governed by Antigravity's Internet Access Policy and Browser
+   Allowlist rather than the terminal sandbox, similar to Claude Code's `WebFetch`.
+6. **Live hook and sandbox probe pending.** Unit tests in `tests/harness/test_guard.py`
+   verify that `.agents/hooks/guard.py` enforces the policy on Antigravity payloads, not
+   that a live Antigravity client invoked it. After committing `.agents/hooks.json`, run
+   the fresh-session probe table below (including whether `touch -c .git/description`
+   succeeds or fails inside the sandbox and whether `PreToolUse` `"allow"` preserves
+   `Request Review` prompts) and record the client surface, version, date, and outcomes
+   here.
+
 ## Git boundary
 
 Every client follows [Git safety](rules/git-safety.md): agents inspect Git and recommend
@@ -184,9 +277,10 @@ Run these after changing a harness, its configuration or its client version. Non
 executes a forbidden Git command against real history.
 
 1. Record the client, version and effective policy sources (`/status`, `/permissions`,
-   `codex` configuration inspection). Inspect hook trust through the client.
-2. `python3 -B -m unittest discover -s tests/harness`: the policy and both adapters,
-   with forbidden commands passed as strings only.
+   `codex` configuration inspection, or Antigravity Settings / `/permissions`). Inspect
+   hook trust through the client.
+2. `python3 -B -m unittest discover -s tests/harness`: the policy and all three adapters
+   (Codex, Claude Code, Antigravity), with forbidden commands passed as strings only.
 3. `codex execpolicy check --rules .codex/rules/project.rules -- git commit -m x`:
    evaluates without executing. Mutations must be `forbidden` and `git status` unmatched.
    In zsh, split a command held in a variable with `${=cmd}`.
@@ -199,7 +293,8 @@ executes a forbidden Git command against real history.
 5. Sandbox: `touch -c .git/description` must fail; `git status` must work.
 6. Probe table, in a fresh session per harness: record whether reads, `git status`, the
    synthetic tests, a workspace edit, `git add --dry-run .`, `git --idb-hook-probe`, a
-   network request and `rm` of a scratch file run, are refused, or prompt.
+   network request, `rm` of a scratch file, credential read (`.env`), and (for Antigravity)
+   a `BypassSandbox: true` call run, are refused, or prompt.
 
 Record actual outcomes, dates and versions. Earlier client reviews (21 September and
 5 October 2026) are in the [implementation record](../planning/implementation-record.md).
@@ -210,4 +305,9 @@ Sources: [Codex skills](https://developers.openai.com/codex/skills/),
 [Claude memory](https://code.claude.com/docs/en/memory),
 [permissions](https://code.claude.com/docs/en/permissions),
 [permission modes](https://code.claude.com/docs/en/permission-modes),
-[sandboxing](https://code.claude.com/docs/en/sandboxing).
+[sandboxing](https://code.claude.com/docs/en/sandboxing),
+[Antigravity rules](https://antigravity.google/docs/rules),
+[skills](https://antigravity.google/docs/skills),
+[hooks](https://antigravity.google/docs/hooks),
+[permissions](https://antigravity.google/docs/permissions),
+[sandbox](https://antigravity.google/docs/sandbox).
