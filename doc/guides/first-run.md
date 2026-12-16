@@ -1,5 +1,13 @@
 # First run: three stations, three distances
 
+Navigation:
+
+- Need to install R 4.6.1, launch Docker RStudio, or check inputs first? Read [setup and data acquisition](setup-and-acquisition.md)
+- Ready to follow all 36 manuscript scripts in order? Open [run order](run-order.md)
+- Want to check the core math by hand? See the [IDW](../tutorials/idw_golden_test.md), [outlier-cleaning](../tutorials/outlier_cleaning.md), and [variance-decomposition](../tutorials/variance_decomposition.md) tutorials
+- Unsure about a repository term? Check the [glossary](../reference/glossary.md)
+- Feeling lost? Go back to the [documentation index](../README.md)
+
 **Why start here.** This hands-on tutorial takes about one minute and needs no city data.
 You will create three stations on a 3–4–5 km triangle, call the project's actual distance
 function, and inspect the saved Parquet checkpoint — confirming your R environment and
@@ -70,7 +78,7 @@ For real data, open
 Its first section reads the station and geographic files. Its second section calls the
 same function four times, once per city. Its third section
 saves the results in matching order. The geographic matrix connects each geographic unit
-to stations; the [IDW example worked by hand](../reference/idw_golden_test.md) shows how
+to stations; the [IDW example worked by hand](../tutorials/idw_golden_test.md) shows how
 those distances become exposure estimates.
 
 Use [HOW_TO_RUN](../HOW_TO_RUN.md) for environment setup, the complete analysis, and

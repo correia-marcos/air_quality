@@ -107,9 +107,10 @@ exercise were rebuilt on 29 November–1 December. Open:
    education update and the Bogotá hour-interval fix intend. Their run-to-run check led to
    the registry and raincloud changes of 2 December, so the candidate comes from a run of
    the revision that includes them, following the baseline steps of `doc/HOW_TO_RUN.md`.
-2. **Specification documents.** Rewrite the numbers quoted in
-   `doc/RESOLUTION_SENSITIVITY.md` from the run of 30 November–1 December, and those of
-   `scripts/process_data/robustness/README.md` from the reviewed baseline run.
+2. **Specification and robustness documents.** `doc/guides/specification-sensitivity.md`
+   was refreshed on 14 December 2026 from the 7 December 4-exponent run; still open:
+   update the numbers quoted in `scripts/process_data/robustness/README.md` from the
+   release baseline run.
 3. **Santiago 2024 `cine11` codes** were read from the data, not from INE's dictionary,
    which was not reachable on 26 November; check them against the dictionary of the
    2024 person file.

@@ -7,7 +7,8 @@
 # grouping) and each city, compare exposure aggregation A, exposure rebuilt by IDW B and
 # area classification C from the frozen inputs. City products go to
 # data/processed/resolution_sensitivity/; combined tables to results/tables/
-# specification_sensitivity/robustness_designs/. Definitions: doc/RESOLUTION_SENSITIVITY.md.
+# specification_sensitivity/robustness_designs/. Definitions live in
+# doc/guides/specification-sensitivity.md.
 #
 #' @Summary:
 #   I.   Import data: source functions and settings, validate the specifications.

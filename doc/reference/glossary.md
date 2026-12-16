@@ -1,5 +1,12 @@
 # Glossary
 
+Navigation:
+
+- Feeling a bit lost? Go back to the [documentation index](../README.md)
+- First time installing R, Docker, or data? Read [setup and data acquisition](../guides/setup-and-acquisition.md)
+- Ready to run scripts, verify results, or export? Go to [run, verify, and export](../HOW_TO_RUN.md)
+- Looking up dataset columns and education crosswalks? Open the [data dictionary](data_dictionary.md)
+
 Use this reference page to look up the ten repository-specific terms used across the
 README, how-to guides, and verification reports.
 
@@ -31,7 +38,7 @@ README, how-to guides, and verification reports.
    `ggplot2` computes before drawing each PDF, saved as Parquet so figure data can be
    compared numerically across runs.
 9. **Design A / B / C:** The three designs of the optional specification-sensitivity
-   exercise ([guide](../RESOLUTION_SENSITIVITY.md)): **A** aggregates fine-unit exposure
+   exercise ([guide](../guides/specification-sensitivity.md)): **A** aggregates fine-unit exposure
    onto coarser areas with people fixed; **B** re-interpolates IDW at coarser areas;
    **C** reclassifies residents by area-level education.
 10. **Step 0–4:** The legacy validation ladder that starts from the coauthor's original

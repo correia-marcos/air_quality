@@ -6,7 +6,7 @@
 #   adult population cells, coarser supports and their distance matrices. Estimation then
 #   compares exposure aggregation (A), exposure rebuilt by IDW at each support (B) and
 #   area classification (C) for one declared specification and city. Functions write
-#   the products they name; definitions are in doc/RESOLUTION_SENSITIVITY.md.
+#   the products they name; definitions are in doc/guides/specification-sensitivity.md.
 #' @Summary:
 #   Paths:       resolution_buffer_root
 #   Preparation: resolution_city_supports, resolution_input_paths,

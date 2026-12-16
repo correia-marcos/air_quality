@@ -1,6 +1,6 @@
 # Methods to tests
 
-This is a coverage map, not a claim of exhaustive correctness. Tests keep their numerical explanations in `tests/testthat/` and [the IDW worked example](../reference/idw_golden_test.md).
+This is a coverage map, not a claim of exhaustive correctness. Tests keep their numerical explanations in `tests/testthat/` and the worked tutorials ([IDW](../tutorials/idw_golden_test.md), [outlier cleaning](../tutorials/outlier_cleaning.md), and [variance decomposition](../tutorials/variance_decomposition.md)).
 
 | Procedure / code in src/ | Independent evidence | Remaining limitation |
 |---|---|---|

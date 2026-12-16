@@ -91,7 +91,7 @@ in RStudio without a targets cache or knowledge of orchestration internals.
 - References: the author-edited Bogotá download/processing recipes, the distance
   recipe, and `compute_distance_band_descriptives.R` for comments. The
   [first-run guide](../guides/first-run.md) was explicitly accepted. Scientific
-  explanations should follow the [worked IDW example](../reference/idw_golden_test.md).
+  explanations should follow the [worked IDW example](../tutorials/idw_golden_test.md).
 - Scripts and targets call the same scientific functions. Ordinary repeated calls
   are acceptable; transformation algorithms and scientific settings stay shared.
 - The loader/adapters/specification-table/input-dictionary architecture is

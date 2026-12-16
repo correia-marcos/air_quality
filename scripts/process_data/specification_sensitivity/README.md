@@ -6,7 +6,9 @@ São Paulo (2010): the geographic support (`geo_id` resolution), the IDW buffer,
 distance exponent and the definition of education groups. The manuscript keeps its own
 specification (finest support, 3 km, exponent 1, adults below a bachelor's degree
 against the rest, the `edu_bachelor` grouping). Definitions, interpretation
-and limitations are in [the guide](../../../doc/RESOLUTION_SENSITIVITY.md); this page is
+and limitations are in [the guide](../../../doc/guides/specification-sensitivity.md) (with
+the variance shares worked by hand in
+[the tutorial](../../../doc/tutorials/variance_decomposition.md)); this page is
 the map of scripts, functions and outputs.
 
 **Design A (exposure aggregation) is the primary design.** It keeps people, groups and

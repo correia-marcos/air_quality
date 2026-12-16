@@ -1,7 +1,7 @@
 # ========================================================================================
 # IDB: Air monitoring
 # ========================================================================================
-#' @Goal: Check the worked outlier example in doc/reference/outlier_cleaning.md.
+#' @Goal: Check the worked outlier example in doc/tutorials/outlier_cleaning.md.
 #
 #' @Description: Runs detect_pollution_outliers() with the manuscript settings on two
 # stations and 100 hours. Station A reads 20 except 300 at hour 50:

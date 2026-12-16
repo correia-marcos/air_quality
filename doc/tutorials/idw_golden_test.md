@@ -4,6 +4,13 @@
 can be checked with a pencil. Read this alongside the suite; if the estimator ever
 changes, the fixture, the tests, and this page change together.*
 
+Navigation:
+
+- Want to run a one-minute distance example first? Try [first run](../guides/first-run.md)
+- Want the other worked-by-hand method checks? See [outlier cleaning](outlier_cleaning.md) and [variance decomposition](variance_decomposition.md)
+- Looking up table schemas and education crosswalks? Open the [data dictionary](../reference/data_dictionary.md)
+- Feeling lost? Go back to the [documentation index](../README.md)
+
 Date: August 2026 · Author: Marcos Paulo (initial draft by Claude Code)
 
 ---
@@ -147,9 +154,11 @@ call `make_toy_fixture(<dir>)`, and run `aggregate_idw_exposure()` with
 
 ## 5. The same problem with exponent 2 (specification sensitivity only)
 
-The manuscript uses $w = d^{-1}$. The specification-sensitivity analysis also uses
-$w = d^{-2}$, which gives nearer stations more weight. The buffer is unchanged, so the
-same pairs are eligible and the same hours are defined; only the weights move:
+The manuscript uses $w = d^{-1}$. The
+[specification-sensitivity study](../guides/specification-sensitivity.md) also tests higher
+exponents ($w = d^{-p}$ for $p \in \{2, 3, 5\}$), which give nearer stations sharper weight.
+The example below works $w = d^{-2}$ by hand. The buffer is unchanged, so the same pairs are
+eligible and the same hours are defined; only the weights move:
 
 | pair  | $d$ | $w = d^{-2}$ |
 |-------|-----|--------------|

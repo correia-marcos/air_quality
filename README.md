@@ -93,9 +93,10 @@ acquisition script is listed in
   [Run order](doc/guides/run-order.md) and [Scripts map](scripts/README.md).
 - **Variable definitions and education crosswalks:**
   [Data dictionary](doc/reference/data_dictionary.md).
-- **Worked-by-hand method checks:**
-  [IDW exposure](doc/reference/idw_golden_test.md) and
-  [Outlier cleaning](doc/reference/outlier_cleaning.md).
+- **Worked-by-hand method tutorials:**
+  [IDW exposure](doc/tutorials/idw_golden_test.md),
+  [Outlier cleaning](doc/tutorials/outlier_cleaning.md), and
+  [Variance decomposition](doc/tutorials/variance_decomposition.md).
 
 ```text
 src/                        Reusable R functions (sourcing never downloads or runs analysis)
@@ -138,7 +139,7 @@ To inspect one stage interactively in RStudio without touching `targets`, open
 | Walk through a small toy example first (student) | [First run](doc/guides/first-run.md) |
 | Follow every manuscript script in RStudio | [Run order](doc/guides/run-order.md) |
 | Inspect scientific decisions and open evidence | [Evidence index](doc/ai/evidence.md) |
-| Read the optional specification-sensitivity study | [Specification sensitivity](doc/RESOLUTION_SENSITIVITY.md) |
+| Read the optional specification-sensitivity study | [Specification sensitivity](doc/guides/specification-sensitivity.md) |
 | Read the dated repository assessment | [Repository review, 21 September 2026](doc/reviews/repository/2026-09-21.md), [review catalog](doc/reviews/README.md) |
 | Contribute code or configure an AI coding assistant | [Contributor guide](doc/guides/contributing.md), [AGENTS.md](AGENTS.md) |
 

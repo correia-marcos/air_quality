@@ -74,7 +74,7 @@ Exemplars, each for one purpose:
 | `scripts/download_data/inputs/download_bogota_data.R`, `scripts/process_data/inputs/process_bogota_data.R` | Layout: grouped paths, aligned arguments, step comments |
 | `scripts/process_data/inputs/generate_distance_matrices.R` | Computing in Section II, then saving in Section III |
 | `scripts/process_data/descriptives/compute_distance_band_descriptives.R` | Brief comments beside each operation |
-| `doc/reference/idw_golden_test.md` | Explaining a method |
+| `doc/tutorials/idw_golden_test.md` | Explaining a method |
 
 Keep short calls on one line. For longer calls, put the first argument on the same
 line as the function when readable, align continuation arguments, and close the call
@@ -205,6 +205,6 @@ returns manageable objects; a writer returns the files it actually wrote. Large 
 datasets can compute and write together, with that behavior documented. Temporary GDAL
 geometry-conversion files are not analytical checkpoints.
 
-Explain methods like `doc/reference/idw_golden_test.md`: a scientific question, a small
+Explain methods like `doc/tutorials/idw_golden_test.md`: a scientific question, a small
 example, the expected result, and its connection to the function. Keep operational and
 agent instructions out of the teaching path.

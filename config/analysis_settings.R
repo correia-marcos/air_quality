@@ -46,7 +46,7 @@ distance_representative_point <- "point_on_surface"
 # Gross-value screening precedes statistical cleaning; NULL disables bounds.
 pollution_upper_bounds <- c(pm25 = 2000, pm10 = 6000) # Equality passes
 
-# Outliers (doc/reference/outlier_cleaning.md): test the readings above the station-month
+# Outliers (doc/tutorials/outlier_cleaning.md): test the readings above the station-month
 # quantile; keep those within the SD band of their adjacent hours or nearest station.
 # A reading without adjacent hours still gets the spatial check ("continue"), the
 # second-nearest station replaces a nearest one without a reading ("second"), and a

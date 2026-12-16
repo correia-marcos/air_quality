@@ -69,7 +69,7 @@ Exemplars: the Bogotá recipes (`scripts/download_data/inputs/download_bogota_da
 `scripts/process_data/inputs/process_bogota_data.R`) for layout;
 `scripts/process_data/inputs/generate_distance_matrices.R` for computing, then saving;
 `scripts/process_data/descriptives/compute_distance_band_descriptives.R` for comments;
-[the IDW worked example](doc/reference/idw_golden_test.md) for explaining a method.
+[the IDW worked example](doc/tutorials/idw_golden_test.md) for explaining a method.
 
 ## Writing documentation
 

@@ -1,5 +1,13 @@
 # Run the analysis script by script
 
+Navigation:
+
+- First time setting up R, Docker, or `data/downloads/`? Start with [setup and data acquisition](setup-and-acquisition.md)
+- Want a one-minute practice check before opening four cities? Try [first run](first-run.md)
+- Need to rebuild everything automatically or verify all 330 products? Go to [run, verify, and export](../HOW_TO_RUN.md)
+- Unsure about a repository term? Check the [glossary](../reference/glossary.md)
+- Feeling lost? Go back to the [documentation index](../README.md)
+
 **Why use this guide.** Use this how-to guide when you want to inspect the paper step by
 step in RStudio — opening one script, seeing the named objects it builds, and tracing
 exactly how each table or figure is computed. (To rebuild everything automatically, use
@@ -44,7 +52,7 @@ What every analysis reads: geography, stations, census and cleaned hourly pollut
 | 3 | [process_santiago_data.R](../../scripts/process_data/inputs/process_santiago_data.R) | The same for Santiago |
 | 4 | [process_sao_paulo_data.R](../../scripts/process_data/inputs/process_sao_paulo_data.R) | The same for São Paulo |
 | 5 | [generate_distance_matrices.R](../../scripts/process_data/inputs/generate_distance_matrices.R) | Station-to-station and unit-to-station distances |
-| 6 | [detect_outliers.R](../../scripts/process_data/inputs/detect_outliers.R) | Cleaned hourly panels and quality summaries ([method](../reference/outlier_cleaning.md)) |
+| 6 | [detect_outliers.R](../../scripts/process_data/inputs/detect_outliers.R) | Cleaned hourly panels and quality summaries ([method](../tutorials/outlier_cleaning.md)) |
 
 Steps 1–4 can run in any order.
 
@@ -75,7 +83,7 @@ Where the stations are, and what they record, relative to education and income.
 ## Exposure
 
 Residents' exposure, estimated by inverse-distance weighting
-([worked example](../reference/idw_golden_test.md)), and its gaps between groups.
+([worked example](../tutorials/idw_golden_test.md)), and its gaps between groups.
 
 | Step | Recipe | Produces |
 |---|---|---|
@@ -138,4 +146,4 @@ These analyses are optional and run after the steps above:
   2024 census, satellite comparisons, supporting diagnostics and the legacy validation.
 - [`specification_sensitivity/`](../../scripts/process_data/specification_sensitivity/README.md):
   geographic support, IDW buffer and exponent, and education groupings
-  ([guide](../RESOLUTION_SENSITIVITY.md)).
+  ([guide](specification-sensitivity.md)).

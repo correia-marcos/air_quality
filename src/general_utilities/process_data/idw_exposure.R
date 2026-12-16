@@ -996,7 +996,7 @@ aggregate_idw_exposure <- function(
 #   No socioeconomic group is added. The census already gives each adult edu_level,
 #   which the exposure recipes map to the paper's groupings; the same recipes rank
 #   income (assign_socio_group()). The adults file does not depend on the buffer, so
-#   every buffer of a city writes the same file. doc/reference/idw_golden_test.md
+#   every buffer of a city writes the same file. doc/tutorials/idw_golden_test.md
 #   shows both tables on a toy city.
 #
 #' @Written_on : April 2026

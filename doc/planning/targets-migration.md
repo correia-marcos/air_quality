@@ -69,7 +69,7 @@ Other shared settings move there with their respective workflows,
 without changing their values. City-specific definitions remain in the city modules.
 
 The [first-run guide](../guides/first-run.md) works a 3–4–5 km station triangle by hand.
-The [IDW example](../reference/idw_golden_test.md) remains the model for scientific
+The [IDW example](../tutorials/idw_golden_test.md) remains the model for scientific
 explanations: question, definition, small example, expected result and code connection.
 The [entry-point inventory](remaining-work.md) is a maintainer reference, not onboarding.
 

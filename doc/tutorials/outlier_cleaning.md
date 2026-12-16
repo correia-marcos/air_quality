@@ -4,6 +4,13 @@
 stations and 100 hours, small enough to check every number with a pencil. If the
 procedure changes, this page and its test change together.*
 
+Navigation:
+
+- Looking up column definitions and quality codes? Read the [data dictionary](../reference/data_dictionary.md#9-observed-particulate-quality-fields)
+- Want the screening rationale and CDMX source provenance? See [particulate screening](../reference/particulate_quality.md)
+- Want the other worked-by-hand method checks? See [IDW exposure](idw_golden_test.md) and [variance decomposition](variance_decomposition.md)
+- Feeling lost? Go back to the [documentation index](../README.md)
+
 Date: October 2026 · Author: Marcos Paulo
 
 ---
@@ -33,7 +40,7 @@ a concentration under the project's bounds, whatever its neighbours say:
 Readings with codes 1–3 become missing in the analytical column, and their original value is
 kept in `<pollutant>_original`. The bounds are `pollution_upper_bounds` in
 [`config/analysis_settings.R`](../../config/analysis_settings.R); the
-[screening note](particulate_quality.md) explains why they are 2,000 and 6,000.
+[screening note](../reference/particulate_quality.md) explains why they are 2,000 and 6,000.
 
 **Stage 2: the statistical procedure.** For each station $s$, month and pollutant, let
 $x_{s,t}$ be the screened reading at hour $t$. The procedure tests only the readings that
@@ -168,7 +175,7 @@ final value. The recipe also writes to `data/processed/pollution_quality/`:
   bound or negative, with the source files behind it where known (CDMX), from
   `collect_pollution_screening_records()`.
 
-The [data dictionary](data_dictionary.md#9-observed-particulate-quality-fields) defines
+The [data dictionary](../reference/data_dictionary.md#9-observed-particulate-quality-fields) defines
 every column, including source validation and the `_audit/` tables kept beside each cleaned
 dataset.
 

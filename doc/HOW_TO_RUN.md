@@ -1,10 +1,12 @@
 # Run, verify, and export
 
-Navigation: [documentation index](README.md) · [setup & acquisition](guides/setup-and-acquisition.md) ·
-[glossary](reference/glossary.md) · [first run](guides/first-run.md) ·
-[run order](guides/run-order.md) · [data dictionary](reference/data_dictionary.md) ·
-[comparison baseline](guides/verification-baseline.md) ·
-[specification sensitivity](RESOLUTION_SENSITIVITY.md).
+Navigation:
+
+- Feeling a bit lost? Go back to the [documentation index](README.md)
+- First time installing R, Docker, or source data? Read [setup and data acquisition](guides/setup-and-acquisition.md)
+- Unsure about a repository term? Check the [glossary](reference/glossary.md)
+- Want a one-minute practice check or script-by-script walkthrough? Try [first run](guides/first-run.md) or [run order](guides/run-order.md)
+- Looking up column schemas, baseline rules, or optional sensitivity studies? See the [data dictionary](reference/data_dictionary.md), [comparison baseline](guides/verification-baseline.md), or [specification sensitivity](guides/specification-sensitivity.md)
 
 This how-to guide covers the three core operational jobs in order:
 **1. Running the repository** (and how the four run modes differ);
@@ -158,8 +160,9 @@ exactly what has been established and what still requires human judgment:
 
 1. **Automated tests (`tests/testthat.R`):** Following standard software-engineering and
    scientific-reproducibility practice, the repository includes small, transparent checks
-   on hand-worked toy examples (such as the [IDW](reference/idw_golden_test.md) and
-   [outlier-cleaning](reference/outlier_cleaning.md) worked examples). Passing tests show
+   on hand-worked toy examples (such as the [IDW](tutorials/idw_golden_test.md),
+   [outlier-cleaning](tutorials/outlier_cleaning.md), and
+   [variance-decomposition](tutorials/variance_decomposition.md) worked examples). Passing tests show
    that individual functions and processing rules behave as we intend — and fail cleanly
    on edge cases they should reject.
 2. **Completed isolated rebuild (`verify.R --full`):** Rebuilds every manuscript dataset,
@@ -353,4 +356,4 @@ Variants (IDW buffer × education grouping) are declared in `config/analysis_set
 `Rscript tools/explore/run_resolution_sensitivity.R --run-id=<id> --buffer-km=<km> --grouping=<g>`,
 which writes only under `data/exploration/<id>/`. See the
 [folder file map](../scripts/process_data/specification_sensitivity/README.md) and the
-[specification-sensitivity guide](RESOLUTION_SENSITIVITY.md).
+[specification-sensitivity guide](guides/specification-sensitivity.md).

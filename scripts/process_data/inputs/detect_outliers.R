@@ -7,7 +7,7 @@
 # Screen out impossible readings, then compare each high reading with its own adjacent
 # hours and its nearest station. The function writes a complete cleaned dataset and
 # returns its directory; years remain together. The method, worked by hand, is in
-# doc/reference/outlier_cleaning.md.
+# doc/tutorials/outlier_cleaning.md.
 #
 #' @Summary:
 #   I.   Import data: source functions and declare input and output paths.

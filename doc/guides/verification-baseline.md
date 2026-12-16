@@ -1,5 +1,12 @@
 # Comparison baseline
 
+Navigation:
+
+- Looking for the main operational commands to run, verify, or export? Go to [run, verify, and export](../HOW_TO_RUN.md)
+- Unsure about a repository term (*baseline*, *isolated run*, *plot layers*)? Check the [glossary](../reference/glossary.md)
+- Need the history of past baselines and verification runs? Read the [implementation record](../planning/implementation-record.md)
+- Feeling lost? Go back to the [documentation index](../README.md)
+
 A baseline is a human-reviewed snapshot of every registered table, dataset, and figure's
 plotted data from one isolated run. Once checks and manuscript revisions conclude, the
 installed baseline represents the vetted results reported in the paper — `verify.R --full`

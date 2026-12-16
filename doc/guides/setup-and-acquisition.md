@@ -2,11 +2,11 @@
 
 Navigation:
 
-- Feeling a bit lost? Go back to [documentation index](../README.md)
-- Check our repository-specific terms in the [glossary](../reference/glossary.md)
-- Not sure how to run code? Read basics of [run, verify, and export](../HOW_TO_RUN.md)
-- Begin small with [first run](first-run.md)
-- Follow our step-by-steps in [run order](run-order.md).
+- Feeling a bit lost? Go back to the [documentation index](../README.md)
+- Unsure about a repository term? Check the [glossary](../reference/glossary.md)
+- Ready to run scripts, verify results, or export to the manuscript? Read [run, verify, and export](../HOW_TO_RUN.md)
+- Want a one-minute practice check? Try [first run](first-run.md)
+- Stepping through scripts in RStudio? Follow [run order](run-order.md)
 
 Use this guide the **first time** you set up your R or Docker environment, or when you
 need to acquire or audit original source data in `data/downloads/`. Once your environment
@@ -18,8 +18,8 @@ scripts, verify results, and export to the manuscript.
 ## Local R and RStudio setup
 
 **Why version matching matters.** Spatial and tabular R packages (`sf`, `terra`, `arrow`,
-`duckdb`) depend on compiled system libraries (libraries from your own machine) and the
-exact R version. We can't guarantee that, e.g, a different version of `GEOS` will compute
+`duckdb`) depend on compiled system libraries (installed on your machine) and the exact R
+version. For example, we cannot guarantee that a different version of `GEOS` will compute
 spatial distances the same way our version did. Running the scripts locally requires
 matching the R version and package library recorded in `renv.lock`.
 
@@ -67,7 +67,7 @@ scripts).
 
 **How to start interactive Docker RStudio:**
 
-In your Terminal app, go to the folder where the repository was saved. Inside it, run:
+In your Terminal app, navigate to the repository folder and run:
 
 ```sh
 # 1. One-time setup for development mode (copies safe defaults: rstudio / replication)

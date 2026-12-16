@@ -15,13 +15,13 @@ through peer review and clear documentation
 
 | Reader or task | Route |
 |---|---|
-| **Reviewer / referee** | 1. [Artifact manifest](../config/paper_artifacts.csv) & [run order](guides/run-order.md) *(which script makes each figure and table)* → 2. [Run, verify, and export](HOW_TO_RUN.md) *(how to verify and what a match shows)* → 3. [Data dictionary](reference/data_dictionary.md), [IDW worked example](reference/idw_golden_test.md), [outlier cleaning](reference/outlier_cleaning.md), and [particulate screening](reference/particulate_quality.md) → 4. [Evidence and decisions](ai/evidence.md) |
-| **Student / first encounter** | [Setup & acquisition](guides/setup-and-acquisition.md) → [first run](guides/first-run.md) → [glossary](reference/glossary.md) → [run order](guides/run-order.md) → [data dictionary](reference/data_dictionary.md) → [IDW](reference/idw_golden_test.md) and [outlier](reference/outlier_cleaning.md) worked examples |
+| **Reviewer / referee** | 1. [Artifact manifest](../config/paper_artifacts.csv) & [run order](guides/run-order.md) *(which script makes each figure and table)* → 2. [Run, verify, and export](HOW_TO_RUN.md) *(how to verify and what a match shows)* → 3. [Data dictionary](reference/data_dictionary.md), [IDW worked example](tutorials/idw_golden_test.md), [outlier cleaning](tutorials/outlier_cleaning.md), and [particulate screening](reference/particulate_quality.md) → 4. [Evidence and decisions](ai/evidence.md) |
+| **Student / first encounter** | [Setup & acquisition](guides/setup-and-acquisition.md) → [first run](guides/first-run.md) → [glossary](reference/glossary.md) → [run order](guides/run-order.md) → [data dictionary](reference/data_dictionary.md) → [IDW](tutorials/idw_golden_test.md), [outlier](tutorials/outlier_cleaning.md), and [variance-decomposition](tutorials/variance_decomposition.md) tutorials |
 | **Maintainer / release** | [Comparison baseline & rounding rule](guides/verification-baseline.md) → [remaining work](planning/remaining-work.md) → [implementation record](planning/implementation-record.md) → [deletion candidates](planning/deletion-candidates.md) |
 | **New contributor** | [Contributing](guides/contributing.md) → [agent instructions](../AGENTS.md) → [architecture](ai/architecture.md) |
 | **Procedure audit** | [Human guide](guides/procedure-audit.md) → [canonical workflow](ai/workflows/audit-procedure.md) → [report template](reviews/procedure-template.md) |
-| **Supporting research** | [Specification sensitivity](RESOLUTION_SENSITIVITY.md) *(geographic support, IDW buffer and exponent, education groups)* → [file map](../scripts/process_data/specification_sensitivity/README.md) |
-| **Particulate quality** | [Outlier cleaning, worked by hand](reference/outlier_cleaning.md) → [screening and provenance](reference/particulate_quality.md) → [remaining work](planning/remaining-work.md) |
+| **Supporting research** | [Specification sensitivity](guides/specification-sensitivity.md) *(geographic support, IDW buffer and exponent, education groups)* → [variance decomposition tutorial](tutorials/variance_decomposition.md) → [file map](../scripts/process_data/specification_sensitivity/README.md) |
+| **Particulate quality** | [Outlier cleaning, worked by hand](tutorials/outlier_cleaning.md) → [screening and provenance](reference/particulate_quality.md) → [remaining work](planning/remaining-work.md) |
 | **Agent setup** | [Git boundary](ai/rules/git-safety.md) → [harness controls](ai/harnesses.md) → [Codex machine policy](ai/harnesses.md#codex-machine-policy) |
 | **Repository assessment** | [21 September 2026 review](reviews/repository/2026-09-21.md) → [review catalog](reviews/README.md) |
 
@@ -29,9 +29,9 @@ through peer review and clear documentation
 
 The repository separates documents by how often they are read:
 
-- **Human layer** (`README.md`, `doc/guides/`, `doc/reference/`, `doc/HOW_TO_RUN.md`,
-  `scripts/*/README.md`): short, present-tense explanations for referees, students, and
-  coauthors.
+- **Human layer** (`README.md`, `doc/guides/`, `doc/tutorials/`, `doc/reference/`,
+  `doc/HOW_TO_RUN.md`, `scripts/*/README.md`): short, present-tense explanations for
+  referees, students, and coauthors.
 - **Record layer** (`doc/planning/`, `doc/reviews/`, `doc/ai/`, `doc/audits/`,
   `doc/notes/`): dated decisions, run measurements, hashes, and agent specifications that
   anchor claims for verification.
@@ -42,11 +42,12 @@ Following the [Diátaxis](https://diataxis.fr) separation between learning, task
 lookup reference, and dated records:
 
 - `guides/`: task-oriented **how-to guides** (`setup-and-acquisition.md`, `run-order.md`,
-  `verification-baseline.md`, `contributing.md`, `procedure-audit.md`) and the hands-on
-  starter **tutorial** (`first-run.md`).
+  `verification-baseline.md`, `specification-sensitivity.md`, `contributing.md`,
+  `procedure-audit.md`) and the one-minute starter walkthrough (`first-run.md`).
+- `tutorials/`: worked-by-hand **method tutorials** paired with golden regression tests
+  (`idw_golden_test.md`, `outlier_cleaning.md`, `variance_decomposition.md`).
 - `reference/`: terse **lookup reference** (`glossary.md`, `data_dictionary.md`,
-  `particulate_quality.md`) and worked-by-hand method checks (`idw_golden_test.md`,
-  `outlier_cleaning.md`).
+  `particulate_quality.md`).
 - `planning/`: dated **records** — implementation history
   ([implementation record](planning/implementation-record.md)),
   [remaining work](planning/remaining-work.md), [deletion candidates](planning/deletion-candidates.md),
