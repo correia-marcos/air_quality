@@ -31,32 +31,66 @@ Across 14,400 specifications in Bogotá, Santiago, and São Paulo, some gaps var
 others barely move. Which choice drives that spread — and when does one choice matter only
 in combination with another?
 
-**Method: saturated functional-ANOVA (Sobol) decomposition.**
+**How the variance decomposition measures each choice.**
 [`specification_variance_decomposition()`](../../src/general_utilities/process_data/specification_sensitivity/specification_panel.R)
 (called by
 [`estimate_specification_variance_decomposition.R`](../../scripts/process_data/specification_sensitivity/estimate_specification_variance_decomposition.R))
-treats the gap $g$ on one city-outcome's **complete balanced factorial grid** — every
-combination of the chosen factor levels appearing exactly once — as a deterministic function
-of the choices. A saturated factorial ANOVA (`stats::aov` with all main effects and
-interactions) splits the total sum of squares
+works on one city-outcome's **complete grid**: every combination of the chosen values of
+each factor $f$ (say $L_f$ values of choice $f$) appears exactly once, giving
+$N = \prod_f L_f$ rows. Let $g_i$ be the gap in specification $i$ and
+$\bar{g} = \frac{1}{N}\sum_{i=1}^{N} g_i$ be the grand mean across all $N$ rows.
 
-$$SS_{\text{total}} \;=\; \sum_{i=1}^{N} (g_i - \bar{g})^2$$
+The function fits a saturated factorial ANOVA (`stats::aov()` with all main effects and
+interactions), which computes the exact functional-ANOVA (Sobol) split in four steps:
 
-exactly into orthogonal main-effect and interaction sums of squares $SS_T$, with zero
-residual:
+1. **Total spread ($SS_{\text{total}}$).** Measure how much the gap varies around the grand
+   mean across all $N$ specifications:
 
-$$\sum_{T} SS_T \;=\; SS_{\text{total}}.$$
+   $$SS_{\text{total}} \;=\; \sum_{i=1}^{N} (g_i - \bar{g})^2.$$
 
-Dividing by $SS_{\text{total}}$ turns each term $T$ into a variance share $s_T = SS_T / SS_{\text{total}}$.
-For each analytical choice $f$, the function reports two indices:
+   *(Dividing every sum of squares by $N$ gives variances instead of sums of squares; the
+   $1/N$ cancels in every ratio, so variance shares and sum-of-squares shares are
+   identical.)*
 
-- **First-order share ($S_f$):** the main-effect share $s_f$ alone — how much of the grid's
-  variance is explained by moving choice $f$ additively, averaged over all other choices.
-  Because interactions are omitted, $\sum_f S_f \le 1$.
-- **Total share ($S_{T,f}$):** the sum of $s_T$ over every term $T$ that contains $f$ (its
-  main effect plus every two-way, three-way, and four-way interaction involving $f$).
-  Because a shared interaction such as `buffer_km:distance_power` enters both factors'
-  total shares, $\sum_f S_{T,f} \ge 1$ whenever interactions are nonzero.
+2. **Main effect of one choice ($SS_f$).** Hold choice $f$ fixed at one value $v$ (for
+   example, `level = fine`) and average the gap over all $n_f = N / L_f$ rows that share
+   $f = v$ to obtain the marginal mean $\bar{g}_{f=v}$. The **main effect** of value $v$ is
+   how far that marginal mean sits from the grand mean, $\alpha_{f=v} = \bar{g}_{f=v} - \bar{g}$.
+   Squaring and summing over all $N$ rows gives choice $f$'s main-effect sum of squares:
+
+   $$SS_f \;=\; \sum_{v} n_f\,(\bar{g}_{f=v} - \bar{g})^2 \;=\; \sum_{v} n_f\,\alpha_{f=v}^2.$$
+
+3. **Interactions between choices ($SS_{f:f'}$, and higher-order terms).** Two choices $f$
+   and $f'$ interact when changing $f$ moves the gap differently depending on the value of
+   $f'$. For each pair of values $(v, w)$ of $(f, f')$, average the gap over all
+   $n_{f,f'} = N / (L_f L_{f'})$ rows in that cell to obtain the cell mean $\bar{g}_{v,w}$,
+   then subtract what the grand mean plus the two separate main effects predict:
+
+   $$\delta_{v,w} \;=\; \bar{g}_{v,w} - \bigl(\bar{g} + \alpha_{f=v} + \alpha_{f'=w}\bigr).$$
+
+   Squaring and summing over all $N$ rows gives the two-way interaction sum of squares:
+
+   $$SS_{f:f'} \;=\; \sum_{v, w} n_{f,f'}\,\delta_{v,w}^2.$$
+
+   Three-way (and, with four choices, four-way) interactions follow the same rule: take the
+   cell mean and subtract the grand mean plus every lower-order effect nested inside it.
+   Because the grid is complete and balanced, all main effects and interactions are mutually
+   orthogonal and sum back to $SS_{\text{total}}$ with zero residual:
+
+   $$\sum_{T} SS_T \;=\; SS_{\text{total}}.$$
+
+4. **First-order and total variance shares ($S_f$ and $S_{T,f}$).** Divide each term $T$ by
+   $SS_{\text{total}}$ to obtain its variance share $s_T = SS_T / SS_{\text{total}}$, then
+   summarize each choice $f$ with two indices:
+
+   - **First-order share ($S_f = SS_f / SS_{\text{total}}$):** the fraction of total gap
+     variance explained by choice $f$ acting alone (additively). Because interactions are
+     omitted, $\sum_f S_f \le 1$.
+   - **Total share ($S_{T,f} = \sum_{T \ni f} SS_T / SS_{\text{total}}$):** choice $f$'s
+     main effect plus every interaction term $T$ that contains $f$. Because a shared
+     interaction such as `buffer_km:distance_power` enters both factors' total shares,
+     $\sum_f S_{T,f} \ge 1$ whenever interactions are nonzero, and the difference
+     $S_{T,f} - S_f$ measures how much choice $f$'s effect depends on other choices.
 
 **Three rules of interpretation:**
 
@@ -123,30 +157,32 @@ $$SS_{\text{total}} \;=\; 4^2 + 4^2 + 0^2 + 4^2 + (-2)^2 + (-2)^2 + (-6)^2 + (-2
 \;=\; 16 + 16 + 0 + 16 + 4 + 4 + 36 + 4 \;=\; 96.$$
 
 **(b) Main effects and first-order shares.** Each level of a two-level factor averages over
-4 cells:
+$n_f = 8 / 2 = 4$ cells (Step 2):
 
-- **`level`:** $\bar{g}_{\text{fine}} = (13 + 13 + 9 + 13)/4 = 12$ (effect $\alpha_{\text{fine}} = +3$);
-  $\bar{g}_{\text{coarse}} = (7 + 7 + 3 + 7)/4 = 6$ (effect $\alpha_{\text{coarse}} = -3$).
+- **`level`:** $\bar{g}_{\text{fine}} = (13 + 13 + 9 + 13)/4 = 12$ ($\alpha_{\text{level}=\text{fine}} = +3$);
+  $\bar{g}_{\text{coarse}} = (7 + 7 + 3 + 7)/4 = 6$ ($\alpha_{\text{level}=\text{coarse}} = -3$).
 
   $$SS_{\text{level}} \;=\; 4\,(+3)^2 + 4\,(-3)^2 \;=\; 72,
   \qquad S_{\text{level}} \;=\; \frac{72}{96} \;=\; \frac{3}{4} \;=\; 0.750.$$
 
-- **`buffer_km`:** $\bar{g}_{3} = (13 + 13 + 7 + 7)/4 = 10$ ($\beta_{3} = +1$);
-  $\bar{g}_{10} = (9 + 13 + 3 + 7)/4 = 8$ ($\beta_{10} = -1$).
+- **`buffer_km`:** $\bar{g}_{3} = (13 + 13 + 7 + 7)/4 = 10$ ($\alpha_{\text{buffer}=3} = +1$);
+  $\bar{g}_{10} = (9 + 13 + 3 + 7)/4 = 8$ ($\alpha_{\text{buffer}=10} = -1$).
 
   $$SS_{\text{buffer}} \;=\; 4\,(+1)^2 + 4\,(-1)^2 \;=\; 8,
   \qquad S_{\text{buffer}} \;=\; \frac{8}{96} \;=\; \frac{1}{12} \;\approx\; 0.0833.$$
 
-- **`distance_power`:** $\bar{g}_{p=1} = (13 + 9 + 7 + 3)/4 = 8$ ($\gamma_{1} = -1$);
-  $\bar{g}_{p=2} = (13 + 13 + 7 + 7)/4 = 10$ ($\gamma_{2} = +1$).
+- **`distance_power`:** $\bar{g}_{p=1} = (13 + 9 + 7 + 3)/4 = 8$ ($\alpha_{\text{power}=1} = -1$);
+  $\bar{g}_{p=2} = (13 + 13 + 7 + 7)/4 = 10$ ($\alpha_{\text{power}=2} = +1$).
 
   $$SS_{\text{power}} \;=\; 4\,(-1)^2 + 4\,(+1)^2 \;=\; 8,
   \qquad S_{\text{power}} \;=\; \frac{8}{96} \;=\; \frac{1}{12} \;\approx\; 0.0833.$$
 
 **(c) Interactions and total shares.** For each `(buffer_km, distance_power)` pair, average
-over `level` (2 cells each) and subtract the additive prediction $\bar{g} + \beta_b + \gamma_p$:
+over `level` ($n_{\text{buffer},\text{power}} = 8 / (2 \times 2) = 2$ cells each) and
+subtract the additive prediction $\bar{g} + \alpha_{\text{buffer}=b} + \alpha_{\text{power}=p}$
+(Step 3):
 
-| `(buffer_km, distance_power)` | Cell mean | Additive $\bar{g} + \beta_b + \gamma_p$ | Interaction $(\beta\gamma)_{bp}$ |
+| `(buffer_km, distance_power)` | Cell mean $\bar{g}_{b,p}$ | Additive $\bar{g} + \alpha_{\text{buffer}=b} + \alpha_{\text{power}=p}$ | Interaction $\delta_{b,p}$ |
 |---|---:|---:|---:|
 | `(3, 1)` | 10 | $9 + 1 - 1 = 9$ | $+1$ |
 | `(3, 2)` | 10 | $9 + 1 + 1 = 11$ | $-1$ |
