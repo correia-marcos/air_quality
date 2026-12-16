@@ -13,18 +13,16 @@ if (!exists(".city_registry", inherits = FALSE)) {
 # --------------------------------------------------------------------------------------
 # Function: register_city
 #
-#' @param id       Stable lowercase city slug.
-#' @param cfg      City configuration containing download and derived-output roots.
-#' @param download Optional acquisition entry point; processing never calls it.
-#' @param process  Complete processing wrapper with the common argument contract.
+#' @param id      Stable lowercase city slug.
+#' @param cfg     City configuration containing download and derived-output roots.
+#' @param process Complete processing wrapper with the common argument contract.
 #' @return TRUE invisibly after a validated, unique registration.
 #' @details Validates the city slug, required path keys, and `process` argument contract
 #   before storing the module in `.city_registry`, rejecting duplicate registrations.
 # --------------------------------------------------------------------------------------
-register_city <- function(id, cfg, download = NULL, process) {
+register_city <- function(id, cfg, process) {
   stopifnot(is.character(id), length(id) == 1L, !is.na(id), nzchar(id),
-            is.list(cfg), is.function(process),
-            is.null(download) || is.function(download))
+            is.list(cfg), is.function(process))
   if (!grepl("^[a-z][a-z0-9_]*$", id) ||
       !all(c("dl_dir", "out_dir") %in% names(cfg)) ||
       !identical(names(formals(process)), c("cfg", "steps", "inputs", "quiet"))) {
@@ -34,9 +32,8 @@ register_city <- function(id, cfg, download = NULL, process) {
     stop("City already registered: ", id)
   }
   .city_registry[[id]] <- list(
-    cfg       = cfg,
-    download  = download,
-    process   = process
+    cfg     = cfg,
+    process = process
   )
   invisible(TRUE)
 }
@@ -76,21 +73,6 @@ list_cities <- function() {
 # --------------------------------------------------------------------------------------
 city_cfg <- function(id) {
   get_city(id)$cfg
-}
-
-# --------------------------------------------------------------------------------------
-# Function: city_download
-#
-#' @param id  Registered city slug.
-#' @param ... Arguments for the separate acquisition wrapper.
-#' @return Acquisition result; an unsupported capability raises an error.
-#' @details Convenience dispatcher invoking the city's registered acquisition wrapper;
-#   processing scripts never call this function.
-# --------------------------------------------------------------------------------------
-city_download <- function(id, ...) {
-  mod <- get_city(id)
-  if (is.null(mod$download)) stop("No acquisition wrapper registered for: ", id)
-  mod$download(cfg = mod$cfg, ...)
 }
 
 # --------------------------------------------------------------------------------------

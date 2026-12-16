@@ -1,7 +1,7 @@
 # ======================================================================================
 # IDB: Air monitoring — Bogotá module
 # ======================================================================================
-#' @Goal  : Bogotá-specific parameters, download/process wrappers, and site code
+#' @Goal  : Bogotá-specific parameters, download/processing functions, and site code
 #' @Date   : Aug 2025
 #' @Author : Marcos Paulo
 # Source src/city_specific/registry.R before this module.
@@ -3614,139 +3614,9 @@ bogota_harmonize_census_2018_data <- function(
 
 # ======================================================================================
 # ======================================================================================
-#  Bogota's wrapper functions
+#  Bogotá processing wrapper
 # ======================================================================================
 # ======================================================================================
-
-# --------------------------------------------------------------------------------------
-# Function: bogota_download
-#' @param cfg              bogota_cfg list. Default: bogota_cfg.
-#' @param steps            character vector; which steps to run. Default: all.
-#                          Options: "metro_area", "stations_geo", "station_data",
-#                                   "metro_station_data", "census"
-#' @param years            integer vector; override cfg$years if provided.
-#' @param timeout_page     numeric; Selenium page timeout in seconds.
-#' @param timeout_btn      numeric; Selenium button timeout in seconds.
-#' @param timeout_dl       numeric; Selenium download timeout in seconds.
-#' @param quiet            logical; suppress step banners. Default FALSE.
-#
-#' @details   Runs Bogotá's online acquisition steps in order, mirroring
-#              `scripts/download_data/inputs/download_bogota_data.R`.
-#' @return     named list; one entry per step with the function return
-#              value, or a condition object if the step failed.
-#' @Written_on: 01/02/2026
-#' @Written_by: Marcos Paulo
-# --------------------------------------------------------------------------------------
-bogota_download <- function(
-    cfg          = bogota_cfg,
-    steps        = c("metro_area", "stations_geo",
-                     "station_data", "metro_station_data",
-                     "census"),
-    years        = NULL,
-    timeout_page = 30,
-    timeout_btn  = 30,
-    timeout_dl   = 400,
-    quiet        = FALSE
-) {
-  if (!is.null(years)) cfg$years <- years
-  dir.create(cfg$dl_dir, recursive = TRUE, showWarnings = FALSE)
-  
-  results <- list()
-  
-  .step <- function(name, expr) {
-    if (!name %in% steps) return(invisible(NULL))
-    if (!quiet) message("\n--- [bogota] ", name, " ---")
-    results[[name]] <<- tryCatch(
-      expr,
-      error = function(e) {
-        warning("[bogota] step '", name, "' failed: ", e$message)
-        e
-      }
-    )
-  }
-  
-  # 1. Acquire preserved geography; processing builds the five derived layers.
-  .step("metro_area", {
-    bogota_download_geography(base_url = cfg$base_url_shp,
-        download_dir = here::here(cfg$dl_dir, "metro_area"),
-        quiet = quiet)
-  })
-  
-  # 2. Station geo-location (RMCAB scrape + SISAIRE metadata)
-  .step("stations_geo", {
-    bogota_scrape_rmcab_station_table(
-      page_url      = cfg$url_station_shp,
-      parse_coords  = TRUE,
-      harmonize_map = cfg$station_nme_map,
-      dedupe        = TRUE,
-      verbose       = !quiet,
-      out_dir       = file.path(cfg$dl_dir,
-                                "ground_stations_geolocation"),
-      out_name      = "bogota_stations_location",
-      write_csv     = TRUE
-    )
-    sisaire_download_department_metadata(
-      base_url     = cfg$base_url_sisaire,
-      timeout_page = timeout_page,
-      subdir       = file.path("bogota", "stations_metadata")
-    )
-  })
-  
-  # 3. RMCAB hourly station data (city proper)
-  .step("station_data", {
-    bogota_download_station_data(
-      base_url     = cfg$base_url_rmcab,
-      start_year   = min(cfg$years),
-      end_year     = max(cfg$years),
-      timeout_page = timeout_page,
-      timeout_btn  = timeout_btn,
-      timeout_dl   = timeout_dl,
-      subdir       = file.path("bogota", "ground_stations")
-    )
-  })
-  
-  # 4. SISAIRE metro-area hourly data
-  .step("metro_station_data", {
-    log <- sisaire_download_hourly_data(
-      base_url     = cfg$base_url_sisaire,
-      target_depts = cfg$which_states,
-      years_range  = cfg$years,
-      subdir       = file.path("bogota",
-                               "metro_ground_stations_hourly")
-    )
-    utils::write.csv(
-      log,
-      file      = file.path(cfg$dl_dir, "metro_stations_log.csv"),
-      row.names = FALSE
-    )
-    log
-  })
-  
-  # 5. Census data (2005 Basic, 2005 Extended, 2018)
-  .step("census", {
-    bogota_download_census_data(
-      year            = 2005,
-      type            = "BASICO",
-      url             = cfg$base_url_census,
-      download_folder = file.path(cfg$dl_dir, "census")
-    )
-    bogota_download_census_data(
-      year            = 2005,
-      type            = "AMPLIADO",
-      url             = cfg$base_url_census,
-      download_folder = file.path(cfg$dl_dir, "census")
-    )
-    bogota_download_census_data(
-      year            = 2018,
-      url             = cfg$base_new_census,
-      download_folder = file.path(cfg$dl_dir, "census")
-    )
-  })
-  
-  if (!quiet) message("\n[bogota] download complete.")
-  invisible(results)
-}
-
 
 # --------------------------------------------------------------------------------------
 # Function: bogota_process
@@ -3767,4 +3637,4 @@ bogota_process <- function(
 }
 
 register_city("bogota", cfg = bogota_cfg,
-              download = bogota_download, process = bogota_process)
+              process = bogota_process)

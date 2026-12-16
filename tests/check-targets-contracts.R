@@ -20,7 +20,6 @@ check_targets_contracts <- function() {
                     c("cfg", "steps", "inputs", "quiet")))
   }
   fails(e$city_process("missing"), "Unknown city")
-  fails(e$city_download("cdmx"), "No acquisition wrapper")
   fails(e$register_city("bogota", e$bogota_cfg, process = e$bogota_process),
         "already registered")
   fails(e$register_city("invalid", list(), process = e$bogota_process), "Invalid")

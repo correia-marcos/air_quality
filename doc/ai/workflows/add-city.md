@@ -11,8 +11,7 @@ Add `city_id` to the analysis using the registry pattern in `src/city_specific/`
 existing city's scripts wholesale.
 
 First read `src/city_specific/registry.R`, `processing.R`, `preparation.R`, and `bogota.R`.
-Match the configuration and common `process(cfg, steps, inputs, quiet)` contract;
-the optional `download` capability is registered separately.
+Match the configuration and common `process(cfg, steps, inputs, quiet)` contract.
 
 Then, and only after I confirm the data sources for city_id:
 
@@ -22,9 +21,10 @@ Then, and only after I confirm the data sources for city_id:
    operations and a convenience processing wrapper. Declare every input/output, including
    geographic vintages, all census
    variants and external sidecars. Extend prerequisite selection and the explicit module loader.
-3. Register it: `register_city("city_id", cfg = city_id_cfg, download = ..., process = ...)`.
-   A processing function is mandatory; duplicate registrations fail. Missing acquisition
-   capabilities report an actionable error. Keep a stable lowercase slug.
+3. Register it: `register_city("city_id", cfg = city_id_cfg, process = city_id_process)`.
+   A processing function is mandatory; duplicate registrations fail. Keep a stable
+   lowercase slug. Acquisition functions live in the city module and are called directly
+   by `scripts/download_data/inputs/download_<city>_data.R`.
 4. Add `scripts/process_data/inputs/process_city_id_data.R` with explicit subject-module sources,
    settings and file reads. Call the scientific operations directly and retain manageable
    results. Save them in the same order in Section III. File-backed processing reports
